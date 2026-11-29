@@ -198,9 +198,9 @@ end
 
 local function report(results, baseline)
     local Text = ns.Text
-    ns.Print(Text.Label('Comparison against Titan Gathered Forever ') .. Text.Value(baseline.version or 'unknown')
-        .. Text.Label(' (target build ') .. Text.Value(baseline.build or 'unknown') .. Text.Label(', client build ')
-        .. Text.Value(ns.state.build or 'unknown') .. Text.Label('):'))
+    ns.Print(Text.Label('Comparison against Titan Gathered Forever ') .. Text.Value(baseline.version or 'n/a')
+        .. Text.Label(' (target build ') .. Text.Value(baseline.build or 'n/a') .. Text.Label(', client build ')
+        .. Text.Value(ns.state.build or 'n/a') .. Text.Label('):'))
     for _, category in ipairs(ns.Database.CATEGORIES) do
         local counts = results.counts[category]
         if counts.total > 0 then

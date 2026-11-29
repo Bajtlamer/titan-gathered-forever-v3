@@ -154,7 +154,7 @@ local function fixture(interface, saved, noBroker, noModules, noAuction)
     local ns = {}
     for _, path in ipairs({ 'Localization/enUS.lua', 'Style.lua', 'Data/Metadata.lua', 'Data/NpcSeed.lua', 'Catalog.lua',
                             'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
-                            'Tooltips.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
+                            'Tooltips.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'QuestEvidence.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
         assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
     end
     -- The Auction house module loads after the core and attaches to its global namespace, as in the game.
@@ -1069,7 +1069,7 @@ test('world ore vein tooltip shows source-specific observed drops and clears rec
     ns.settings.historyTooltips=false;tip:ClearLines();s.objectPost(tip,data);eq(#tip.lines,0)
     ns.settings.historyTooltips=true;s.secret=data.id;s.objectPost(tip,data);eq(#tip.lines,0);s.secret=nil
     tip:ClearLines();ns.history.saved.characters[UnitGUID('player')].groups={}
-    s.objectPost(tip,data);assert(contains(tip.lines,'Unknown'),'An identified vein without current-character samples needs Unknown')
+    s.objectPost(tip,data);assert(contains(tip.lines,'n/a'),'An identified vein without current-character samples needs n/a')
 end)
 
 test('missing optional world-object tooltip enum preserves item tooltip registration',function()

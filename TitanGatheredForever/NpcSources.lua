@@ -326,7 +326,7 @@ function Npc.FillTooltip(tooltip, node)
     local unread, unreadKinds = {}, {}
     for index = 1, shown do
         local row = ordered[index]
-        local name = row.itemID and ns.ItemName(row.itemID) or row.name or 'Unknown recipe'
+        local name = row.itemID and ns.ItemName(row.itemID) or row.name or 'Recipe n/a'
         local kind = row.kind or record.profession
         local known
         local rank = isRankSpell(name)
@@ -345,7 +345,7 @@ function Npc.FillTooltip(tooltip, node)
         local amount = row.itemID and row.price or row.cost
         local right
         if amount then right = Npc.CoinIcons(amount)
-        else right = Style.Text(Style.gray, row.itemID and 'price unknown' or 'cost unknown') end
+        else right = Style.Text(Style.gray, row.itemID and 'price n/a' or 'cost n/a') end
         if row.extendedCost then right = right .. ' ' .. Style.Text(Style.gray, '+ extra cost') end
         tooltip:AddDoubleLine(left, right)
         small(tooltip)
@@ -423,6 +423,40 @@ function Npc.UnitPriceText(vendor)
     return Npc.CoinIcons(copper) .. ' each'
 end
 
+-- A world position of the Classic data (continent 0 or 1) on the best map the client knows for that point:
+-- mapID and x, y from 0 to 1, or nil.
+function Npc.WorldPlace(continent, a, b)
+    if not supported[continent] or not C_Map or not C_Map.GetMapPosFromWorldPos or not CreateVector2D then return end
+    local first, second = axes(a, b)
+    local ok, resolved, position = pcall(C_Map.GetMapPosFromWorldPos, continent, CreateVector2D(first, second))
+    if ok and finite(resolved) and type(position) == 'table' and position.GetXY then
+        local px, py = position:GetXY()
+        if finite(px) and finite(py) then return Npc.ZoneAt(continent, first, second, resolved, px, py) end
+    end
+end
+
+-- A point on a continent map moved to the zone map under it (Stranglethorn Vale instead of Eastern Kingdoms), with
+-- the zone's coordinates. Only a zone counts (UI map type 3), never a dungeon or micro map; without a zone, or when
+-- the client cannot say, the continent point is kept.
+function Npc.ZoneAt(continent, first, second, mapID, x, y)
+    if not C_Map.GetMapInfoAtPosition then return mapID, x, y end
+    local ok, child = pcall(C_Map.GetMapInfoAtPosition, mapID, x, y)
+    local zoneID = ok and type(child) == 'table' and child.mapID
+    if not finite(zoneID) or zoneID == mapID or child.mapType ~= 3 then return mapID, x, y end
+    local okPos, resolved, position = pcall(C_Map.GetMapPosFromWorldPos, continent, CreateVector2D(first, second), zoneID)
+    if okPos and resolved == zoneID and type(position) == 'table' and position.GetXY then
+        local zx, zy = position:GetXY()
+        if finite(zx) and finite(zy) and zx >= 0 and zx <= 1 and zy >= 0 and zy <= 1 then return zoneID, zx, zy end
+    end
+    if C_Map.GetMapRectOnMap then
+        local okRect, left, right, top, bottom = pcall(C_Map.GetMapRectOnMap, zoneID, mapID)
+        if okRect and finite(left) and finite(right) and finite(top) and finite(bottom) and right > left and bottom > top then
+            return zoneID, (x - left) / (right - left), (y - top) / (bottom - top)
+        end
+    end
+    return mapID, x, y
+end
+
 -- Where to find an NPC: zone name and coordinates in percent. Observed position first; a seed NPC is
 -- converted from world coordinates to the best map the client knows for that point.
 function Npc.Location(npcID)
@@ -430,13 +464,8 @@ function Npc.Location(npcID)
     local mapID, x, y
     if saw and saw.mapID then
         mapID, x, y = saw.mapID, saw.x, saw.y
-    elseif seed and supported[seed.m] and C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D then
-        local first, second = axes(seed.x, seed.y)
-        local ok, resolved, position = pcall(C_Map.GetMapPosFromWorldPos, seed.m, CreateVector2D(first, second))
-        if ok and finite(resolved) and type(position) == 'table' and position.GetXY then
-            local px, py = position:GetXY()
-            if finite(px) and finite(py) then mapID, x, y = resolved, px, py end
-        end
+    elseif seed then
+        mapID, x, y = Npc.WorldPlace(seed.m, seed.x, seed.y)
     end
     if not mapID or not finite(x) or not finite(y) then return nil end
     local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
@@ -483,7 +512,7 @@ function Npc.FillSourcesTooltip(tooltip, row)
     local shown = math.min(#row.sources, 6)
     for index = 1, shown do
         local source = row.sources[index]
-        local right = source.price and Npc.CoinIcons(source.price) or Style.Text(Style.gray, 'price unknown')
+        local right = source.price and Npc.CoinIcons(source.price) or Style.Text(Style.gray, 'price n/a')
         tooltip:AddDoubleLine(Style.Text(Style.green, source.name) .. ' ' .. Style.Text(Style.gray, '(' .. source.role .. ')'), right)
         small()
         local place = Npc.Location(source.npcID)
@@ -492,7 +521,7 @@ function Npc.FillSourcesTooltip(tooltip, row)
             if not place.confirmed then text = text .. ', not yet confirmed in game' end
             tooltip:AddLine(Style.Text(Style.gray, text))
         else
-            tooltip:AddLine(Style.Text(Style.gray, 'Location unknown'))
+            tooltip:AddLine(Style.Text(Style.gray, 'Location n/a'))
         end
         small()
     end

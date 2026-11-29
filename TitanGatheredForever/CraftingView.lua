@@ -114,7 +114,7 @@ function View.CountsLine(plan)
     local counts = plan.counts
     local line = Style.Text(Style.red, 'Missing ' .. counts.missing) .. '   ' .. Style.Text(Style.yellow, 'In bank ' .. counts.bank)
         .. '   ' .. Style.Text(Style.green, 'Ready ' .. counts.ready)
-        .. (counts.unknown > 0 and ('   ' .. Style.Text(Style.gray, 'Unknown ' .. counts.unknown)) or '')
+        .. (counts.unknown > 0 and ('   ' .. Style.Text(Style.gray, 'n/a ' .. counts.unknown)) or '')
     local total, priced, missing = View.AuctionCost(plan)
     if total then
         line = line .. '   ' .. Style.Label('Missing at auction: ') .. ns.Economy.Coin(total)
@@ -190,7 +190,7 @@ function View.ProductLines(plan)
     else
         parts[#parts + 1] = Style.Text(Style.gray, 'No auction price')
     end
-    parts[#parts + 1] = product.vendor and ('Vendor pays ' .. Coin(product.vendor)) or Style.Text(Style.gray, 'Vendor price unknown')
+    parts[#parts + 1] = product.vendor and ('Vendor pays ' .. Coin(product.vendor)) or Style.Text(Style.gray, 'Vendor price n/a')
     local profit
     if product.profit then
         local good = product.profit >= 0

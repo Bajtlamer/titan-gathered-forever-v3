@@ -340,8 +340,8 @@ local function render(panel)
         if row and panel.view == 'materials' then
             cell[1]:SetText(Style.ItemLabel(row.itemID))
             local leading = row.leading and ns.Production.labels[row.leading]
-            cell[2]:SetText(leading and Style.Value(leading) or Style.Label('Unknown'))
-            cell[3]:SetText(type(row.share) == 'number' and Style.Value(string.format('%.1f%%', row.share)) or Style.Label('Unknown'))
+            cell[2]:SetText(leading and Style.Value(leading) or Style.Label('n/a'))
+            cell[3]:SetText(type(row.share) == 'number' and Style.Value(string.format('%.1f%%', row.share)) or Style.Label('n/a'))
             cell[4]:SetText(Style.Value(row.quantity))
         elseif row and panel.view == 'gathered' then
             for column = 2, COLUMNS do cell[column]:SetText('') end
@@ -356,7 +356,7 @@ local function render(panel)
                 cell[2]:SetText(Style.Value(row.quantity))
                 cell[3]:SetText(Style.Value(string.format('%.1f%%', row.share)))
                 cell[4]:SetText(row.unit and ns.Economy.Coin(row.unit) or Style.Label('No price'))
-                cell[5]:SetText(row.value and ns.Economy.Coin(row.value) or Style.Label('Unknown'))
+                cell[5]:SetText(row.value and ns.Economy.Coin(row.value) or Style.Label('n/a'))
                 cell[6]:SetText(Style.Value(row.source or ''))
             end
         elseif row then
@@ -368,7 +368,7 @@ local function render(panel)
             cell[2]:SetText(Style.Value(row.attempts))
             cell[3]:SetText(Style.Value(row.completed))
             cell[4]:SetText(row.attempts > 0 and Style.Value(string.format('%.1f%%', row.completed / row.attempts * 100))
-                or Style.Label('Unknown'))
+                or Style.Label('n/a'))
         end
     end
 end

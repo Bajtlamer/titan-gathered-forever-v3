@@ -135,7 +135,7 @@ test('recipes the player cannot learn yet are red in the list', function()
     eq(cells[1], '<red>Lesser Healing Potion</>'); eq(cells[3], '<red>50</>')
     eq(cells[5], '<green>Alchemy Trainer</>')               -- the NPC name keeps its own color
     row.skill = nil; row.canLearn = nil
-    cells = ns.RecipeBrowser.Cells(row); eq(cells[3], 'Unknown')
+    cells = ns.RecipeBrowser.Cells(row); eq(cells[3], 'n/a')
 end)
 
 test('clicking a row opens the map at the first source and marks every source', function()

@@ -1,6 +1,90 @@
 # Unreleased development updates
 
-Updated 2026-11-28. Versions up to 0.6.0 are published in release-notes/ref-0.6.0.md (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-11-29. Versions up to 0.6.0 are published in release-notes/ref-0.6.0.md (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Turn-in NPC from several sources, turned in or abandoned, 0.6.11
+
+### Fixed
+
+- A quest turned in was sometimes recorded as abandoned: the removal waited only one second for QUEST_TURNED_IN, which on WoW Forever can come a minute later or not at all. Now a removal the game marks as completed (C_QuestLog.IsQuestFlaggedCompleted) waits 90 seconds for the event and is otherwise counted as a turn-in without amounts (untracked: its experience and money show n/a, not None). Only a removal the game does not mark as completed is an abandon.
+- Older records repaired once per character (QuestIncome.Repair, at the first QUEST_LOG_UPDATE with a readable log): a quest recorded only as abandoned that the game marks as completed becomes a turn-in without amounts (repaired), and a quest recorded as open that is no longer in the log is decided by the same mark.
+
+### Added
+
+- QuestEvidence.lua: the turn-in NPC weighed from several sources instead of the first one that answers: seen at a turn-in, listed by the NPC (active quests in GOSSIP_SHOW and QUEST_GREETING, the QUEST_PROGRESS window; saved per realm in questListed with the first time and the place), the Classic quest database, and a known NPC named in the quest text. A source is trusted by its record (right of checked, with a prior worth five turn-ins): the database is measured over all recorded turn-ins, the NPC list and the quest text at each turn-in from what they said before it (a listing of the same visit does not count; saved in questSourceScore). Agreeing sources combine; the quality is Confirmed (seen, or two sources agreeing at 97 percent or more), Likely (75 percent or more) or Estimate, and a disagreement is marked when another NPC is at 50 percent or more and nobody saw the turn-in. The place: recorded by the addon (now also from the NPC lists), else the Classic spawn, else the client's way point.
+- Journal > Quests: Turn-in zone is white for Confirmed and Likely, gray for an Estimate and orange when sources disagree; the tooltip shows Certainty with the percentage, each source with its record, and the other NPCs named.
+
+## Escort quests ready to turn in, 0.6.10
+
+### Fixed
+
+- Journal > Quests and the quest pins: an escort quest (Therylune's Escape) that the quest log showed as ready for turn-in stayed In progress and was missing from the Ready to turn in filter. The client keeps its event objective unfinished after the escort, and that objective outranked the log entry. When the log entry is marked complete, event objectives no longer count; kill and item objectives still do, and without the complete mark an event objective still counts as open.
+
+## Zone instead of continent for database places, 0.6.9
+
+### Fixed
+
+- Journal > Quests: Turn-in zone showed Eastern Kingdoms or Kalimdor for a turn-in NPC taken from the quest database, because its world position was converted to the continent map only. NpcSources.WorldPlace now moves the point to the zone under it (NpcSources.ZoneAt: C_Map.GetMapInfoAtPosition, only UI map type 3, never a dungeon or micro map) with the zone's coordinates (GetMapPosFromWorldPos with the zone, else GetMapRectOnMap). Without a zone the continent stays. The same applies to NPC locations from the seed (trainer and vendor tooltips, Trainers list). Not yet confirmed in the client: GetMapInfoAtPosition is guarded and falls back to the continent.
+
+## Turn-in zone without prefix, 0.6.8
+
+### Changed
+
+- Journal > Quests: Turn-in zone of a quest in progress shows only the zone (Darkshore), without the to prefix.
+
+## Journal layout, 0.6.7
+
+### Fixed
+
+- Journal > Quests: the long note ran over the combo boxes, the Showing text and the search box. The note is shorter (the version history stays in the footer) and every Journal list places its combo boxes, search box, column headers, rows and footer 15 px lower, so a three-line note has room.
+
+### Changed
+
+- Journal > Quests: Time taken of a quest in progress shows only the time (2h 10m), without the running prefix.
+
+## n/a for missing information, 0.6.6 (Discovery 0.1.9)
+
+### Changed
+
+- Missing information shows as n/a instead of Unknown everywhere it is displayed, on the owner's request: ListWindow.Unknown (all Journal, Kills, Quests, Economy and similar lists), Trainers and Recipes windows, Reports (chances, completion, values), Profession statistics, Crafting profit, the reagent window (Vendor price n/a, n/a count), item and pin tooltips (Drop chances: n/a), NPC tooltips (price n/a, cost n/a, Location n/a, Recipe n/a), the quest pin status, the turn-in NPC (n/a), the death tooltip (Killer n/a) and the status line version. Discovery 0.1.9: the module version, baseline version and builds in its window, chat and comparison output.
+- Not changed: error messages (Unknown dock, Unknown command, Unknown scan), the export file values, internal state keys, and sentences that say a status is unknown.
+
+## Quest database and rows for quests in progress, 0.6.5
+
+### Added
+
+- Data/QuestSeed.lua (287 KB, loaded after NpcSeed): every quest of the pinned CMaNGOS classic-db dump (commit c33f90b8, the trainer seed's source) with its level, minimum level, givers and takers (objects with negative IDs), and the name and first continent spawn of each giver and taker. Generated by tools/generate_quest_seed.py, which reuses the NPC seed parser (load_tables takes the table list); tools/check.py checks its header. NOTICE names it. Validation against the owner's data before building: 15 of 19 quests in progress have a taker in the dump, it agrees with all 39 recorded turn-in NPCs that it covers (5 are Forever-only quests) and with all 15 givers; the 4 missing quests (79008, 97926, 98013, 98461) are Forever-only.
+- QuestIncome.TurnInTarget: an earlier turn-in first, then the database taker (QuestIncome.SeedTarget; the place the addon recorded for that NPC wins over the Classic spawn, converted with NpcSources.WorldPlace), then the way point, then a known NPC named in the quest text. QuestIncome.Level: the quest log level (GetQuestLogTitle), else the database level.
+- Journal > Quests: a Level column for every quest; for this character's quests in progress Status shows the objectives done (3 of 4 done), Time taken the time since accepting (running 2h 10m) and the renamed Turn-in zone column where the quest goes (to Wetlands). The tooltip adds the quest's objective summary from the quest log. The sort setting key changed (questList), so the list opens sorted by last activity once.
+- The probe now saves the build number (GetBuildInfo returned it as the second value, which was dropped), the quest log title values and the reward calls (GetQuestLogRewardMoney, GetQuestLogRewardXP, reward and choice counts).
+
+### Findings
+
+- On 1.60.1 C_QuestLog.GetNextWaypoint, GetNextWaypointText and GetNextWaypointForMap exist but returned nothing for 12 quests; QuestPOIGetIconInfo does not exist. The quest log text names the turn-in NPC and zone.
+
+## Quest objectives in the Quests tooltip, 0.6.4
+
+- A separate Journal view, Quest log (0.6.3, installed locally only, never released), listed the quests of the game's quest log with the giver, turn-in place and history. The owner found it a duplicate of Journal > Quests, so it is removed (view, menu entry, `/tgf questlog`, live redraw).
+- Kept from it: the tooltip of a quest of this character in progress in Journal > Quests lists its objectives, done ones green (C_QuestLog.GetQuestObjectives, else the log leaderboard via GetQuestLogIndexByID).
+
+## Quest turn-in place, 0.6.2
+
+### Added
+
+- The Quests list of the Journal tab shows where a quest in progress is turned in (Turn in to, with the zone), and a click opens the map at that NPC instead of the quest giver. The map gets a pin at the turn-in place of every quest ready to turn in (the game's yellow question mark) and of the quest clicked in the list; it replaces the giver pin of the same NPC.
+- The place comes from, in this order: an earlier turn-in of the quest by any character of the realm (QuestIncome.LearnedTarget, the new questEnders store); the client's way point (C_QuestLog.GetNextWaypoint, when the client has it); a known NPC (quest givers and turn-in NPCs) named in the quest log text (GetQuestLogQuestText, read with SelectQuestLogEntry and the previous selection restored). Nothing known means no target: the giver is no longer assumed, since 12 of 35 recorded turn-ins went to another NPC.
+- QUEST_COMPLETE now keeps the player position next to the turn-in NPC; QUEST_TURNED_IN records the NPC and that place in questEnders.
+- questTargetProbe in the saved data keeps, for up to 12 quests per client build, what the client answers (way point, way point text, quest POI, quests on map, the objectives text and list), so the calls that work on 1.60.1 can be read from the saved data.
+
+### Fixed
+
+- The Quests list and its map click showed the quest giver's place as the place to go for every quest in progress, also when the quest is turned in to another NPC.
+
+## Quest ready check, 0.6.1
+
+### Fixed
+
+- The Quests list of the Journal tab showed some quests as Ready to turn in while objectives were still open; the quest giver pin then went away too. On 1.60.1 C_QuestLog.ReadyForTurnIn or IsComplete answered true for such quests. JournalPins.Ready now asks the quest log first: an objective that is not finished (C_QuestLog.GetQuestObjectives, or the log leaderboard via GetQuestLogIndexByID and GetQuestLogLeaderBoard) means not ready, and the complete flag of the log entry (GetQuestLogTitle, 6th value, or C_QuestLog.GetInfo) decides when the entry can be read. The two API answers are only the fallback when the log entry cannot be read. Needs live confirmation with one of the affected quests.
 
 ## Auction house module, 0.6.0
 

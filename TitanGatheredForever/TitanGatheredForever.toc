@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Titan Gathered Forever
 ## Notes: Profession uses and material counts in bags and the personal bank. Forever only.
-## Version: 0.6.0
+## Version: 0.6.11
 ## IconTexture: Interface\AddOns\TitanGatheredForever\Artwork\AddonIcon
 ## Author: Titan Gathered Forever contributors
 ## Category: Professions
@@ -11,6 +11,7 @@ Localization/enUS.lua
 Style.lua
 Data/Metadata.lua
 Data/NpcSeed.lua
+Data/QuestSeed.lua
 Catalog.lua
 Settings.lua
 DebugLog.lua
@@ -49,6 +50,7 @@ Economy.lua
 LootIncome.lua
 VendorSales.lua
 QuestIncome.lua
+QuestEvidence.lua
 Kills.lua
 Journal.lua
 EconomyView.lua

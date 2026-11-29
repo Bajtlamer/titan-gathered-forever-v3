@@ -109,10 +109,10 @@ function View.DeathTie(a, b)
 end
 
 function View.DeathTooltip(tip, row)
-    tip:AddLine(Style.Value(row.killer or 'Unknown killer'))
+    tip:AddLine(Style.Value(row.killer or 'Killer n/a'))
     if row.spell then line(tip, 'Lethal blow', Style.Value(row.spell)) end
     line(tip, 'When', List.DateTime(row.at))
-    line(tip, 'Where', Style.Value((List.Zone(row.mapID) or 'Unknown') .. ' ' .. (List.Coordinates(row.x, row.y) or '')))
+    line(tip, 'Where', Style.Value((List.Zone(row.mapID) or 'n/a') .. ' ' .. (List.Coordinates(row.x, row.y) or '')))
     if row.level then line(tip, 'Level', Style.Value(row.level)) end
     line(tip, 'Character', Style.Value(characterLabel(row.character)))
 end

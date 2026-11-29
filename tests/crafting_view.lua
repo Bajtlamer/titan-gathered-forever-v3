@@ -193,7 +193,7 @@ test('the product lines compare auction and vendor and show the profit of a craf
  assert(plain(w.profit.text):find(I('Profit per craft: -51s'),1,true));assert(w.profit.text:find(ns.Style.red,1,true))   -- 19s less 70s
  ns.db.auction.others={};ns.CraftingView.Refresh()                                       -- nothing is known about the product
  assert(plain(w.profit.text):find('Scan the auction house',1,true));eq(w.prices.text:find('Auction 2',1,true),nil)
- assert(plain(w.prices.text):find('No auction price',1,true));assert(plain(w.prices.text):find('Vendor price unknown',1,true))
+ assert(plain(w.prices.text):find('No auction price',1,true));assert(plain(w.prices.text):find('Vendor price n/a',1,true))
  C_TradeSkillUI.GetRecipeSchematic=base;C_Item=nil;ns.db=nil;ns.CraftingView.Show(2536,3)
 end)
 test('a product price that rests on one auction is marked as a thin market',function()

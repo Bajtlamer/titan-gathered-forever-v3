@@ -143,7 +143,7 @@ test('vendor tooltip lists recipes with skill and price and marks unconfirmed da
     eq(t.doubles[1][1], '<white>Recipe: Item100</> <gray>(225)</>')   -- list entry, skill in brackets after the name
     eq(t.doubles[1][2], '1' .. GOLD .. ' 20' .. SILVER)               -- right side: price only
     eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
-    eq(t.doubles[2][2], '<gray>price unknown</>')
+    eq(t.doubles[2][2], '<gray>price n/a</>')
     eq(#t.lines, 4)
     eq(t.smallLines, 4)   -- role, status and the two list rows are small; the NPC name and the rule are not
 end)
@@ -309,7 +309,7 @@ test('sources tooltip lists every source with colored names, location and price'
     eq(t.lines[1], '<white>Lesser Healing Potion</>')
     eq(t.doubles[1][1], '<green>Alchemy Trainer</> <gray>(Trainer)</>'); eq(t.doubles[1][2], '5' .. SILVER)
     eq(t.lines[2], '<gray>Zone 1429 10.0, 20.0, not yet confirmed in game</>')
-    eq(t.doubles[2][1], '<green>Recipe Vendor</> <gray>(Vendor)</>'); eq(t.doubles[2][2], '<gray>price unknown</>')
+    eq(t.doubles[2][1], '<green>Recipe Vendor</> <gray>(Vendor)</>'); eq(t.doubles[2][2], '<gray>price n/a</>')
     eq(t.lines[#t.lines], '<gray>Click the row to open the map and mark the NPCs; click again to clear the mark.</>')
     eq(t.smallLines, 5)
 end)
@@ -440,6 +440,27 @@ test('only the professions of installed addons have pins, trainers and unlearned
     ns.Catalog = nil                                                                   -- without a catalogue everything counts
     ns.NpcSources.Invalidate()
     assert(#ns.NpcSources.Nodes(1429) > 0)
+end)
+
+test('a continent point moves to the zone under it, never to a dungeon', function()
+    local ns = fresh()
+    local saved = { C_Map.GetMapInfoAtPosition, C_Map.GetMapPosFromWorldPos, C_Map.GetMapRectOnMap }
+    local child
+    C_Map.GetMapInfoAtPosition = function(mapID) if mapID == 1415 then return child end end
+    C_Map.GetMapPosFromWorldPos = function(_, vector, mapID) return mapID or 1415, CreateVector2D(vector.x / 100, vector.y / 100) end
+    child = { mapID = 1434, mapType = 3 }                                             -- the zone's own conversion
+    local m, x, y = ns.NpcSources.WorldPlace(0, 40, 60); eq(m, 1434); eq(x, 0.4); eq(y, 0.6)
+    C_Map.GetMapPosFromWorldPos = function(_, vector, mapID)                          -- off the zone: use the rectangle
+        if mapID then return mapID, CreateVector2D(2, 2) end
+        return 1415, CreateVector2D(0.5, 0.75)
+    end
+    C_Map.GetMapRectOnMap = function() return 0.25, 0.75, 0.5, 1 end
+    m, x, y = ns.NpcSources.WorldPlace(0, 40, 60); eq(m, 1434); eq(x, 0.5); eq(y, 0.5)
+    child = { mapID = 1583, mapType = 4 }                                             -- a dungeon is not a zone
+    m, x, y = ns.NpcSources.WorldPlace(0, 40, 60); eq(m, 1415); eq(x, 0.5); eq(y, 0.75)
+    child = nil                                                                       -- nothing under it
+    m = ns.NpcSources.WorldPlace(0, 40, 60); eq(m, 1415)
+    C_Map.GetMapInfoAtPosition, C_Map.GetMapPosFromWorldPos, C_Map.GetMapRectOnMap = saved[1], saved[2], saved[3]
 end)
 
 for _, entry in ipairs(tests) do

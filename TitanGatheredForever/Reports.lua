@@ -9,7 +9,7 @@ end
 function Reports.Source(row)
     if row.kind=='Enchanting'then
         local id=tonumber(row.source)
-        return 'Disenchant: '..(id and ns.ItemName(id)or'unknown input item')
+        return 'Disenchant: '..(id and ns.ItemName(id)or'input item n/a')
     end
     local source=labels[row.kind]or row.kind
     if row.kind~='Fishing' and row.sourceName and row.sourceName~='' then source=source..' - '..row.sourceName end
@@ -143,15 +143,15 @@ local function values(mode,row)
     if mode=='pvp' then return {row.label,row.value} end
     if mode=='production'then
         local function percent(hits,total)
-            return total>0 and string.format('%.1f%% (%d/%d)',hits/total*100,hits,total)or'Unknown'
+            return total>0 and string.format('%.1f%% (%d/%d)',hits/total*100,hits,total)or'n/a'
         end
         return {row.name,row.attempts,row.completed,
-            row.attempts>0 and string.format('%.1f%%',row.completed/row.attempts*100)or'Unknown',
+            row.attempts>0 and string.format('%.1f%%',row.completed/row.attempts*100)or'n/a',
             row.matched,row.quantity,percent(row.bonusHits,row.bonusKnown),percent(row.multicraftHits,row.multicraftKnown)}
     elseif mode=='yield'then
         if row.summary then return {row.gold and ns.Style.Text and ns.Style.Text(ns.Style.gold,row.text)or row.text,'','','','',''}end
         return {ns.Style.ItemLabel(row.itemID),row.quantity,string.format('%.1f%%',row.share),
-            row.unit and ns.Economy.Coin(row.unit)or'No price',row.value and ns.Economy.Coin(row.value)or'Unknown',row.source or''}
+            row.unit and ns.Economy.Coin(row.unit)or'No price',row.value and ns.Economy.Coin(row.value)or'n/a',row.source or''}
     elseif mode=='actions'then
         local began=ns.Style.Date(date and date('%Y-%m-%d %H:%M',row.began)or tostring(row.began))
         return {labels[row.kind],row.attempts,row.completed,row.failed,row.interrupted,row.stopped,row.unresolved,began}
@@ -172,7 +172,7 @@ local function values(mode,row)
     end
     local count=#(row.sources or{})
     return {ns.Style.ItemLabel(row.itemID),row.quantity+(row.crafted or 0),
-        count>0 and(count..(count==1 and' source'or' sources'))or'Unknown','',''}
+        count>0 and(count..(count==1 and' source'or' sources'))or'n/a','',''}
 end
 function Reports.ReagentDetails(owner,row)
     MenuUtil.CreateContextMenu(owner,function(_,root)
@@ -288,7 +288,7 @@ function Reports.ProductionDetails(owner,row)
         local style=ns.Style
         local function entry(label,value) root:CreateTitle(style.Label(label..': ')..style.Value(value)) end
         local function count(hits,total)
-            return total>0 and string.format('%.1f%% (%d/%d)',hits/total*100,hits,total) or 'Unknown'
+            return total>0 and string.format('%.1f%% (%d/%d)',hits/total*100,hits,total) or 'n/a'
         end
         root:CreateTitle(style.Value(row.name))
         if ns.CraftingView then root:CreateButton('Plan recipe reagents',function()ns.CraftingView.Show(row.recipeID,1)end)end
@@ -329,7 +329,7 @@ function Reports.ActionDetails(owner,row)
         local function entry(label,value) root:CreateTitle(style.Label(label..': ')..style.Value(value)) end
         root:CreateTitle(style.Value(labels[row.kind]or row.kind or''))
         entry('Attempts',row.attempts)
-        entry('Completed',row.attempts>0 and string.format('%.1f%% (%d/%d)',row.completed/row.attempts*100,row.completed,row.attempts)or'Unknown')
+        entry('Completed',row.attempts>0 and string.format('%.1f%% (%d/%d)',row.completed/row.attempts*100,row.completed,row.attempts)or'n/a')
         entry('Failed',row.failed);entry('Interrupted',row.interrupted);entry('Stopped',row.stopped)
         entry('Unresolved',row.unresolved or math.max(0,row.attempts-row.completed-row.failed-row.interrupted-row.stopped))
         root:CreateTitle(style.Label('Recording began: ')..style.Date(date and date('%Y-%m-%d %H:%M',row.began)or tostring(row.began)))
@@ -516,7 +516,7 @@ function Reports.Show(mode)
             or mode=='production'and'Completed % = completed casts / observed attempts, including unresolved attempts. Bonus/multicraft use readable-field counts. Click for output details.'
             or mode=='actions'and ACTIONS_NOTE
             or mode=='chances'and'Observed outcomes / complete looted sources, grouped by source and zone. Not a probability at a map coordinate. Click for sources.'
-            or'Lifetime obtained combines acquired and crafted quantities. Use + to expand individual sources. Chances use complete samples; Unknown means insufficient evidence. Click an item for source actions.')
+            or'Lifetime obtained combines acquired and crafted quantities. Use + to expand individual sources. Chances use complete samples; n/a means insufficient evidence. Click an item for source actions.')
         w.scope=ns.Nav.Dropdown(w,15,-65,150,function()
             return{{value=false,label='This character'},{value=true,label='All characters'}}
         end,function()return w.combined and true or false end,function(value)w.combined=value or nil;w.offset=0;Reports.Update(w)end)

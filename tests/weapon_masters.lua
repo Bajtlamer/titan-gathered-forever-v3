@@ -100,7 +100,7 @@ test('polearms are locked below level 20 and the status stays unknown without th
     GetNumSkillLines = nil
     t = tooltip()
     ns.WeaponMasters.FillTooltip(t, { kind = 'WeaponMaster', npcID = 11867 })
-    assert(t:text():find('Daggers | ', 1, true) and not t:text():find('Unknown', 1, true), t:text())
+    assert(t:text():find('Daggers | ', 1, true) and not t:text():find('Unknown', 1, true) and not t:text():find('n/a', 1, true), t:text())
 end)
 
 test('the skill of a weapon is found in the spell book or in the skill lines, not only in the skill list', function()

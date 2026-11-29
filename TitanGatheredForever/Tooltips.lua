@@ -235,7 +235,7 @@ function Tooltips.AppendObject(tooltip, data)
         end
     end
     if #rows == 0 then
-        ns.Style.Note(tooltip, 'Drop chances: Unknown; no complete mining loot samples for this character and zone.')
+        ns.Style.Note(tooltip, 'Drop chances: n/a; no complete mining loot samples for this character and zone.')
         return
     end
     tooltip:AddLine(string.format('Complete mining loot samples: %d', trials))

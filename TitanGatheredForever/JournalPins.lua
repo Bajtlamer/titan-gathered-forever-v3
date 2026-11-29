@@ -48,9 +48,68 @@ end
 
 -- A quest in the log whose objectives are done: the game marks its turn-in with its own question mark, so the addon
 -- draws none for it. Unknown (no answer from the client) counts as not done.
+-- The quest log is asked first, because ReadyForTurnIn and IsComplete answered true on 1.60.1 for quests whose
+-- objectives were not done: an objective that is not finished means not ready, and the complete flag of the quest's
+-- log entry (the one the game's own quest log shows) decides when the entry can be read.
+local function call(fn, ...)
+    if type(fn) ~= 'function' then return nil end
+    local ok, a, b, c, d, e, f, g = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b, c, d, e, f, g
+end
+
+local function logIndex(api, questID)
+    local index = call(GetQuestLogIndexByID, questID)
+    if not (ns.IsPublic(index) and type(index) == 'number' and index > 0) then index = call(api.GetLogIndexForQuestID, questID) end
+    if ns.IsPublic(index) and type(index) == 'number' and index > 0 then return index end
+end
+
+-- true when an objective is known to be unfinished
+-- skipEvents: an event objective (an escort, Escort Therylune away from the Master's Glaive) stays unfinished in the
+-- 1.60.1 client after it is done, so it does not count against a log entry marked complete.
+local function unfinished(api, questID, index, skipEvents)
+    local objectives = call(api.GetQuestObjectives, questID)
+    if ns.IsPublic(objectives) and type(objectives) == 'table' then
+        for _, objective in ipairs(objectives) do
+            if type(objective) == 'table' and ns.IsPublic(objective.finished) and objective.finished == false
+                and not (skipEvents and objective.type == 'event') then return true end
+        end
+    end
+    if index then
+        local count = call(GetNumQuestLeaderBoards, index)
+        for i = 1, ns.IsPublic(count) and type(count) == 'number' and count or 0 do
+            local _, kind, finished = call(GetQuestLogLeaderBoard, i, index)
+            if ns.IsPublic(finished) and (finished == false or finished == nil or finished == 0)
+                and not (skipEvents and kind == 'event') then return true end
+        end
+    end
+    return false
+end
+
+-- the complete flag of the log entry: true, false, or nil when the entry cannot be read
+local function logComplete(api, index)
+    if not index then return nil end
+    if type(GetQuestLogTitle) == 'function' then
+        -- title, level, suggestedGroup, isHeader, isCollapsed, isComplete (1 done, -1 failed, nil), frequency, questID
+        local title, _, _, isHeader, _, isComplete = call(GetQuestLogTitle, index)
+        if ns.IsPublic(title) and title ~= nil and not isHeader then
+            return ns.IsPublic(isComplete) and (isComplete == 1 or isComplete == true) or false
+        end
+    end
+    local info = call(api.GetInfo, index)
+    if ns.IsPublic(info) and type(info) == 'table' and not info.isHeader and info.isComplete ~= nil then
+        return ns.IsPublic(info.isComplete) and (info.isComplete == 1 or info.isComplete == true) or false
+    end
+    return nil
+end
+
 function Pins.Ready(questID)
     local api = C_QuestLog
     if not api then return false end
+    local index = logIndex(api, questID)
+    local complete = logComplete(api, index)
+    if unfinished(api, questID, index, complete == true) then return false end
+    if complete ~= nil then return complete end
     for _, name in ipairs({ 'ReadyForTurnIn', 'IsComplete' }) do
         if api[name] then
             local ok, done = pcall(api[name], questID)
@@ -102,7 +161,7 @@ end
 -- (highlighted) whose quests are all done gets a plain note icon.
 -- The giver of a quest clicked in the Quests list shows the mark of that quest's state, as the list does.
 Pins.FOCUS_KINDS = { ready = 'QuestGiverReady', open = 'QuestGiver', completed = 'QuestGiverDone', abandoned = 'QuestGiverAbandoned' }
-function Pins.IsQuestKind(kind) return type(kind) == 'string' and kind:find('^QuestGiver') ~= nil end
+function Pins.IsQuestKind(kind) return type(kind) == 'string' and (kind:find('^QuestGiver') or kind:find('^QuestTurnIn')) ~= nil end
 
 function Pins.List(mapID)
     local result, settings = {}, ns.settings or {}
@@ -119,6 +178,38 @@ function Pins.List(mapID)
                 result[#result + 1] = { kind = kind, npcID = npcID, mapID = mapID, x = giver.x, y = giver.y, open = open }
             end
         end
+    end
+    -- the place where a quest of this character is turned in: for every quest ready to turn in whose place is known,
+    -- and for the quest clicked in the Quests list. It replaces the giver pin of the same NPC.
+    local turnIns = {}
+    local function addTurnIn(questID, target, ready)
+        if type(target) ~= 'table' or target.mapID ~= mapID or type(target.x) ~= 'number' or type(target.y) ~= 'number' then return end
+        local key = target.npcID or -questID
+        local node = turnIns[key]
+        if not node then
+            node = { kind = ready and 'QuestTurnIn' or 'QuestTurnInOpen', npcID = key, mapID = mapID, x = target.x, y = target.y,
+                name = target.name, quests = {} }
+            turnIns[key] = node
+        elseif ready then node.kind = 'QuestTurnIn' end
+        node.quests[questID] = true
+    end
+    local focus = Pins.focus
+    if focus and focus.target and highlighted(focus.npcID) then addTurnIn(focus.questID, focus.target, focus.status == 'ready') end
+    if settings.mapQuestGivers ~= false and ns.QuestIncome and ns.QuestIncome.TurnInTarget then
+        local realm = GetRealmName and GetRealmName()
+        local store = ns.db and ns.db.questIncome
+        local own = type(store) == 'table' and type(store[realm]) == 'table' and store[realm][ns.characterID]
+        for questID, entry in pairs(type(own) == 'table' and own or {}) do
+            if type(questID) == 'number' and type(entry) == 'table' and entry.acceptedAt and Pins.InProgress(questID) and Pins.Ready(questID) then
+                addTurnIn(questID, ns.QuestIncome.TurnInTarget(questID), true)
+            end
+        end
+    end
+    if next(turnIns) then
+        local kept = {}
+        for _, node in ipairs(result) do if not turnIns[node.npcID] then kept[#kept + 1] = node end end
+        result = kept
+        for _, node in pairs(turnIns) do result[#result + 1] = node end
     end
     for npcID, rare in pairs(realmStore('rares')) do
         if type(rare) == 'table' and type(rare.spots) == 'table' and (settings.mapRareCreatures ~= false or highlighted(npcID)) then
@@ -149,12 +240,26 @@ local function questStatus(questID)
     if type(entry) ~= 'table' then return 'Not taken by this character' end
     if (entry.turnIns or 0) > 0 then return statusLabels.completed end
     if (entry.abandons or 0) > 0 then return statusLabels.abandoned end
-    return 'Unknown'
+    return 'n/a'
 end
 
 function Pins.FillTooltip(tip, node)
     local Style = ns.Style
     local small = Style.Small or function() end
+    if node.kind == 'QuestTurnIn' or node.kind == 'QuestTurnInOpen' then
+        tip:AddLine(Style.Text(Style.gold, node.name or 'Quest turn-in'))
+        tip:AddLine(Style.Label('Turn in here'))
+        local ids = {}
+        for questID in pairs(node.quests or {}) do if type(questID) == 'number' then ids[#ids + 1] = questID end end
+        table.sort(ids)
+        for _, questID in ipairs(ids) do
+            local title = ns.QuestsView and ns.QuestsView.Title(questID) or nil
+            tip:AddDoubleLine(Style.Value(title or ('Quest ' .. questID)), Style.Label(questStatus(questID)))
+            small(tip)
+        end
+        Style.Note(tip, Style.Label('From an earlier turn-in, the way point or the NPC named in the quest log text.'))
+        return
+    end
     if Pins.IsQuestKind(node.kind) then
         local giver = realmStore('questGivers')[node.npcID] or {}
         tip:AddLine(Style.Text(Style.gold, giver.name or ('Creature ' .. node.npcID)))

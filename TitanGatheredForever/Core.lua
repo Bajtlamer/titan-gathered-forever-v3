@@ -322,7 +322,7 @@ local function start()
                             'QUEST_TURNED_IN', 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'QUEST_DATA_LOAD_RESULT', 'QUEST_LOG_UPDATE',
                             'PARTY_KILL', 'PLAYER_XP_UPDATE', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
                             'NAME_PLATE_UNIT_ADDED', 'PLAYER_LEVEL_UP', 'UPDATE_FACTION', 'QUEST_DETAIL',
-                            'QUEST_COMPLETE' }) do frame:RegisterEvent(event) end
+                            'QUEST_COMPLETE', 'GOSSIP_SHOW', 'QUEST_GREETING', 'QUEST_PROGRESS' }) do frame:RegisterEvent(event) end
     ns.Kills.ReadExperience()
     ns.Journal.Start()
     pcall(ns.Journal.ScanFactions)
@@ -351,7 +351,7 @@ local function start()
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
         report(string.format('Titan Gathered Forever %s; client %s.%s; bank %s; catalogue %d materials / %d recipes.',
-            C_AddOns.GetAddOnMetadata(addonName, 'Version') or 'unknown', version, build,
+            C_AddOns.GetAddOnMetadata(addonName, 'Version') or 'n/a', version, build,
             count.bankState, ns.DataMetadata.itemCount, ns.DataMetadata.recipeCount))
         report(help .. ' Catalogue live completeness is unverified.')
         report('Personal bank scan: ' .. ns.inventory.lastBankStatus)
@@ -463,7 +463,15 @@ frame:SetScript('OnEvent', function(_, event, ...)
     end
     if event == 'QUEST_ACCEPTED' then ns.QuestIncome.Accepted((...)); return end
     if event == 'QUEST_REMOVED' then ns.QuestIncome.Removed(...); return end
-    if event == 'QUEST_LOG_UPDATE' then if ns.JournalPins then ns.JournalPins.LogChanged() end; return end
+    if event == 'QUEST_LOG_UPDATE' then
+        if not ns.QuestIncome.repaired then pcall(ns.QuestIncome.Repair) end
+        if ns.JournalPins then ns.JournalPins.LogChanged() end
+        return
+    end
+    if event == 'GOSSIP_SHOW' or event == 'QUEST_GREETING' or event == 'QUEST_PROGRESS' then
+        if ns.QuestEvidence then pcall(ns.QuestEvidence.Listed, event) end
+        return
+    end
     if event == 'QUEST_DATA_LOAD_RESULT' then if ns.QuestsView then ns.QuestsView.DataLoaded() end; return end
     if event == 'PARTY_KILL' then ns.Kills.PartyKill(...); return end
     if event == 'PLAYER_XP_UPDATE' then ns.Kills.ReadExperience(); return end

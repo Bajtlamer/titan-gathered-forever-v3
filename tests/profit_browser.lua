@@ -72,7 +72,7 @@ test('rows show the materials, the auction after the fee, the vendor, where to s
     eq(cells[1], '<red>Potion B</>'); eq(cells[8], '<red>-24c</>*')
     cells = B.Cells(rows[3])                                         -- Bandage: a material has no price
     eq(cells[1], '<gray>Bandage</>'); eq(cells[3], '<gray>-</>'); eq(cells[4], '<gray>-</>'); eq(cells[5], '<gray>-</>')
-    eq(cells[6], '200c'); eq(cells[7], 'Vendor'); eq(cells[8], '<gray>Unknown</>')
+    eq(cells[6], '200c'); eq(cells[7], 'Vendor'); eq(cells[8], '<gray>n/a</>')
     ns.db.recipeMakes[101] = { 1, 1 }                                -- seen in the reagent window: no star any more
     rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[8], '<green>+700c</>')
     ns.db.recipeMakes[101] = { 2, 4 }                                -- a craft makes three on average: the name says so

@@ -14,6 +14,7 @@ commands = [
     [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py'],
     [sys.executable, 'tools/generate_catalog.py', '--check'],
     [sys.executable, 'tools/generate_npc_seed.py', '--check'],
+    [sys.executable, 'tools/generate_quest_seed.py', '--check'],
     [sys.executable, 'tools/generate_brand_icons.py', '--check'],
     [runtime, 'tests/run.lua'],
     [runtime, 'tests/column_sort.lua'],

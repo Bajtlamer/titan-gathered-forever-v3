@@ -16,8 +16,8 @@ function Browser.Cells(row)
         local when = row.lastSeen and date and (' ' .. Style.Date(date('%Y-%m-%d', row.lastSeen))) or ''
         status = Style.Text(Style.gold, 'Visited') .. when
     end
-    return { Style.ProfessionIcon(row.kind) .. Style.Text(Style.green, row.name), ns.NpcSources.Label(row.kind), row.zone or 'Unknown',
-        row.x and string.format('%.1f, %.1f', row.x, row.y) or 'Unknown', status }
+    return { Style.ProfessionIcon(row.kind) .. Style.Text(Style.green, row.name), ns.NpcSources.Label(row.kind), row.zone or 'n/a',
+        row.x and string.format('%.1f, %.1f', row.x, row.y) or 'n/a', status }
 end
 
 -- Sorting by a header. Coordinates sort by x, then y; Status puts the visited trainers first (the newest visit on top).

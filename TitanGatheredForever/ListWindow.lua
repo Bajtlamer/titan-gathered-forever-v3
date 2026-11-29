@@ -9,6 +9,8 @@ ns.ListWindow = ListWindow
 local ROWS, ROW_HEIGHT, WHEEL_STEP, ROW_WIDTH = 16, 22, 3, 910
 -- The search label and box on the right of the combo box row; the "Showing" text takes the room between.
 local SEARCH_LABEL_X, SEARCH_X, SEARCH_WIDTH = 735, 785, 180
+-- Everything under the note sits this much lower, so a three-line note never runs into the combo boxes.
+local DROP = 15
 ListWindow.ROWS = ROWS
 
 local function text(parent, font, x, y, width)
@@ -75,11 +77,11 @@ function ListWindow.Create(spec)
         for index, filter in ipairs(w.filterSpecs) do
             local drop = w.filters[index]
             if visible(filter) then
-                drop:ClearAllPoints(); drop:SetPoint('TOPLEFT', w, 'TOPLEFT', x, -65); drop:Show()
+                drop:ClearAllPoints(); drop:SetPoint('TOPLEFT', w, 'TOPLEFT', x, -65 - DROP); drop:Show()
                 x = x + filter.width + 10
             else drop:Hide() end
         end
-        w.rangeText:ClearAllPoints(); w.rangeText:SetPoint('TOPLEFT', w, 'TOPLEFT', x + 5, -70)
+        w.rangeText:ClearAllPoints(); w.rangeText:SetPoint('TOPLEFT', w, 'TOPLEFT', x + 5, -70 - DROP)
         w.rangeText:SetWidth(math.max(60, SEARCH_LABEL_X - 10 - (x + 5)))
         for value, header in pairs(w.headers) do if value == view.mode then header:Show() else header:Hide() end end
         for _, line in ipairs(w.lines) do
@@ -187,14 +189,14 @@ function ListWindow.Create(spec)
             for _, filter in ipairs(spec.filters or {}) do all[#all + 1] = filter end
             for index, filter in ipairs(all) do
                 w.filterSpecs[index] = filter
-                w.filters[index] = ns.Nav.Dropdown(w, 15, -65, filter.width, filter.options, filter.get,
+                w.filters[index] = ns.Nav.Dropdown(w, 15, -65 - DROP, filter.width, filter.options, filter.get,
                     filter.isMode and filter.set or function(value) filter.set(value); view.Changed() end)
             end
-            w.rangeText = text(w, 'GameFontNormalSmall', 400, -70, 280)
-            text(w, 'GameFontNormalSmall', SEARCH_LABEL_X, -70, 45):SetText('Search')
+            w.rangeText = text(w, 'GameFontNormalSmall', 400, -70 - DROP, 280)
+            text(w, 'GameFontNormalSmall', SEARCH_LABEL_X, -70 - DROP, 45):SetText('Search')
             local search = CreateFrame('EditBox', nil, w, 'InputBoxTemplate')
             w.search = search
-            search:SetSize(SEARCH_WIDTH, 22); search:SetPoint('TOPLEFT', w, 'TOPLEFT', SEARCH_X, -65); search:SetAutoFocus(false)
+            search:SetSize(SEARCH_WIDTH, 22); search:SetPoint('TOPLEFT', w, 'TOPLEFT', SEARCH_X, -65 - DROP); search:SetAutoFocus(false)
             search:SetScript('OnEscapePressed', function(self)
                 self:ClearFocus()
                 if self:GetText() ~= '' then
@@ -209,11 +211,11 @@ function ListWindow.Create(spec)
             end)
             -- With the divider (between the column headers and the rows) the rows start 8 px lower, so the line has
             -- room above and below it; the headers keep their place under the combo boxes.
-            local top = spec.divider ~= false and -140 or -132
+            local top = (spec.divider ~= false and -140 or -132) - DROP
             w.headers = {}
             for _, mode in ipairs(modes) do
                 local header = CreateFrame('Frame', nil, w)
-                header:SetSize(ROW_WIDTH, 30); header:SetPoint('TOPLEFT', w, 'TOPLEFT', 15, -100)
+                header:SetSize(ROW_WIDTH, 30); header:SetPoint('TOPLEFT', w, 'TOPLEFT', 15, -100 - DROP)
                 local headCells, kinds = {}, {}
                 for index, column in ipairs(mode.columns) do
                     headCells[index] = text(header, 'GameFontNormalSmall', column[2], 0, column[3])
@@ -224,7 +226,7 @@ function ListWindow.Create(spec)
                 view.sorters[mode.value or 1] = ns.ColumnSort.Attach({ parent = header, cells = headCells, kinds = kinds,
                     key = mode.sortKey, default = mode.default, onChange = view.Changed })
             end
-            if spec.divider ~= false then w.divider = ListWindow.Divider(w, 15, -125, ROW_WIDTH) end
+            if spec.divider ~= false then w.divider = ListWindow.Divider(w, 15, -125 - DROP, ROW_WIDTH) end
             w.lines = {}
             for index = 1, ROWS do
                 local line = CreateFrame('Button', nil, w)
@@ -258,7 +260,7 @@ function ListWindow.Create(spec)
             w.slider = ns.Nav.Scrollbar(w, 15 + ROW_WIDTH + 8, top, ROWS * ROW_HEIGHT, function(value)
                 view.ScrollTo(value)
             end, function(delta) view.Scroll(-delta * WHEEL_STEP) end)
-            w.footer = text(w, 'GameFontNormalSmall', 15, -500, 950)
+            w.footer = text(w, 'GameFontNormalSmall', 15, -500 - DROP, 950)
             if view.mode == nil then view.mode = 1 end
             layout()
         end
@@ -280,7 +282,7 @@ end
 function ListWindow.Divider(...) return ns.Nav.Divider(...) end
 
 -- Shared cell formats.
-function ListWindow.Unknown() return ns.Style.Text(ns.Style.gray, 'Unknown') end
+function ListWindow.Unknown() return ns.Style.Text(ns.Style.gray, 'n/a') end
 
 function ListWindow.Date(at)
     if not at or not date then return ListWindow.Unknown() end

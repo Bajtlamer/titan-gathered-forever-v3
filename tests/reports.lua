@@ -149,7 +149,7 @@ test('the actions window can show what was gathered and what it is worth',functi
  eq(ns.Yields.last.sort,'value');eq(w.headers[1].text,'Item');eq(w.headers[5].text,'Total value');eq(w.headers[7].text,'')
  eq(w.rows[1].cells[1].text,ns.Style.Text(ns.Style.gold,'Mining'));assert(w.rows[2].cells[1].text:find('Mining: 5 completed',1,true));eq(w.rows[2].cells[2].text,'')
  eq(w.rows[4].cells[2].text,'10');eq(w.rows[4].cells[3].text,'83.3%');eq(w.rows[4].cells[4].text,'5c');eq(w.rows[4].cells[5].text,'50c');eq(w.rows[4].cells[6].text,'vendor')
- eq(w.rows[5].cells[4].text,'No price');eq(w.rows[5].cells[5].text,'Unknown')
+ eq(w.rows[5].cells[4].text,'No price');eq(w.rows[5].cells[5].text,'n/a')
  assert(w.note.text:find('valued at',1,true))
  eq(w.filter,'Mining')                                        -- the first available profession, never a combined entry
  w.filter='Fishing';ns.Reports.Update(w);eq(ns.Yields.last.filter,'Fishing')
@@ -189,7 +189,7 @@ test('crafted-only lifetime rows show the total without inventing a loot locatio
  local found
  for _,r in ipairs(w.rows)do if r.data and r.data.itemID==2680 then found=r end end
  assert(found);eq(found.cells[2].text,'12')
- eq(found.cells[3].text,'Unknown')
+ eq(found.cells[3].text,'n/a')
 end)
 test('wrapped report rows scroll without overlap lost entries or resetting another report scroll position',function()
  local original=ns.Reports.Rows
@@ -393,7 +393,7 @@ test('unknown chances have no expander and combined sources use summed trials',f
  ns.Reports.Show('history');local w=ns.Reports.windows.history
  w.combined=nil;w.filter=nil;w.page=1;w.expanded={[769]=true};ns.Reports.Update(w)
  eq(w.rows[2].cells[4].text,'100.0%');eq(w.rows[2].cells[5].text,'1 / 1')
- local unknown=w.rows[3];eq(unknown.data.itemID,770);eq(unknown.cells[3].text,'Unknown');assert(not unknown.expand:IsShown())
+ local unknown=w.rows[3];eq(unknown.data.itemID,770);eq(unknown.cells[3].text,'n/a');assert(not unknown.expand:IsShown())
  pick(w.scope,'All characters');eq(w.rows[2].cells[4].text,'66.7%');eq(w.rows[2].cells[5].text,'2 / 3')
  eq(w.rows[1].cells[2].text,'2');eq(w.rows[3].cells[2].text,'2')
  ns.Reports.Show('chances');ns.Reports.Show('history');assert(w.expanded[769])

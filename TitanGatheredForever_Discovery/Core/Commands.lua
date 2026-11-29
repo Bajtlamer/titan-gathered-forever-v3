@@ -49,7 +49,7 @@ local function status()
     local state = ns.Consent.State(ns.db, ns.runtime)
     local version, build = env.build()
     say(Text.Label('State: ') .. Text.Value(stateText(state)))
-    say(Text.Label('Module version: ') .. Text.Value(env.moduleVersion or 'unknown'))
+    say(Text.Label('Module version: ') .. Text.Value(env.moduleVersion or 'n/a'))
     say(Text.Label('Client: ') .. Text.Value(tostring(version) .. ' build ' .. tostring(build)))
     say(Text.Label('Baseline: Titan Gathered Forever ') .. Text.Value(env.coreVersion() or 'not loaded'))
     if (ns.runtime.errors or 0) > 0 then
@@ -67,7 +67,7 @@ local function status()
     local saved = ns.db.compare
     if type(saved) == 'table' then
         say(Text.Label('Last comparison: ') .. Text.Date(env.date('%Y-%m-%d %H:%M', saved.ranAt)) .. Text.Label(' against ')
-            .. Text.Value(saved.baselineVersion or 'unknown') .. Text.Label(': ') .. Text.Value(saved.totals.new) .. Text.Label(' new, ')
+            .. Text.Value(saved.baselineVersion or 'n/a') .. Text.Label(': ') .. Text.Value(saved.totals.new) .. Text.Label(' new, ')
             .. Text.Value(saved.totals.different) .. Text.Label(' different'))
     end
     say(Text.Label('Records: ') .. Text.Value(ns.Database.Count(ns.db)))
