@@ -117,6 +117,7 @@ local function compared()
     data.vendors[340] = { goods = { [728] = { price = 250 } }, taught = {} }
     data.skills.Inscription = { rank = 1, seen = 1 }
     data.areas['1|A|A||'] = { zone = 'A', seen = 1 }
+    ns.ClassicSeed = nil                          -- these tests are about the view: the core baseline alone
     ns.results = ns.Compare.Run(ns.db, assert(ns.Baseline.FromCore()))
     return ns
 end
@@ -242,7 +243,7 @@ test('the tooltip lists every category with what was observed and, after a compa
     text = {}
     for _, line in ipairs(ns.Stats.TooltipLines(ns.db, ns.runtime)) do text[#text + 1] = plain(line.left) .. ' | ' .. plain(line.right or '') end
     all = table.concat(text, '\n')
-    has(all, 'Loot | 2 observed, 1 new, 0 different'); has(all, 'D5000'); has(all, '0.5.108'); has(all, 'no baseline')
+    has(all, 'Loot | 2 observed, 1 new, 0 different'); has(all, 'D5000'); has(all, '0.5.108'); has(all, 'Classic Era client')
 end)
 
 test('the Titan Panel plugin is a data source that opens the window and updates its text', function()
@@ -437,13 +438,25 @@ test('the guide explains the module, the data, their use and how to hand them ov
     ns.Guide.CONTACTS.email = nil
 end)
 
-test('without a comparison the window explains what to do instead of showing rows', function()
+test('opening the window compares at once; before the result the header and the empty list say so', function()
     local ns = load()
+    eq(ns.View.EmptyText({}) ~= '', true)
+    has(plain(ns.View.Header()), '/tgfd compare')                       -- before any comparison
     ns.Window.Show()
     local window = ns.Window.window
+    eq(ns.runtime.autoCompared, true)                                    -- started by the window, once per session
+    eq(ns.Commands.AutoCompare(), false)
     has(plain(window.rangeText.text), 'No records')
     eq(window.lines[1].shown, false)
-    has(plain(window.header.text), '/tgfd compare')
+end)
+
+test('an empty category says why: no baseline yet, or nothing for the filter', function()
+    local ns = load()
+    ns.results = { rows = {} }
+    ns.View.show, ns.View.category = 'new', 'loot'
+    has(plain(ns.View.EmptyText({})), 'Nothing in this category for this filter')
+    eq(ns.View.EmptyText({ {} }), '')
+    ns.results = nil
 end)
 
 test('a failure to build the window is reported and never raised', function()

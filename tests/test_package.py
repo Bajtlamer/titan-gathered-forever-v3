@@ -48,7 +48,8 @@ class PackageTests(unittest.TestCase):
                 self.assertIn(f'{name}/Core/Main.lua', names)
                 self.assertIn(f'{name}/Start.lua', names)
                 self.assertIn(f'{name}/LICENSE', names)
-                self.assertNotIn(f'{name}/NOTICE', names)
+                self.assertIn(f'{name}/NOTICE', names)              # Classic data from the GPL-3 dump since 0.1.10
+                self.assertIn(f'{name}/Data/ClassicSeed.lua', names)
                 self.assertFalse([n for n in names if n.startswith(f'{name}/tests') or n.endswith('.md') or n.endswith('.py')])
                 self.assertIn('## Dependencies: TitanGatheredForever', manifest)
                 self.assertRegex(manifest, r'(?m)^## Version: \d+\.\d+\.\d+$')
@@ -151,6 +152,10 @@ class PackageTests(unittest.TestCase):
                 self.assertIn('TitanGatheredForever/Data/NpcSeed.lua', names)
                 self.assertEqual(archive.read('TitanGatheredForever/LICENSE'), (ROOT / 'LICENSE').read_bytes())
                 self.assertEqual(archive.read('TitanGatheredForever/NOTICE'), (ROOT / 'NOTICE').read_bytes())
+            quests = packager.package(ROOT, Path(directory) / 'quests.zip', addons=['TitanGatheredForever_Quests'])
+            with zipfile.ZipFile(quests) as archive:                # the quest seed is GPL-3 data
+                self.assertIn('TitanGatheredForever_Quests/LICENSE', archive.namelist())
+                self.assertIn('TitanGatheredForever_Quests/NOTICE', archive.namelist())
             mining = packager.package(ROOT, Path(directory) / 'mining.zip', addons=['TitanGatheredForever_Mining'])
             with zipfile.ZipFile(mining) as archive:
                 self.assertFalse([name for name in archive.namelist() if name.endswith(('LICENSE', 'NOTICE'))])

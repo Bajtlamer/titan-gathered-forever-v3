@@ -69,8 +69,10 @@ function Button.Modules()
     return rows
 end
 
--- The modules that are not professions get a game icon of their own: a coin for the auction house, a spyglass for Discovery.
-Button.MODULE_ICONS = { Auction = 'Interface\\Icons\\INV_Misc_Coin_01', Discovery = 'Interface\\Icons\\INV_Misc_Spyglass_02' }
+-- The modules that are not professions get a game icon of their own: a coin for the auction house, a scroll for Quests,
+-- a spyglass for Discovery.
+Button.MODULE_ICONS = { Auction = 'Interface\\Icons\\INV_Misc_Coin_01', Quests = 'Interface\\Icons\\INV_Scroll_03',
+    Discovery = 'Interface\\Icons\\INV_Misc_Spyglass_02' }
 function Button.Icon(id)
     local Style = ns.Style
     local icon = Style.ProfessionIcon and Style.ProfessionIcon(id) or ''

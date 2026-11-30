@@ -97,6 +97,7 @@ test('the tooltip shows the version, the installed modules with their state, Tit
         { 'TitanGatheredForever_Mining', 'Titan Gathered Forever: Mining', true },
         { 'TitanGatheredForever_AuctionItems', 'Titan Gathered Forever: Auction house', true },
         { 'TitanGatheredForever_Cooking', 'Titan Gathered Forever: Cooking', false },
+        { 'TitanGatheredForever_Quests', 'Titan Gathered Forever: Quests', true },
         { 'TitanGatheredForever_Discovery', 'Titan Gathered Forever: Discovery', true },
         { 'Bagnon', 'Bagnon', true },
     }
@@ -119,10 +120,11 @@ test('the tooltip shows the version, the installed modules with their state, Tit
     assert(text:find('[cooking]<ffffffff>Gathered Forever: Cooking</> | <orange>Disabled</>', 1, true), text)
     assert(text:find('[mining]<ffffffff>Gathered Forever: Mining</> | <gray>Switched off</>', 1, true), text)
     assert(text:find('[Interface\\Icons\\INV_Misc_Spyglass_02]<ffffffff>Gathered Forever: Discovery</> | <gray>Active</>', 1, true), text)
+    assert(text:find('[Interface\\Icons\\INV_Scroll_03]<ffffffff>Gathered Forever: Quests</> | <gray>Active</>', 1, true), text)   -- a scroll for Quests
     assert(not text:find('another version', 1, true), 'all modules match the core')
     assert(not text:find('Bagnon', 1, true))
     local modules = ns.MinimapButton.Modules()
-    eq(#modules, 4); eq(modules[4].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
+    eq(#modules, 5); eq(modules[5].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
     assert(text:find('Titan Panel</> | <gray>Not installed</>', 1, true), text)
     assert(text:find('Left click', 1, true) and text:find('Right click', 1, true) and text:find('Drag', 1, true))
     button.scripts.OnLeave(button); eq(lines.shown, false)

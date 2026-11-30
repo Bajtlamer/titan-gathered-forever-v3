@@ -130,6 +130,16 @@ local function compare()
     startOperation(ns.Compare.Spec(ns.db, baseline))
 end
 
+-- The comparison when the window opens: once per session, without a word when it cannot start (no core, combat or
+-- another operation running); /tgfd compare runs it again at any time.
+function Commands.AutoCompare()
+    if ns.results or (ns.runtime and ns.runtime.autoCompared) then return false end
+    local baseline = ns.Baseline.FromCore()
+    if not baseline then return false end
+    if ns.runtime then ns.runtime.autoCompared = true end
+    return ns.Runner.Start(ns.Compare.Spec(ns.db, baseline)) == true
+end
+
 local function scanUsage()
     local Text = ns.Text
     say(Text.Value('/tgfd scan recipes') .. Text.Label(': read the recipes of the open profession window, also the ones you have not learned'))

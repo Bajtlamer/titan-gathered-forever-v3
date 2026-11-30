@@ -327,7 +327,14 @@ function Quest.RecordEnder(npc, questID)
     if npc.mapID and npc.x then entry.mapID, entry.x, entry.y = npc.mapID, npc.x, npc.y end
 end
 
--- Where an NPC stands, from the turn-ins and the quest givers recorded on this realm.
+-- NPCs the addon observed (NpcObserver: vendors, trainers and others it talked to), by creature ID, with a place.
+local function observedNpc(npcID)
+    local entry = ns.db and type(ns.db.npcs) == 'table' and ns.db.npcs[npcID]
+    if type(entry) == 'table' and type(entry.name) == 'string' and entry.mapID
+        and type(entry.x) == 'number' and type(entry.y) == 'number' then return entry end
+end
+
+-- Where an NPC stands, from the turn-ins and the quest givers recorded on this realm, else from the NPCs observed.
 function Quest.NpcSpot(npcID)
     for _, key in ipairs({ 'questEnders', 'questGivers', 'questListed' }) do
         local entry = (realmTable(key) or {})[npcID]
@@ -335,6 +342,9 @@ function Quest.NpcSpot(npcID)
             return entry.name, entry.mapID, entry.x, entry.y
         end
     end
+    -- an NPC the addon observed elsewhere (a vendor or a trainer it talked to), with the place it was seen
+    local seen = observedNpc(npcID)
+    if seen then return seen.name, seen.mapID, seen.x, seen.y end
     for _, key in ipairs({ 'questEnders', 'questGivers', 'questListed' }) do
         local entry = (realmTable(key) or {})[npcID]
         if type(entry) == 'table' and entry.name then return entry.name end
@@ -405,6 +415,16 @@ function Quest.NameIn(text)
                 if from and not text:sub(from - 1, from - 1):match('%w') and not text:sub(to + 1, to + 1):match('%w') then
                     best = { npcID = npcID, name = name }
                 end
+            end
+        end
+    end
+    -- also the NPCs observed as vendors or trainers: a quest of WoW Forever's own is often taken back by one of them
+    for npcID, entry in pairs(ns.db and type(ns.db.npcs) == 'table' and ns.db.npcs or {}) do
+        local name = type(entry) == 'table' and entry.name
+        if type(npcID) == 'number' and type(name) == 'string' and #name >= 4 and (not best or #name > #best.name) then
+            local from, to = text:find(name, 1, true)
+            if from and not text:sub(from - 1, from - 1):match('%w') and not text:sub(to + 1, to + 1):match('%w') then
+                best = { npcID = npcID, name = name }
             end
         end
     end

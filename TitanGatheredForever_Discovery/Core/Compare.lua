@@ -4,27 +4,68 @@ local _, ns = ...
 --   different    in the baseline, but name, price, cost or requirement differ (details say which)
 --   unchanged    in the baseline and equal in everything that can be compared
 --   unbaselined  the baseline cannot answer for this category; it is compared offline with the catalogue files
+-- Quests are compared with the Classic quest database of the Quests module when it is installed.
 -- A row also says whether it was seen on another build than the baseline's target build and on more than one build.
 -- The seed holds only profession trainers and recipe vendors, so an NPC outside it is not "new" by that alone.
 local Compare = {}
 ns.Compare = Compare
 
+-- The classification of a unit as the rank of the Classic creature data; trivial and minus creatures are not compared.
+Compare.RANKS = { normal = 0, elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
+Compare.RANK_NAMES = { [0] = 'normal', [1] = 'elite', [2] = 'rareelite', [3] = 'worldboss', [4] = 'rare' }
+
 Compare.LABELS = { loot = 'Loot', npcs = 'NPCs', vendors = 'Vendors and trainers', entities = 'Entities',
     quests = 'Quests', areas = 'Areas', skills = 'Professions', recipes = 'Recipes', maps = 'Maps' }
 
-local NO_BASELINE = 'No baseline in the game for this category; it is compared offline with the catalogue files.'
+local NO_BASELINE = 'No baseline in the game for this category without the Classic data of the module. It is compared offline with the catalogue files.'
 
 local sortedKeys = ns.Util.SortedKeys
 
-local function classifyLoot(key, _, baseline)
+local function classifyLoot(key, record, baseline)
     if baseline.item(key) then return 'unchanged', 'In the installed catalogue.', {} end
-    return 'new', 'Not in the installed catalogue modules (the catalogue is not complete).', {}
+    if not baseline.classicLoaded then
+        return 'new', 'Not in the installed catalogue modules (the catalogue is not complete).', {}
+    end
+    local classic = baseline.classicItem(key)
+    if not classic then return 'new', 'Not in the Classic item data: an item of WoW Forever\'s own.', {} end
+    -- a random suffix (Carving Knife of Arcane Protection) is the same item
+    if type(record.name) == 'string' and record.name ~= classic[1] and record.name:sub(1, #classic[1] + 4) ~= classic[1] .. ' of ' then
+        return 'different', 'The name differs from the Classic item data.', { { field = 'name', baseline = classic[1], observed = record.name } }
+    end
+    return 'unchanged', 'A Classic item, outside the material catalogue.', {}
 end
 
 local function classifyNpc(key, record, baseline)
     local seed = baseline.npc(key)
     if not seed then
-        return 'unbaselined', 'The NPC seed holds only profession trainers and recipe vendors; see vendors and trainers.', {}
+        if not baseline.classicLoaded then
+            return 'unbaselined', 'The NPC seed holds only profession trainers and recipe vendors; see vendors and trainers.', {}
+        end
+        local classic = baseline.classicCreature(key)
+        if not classic then
+            if record.classification == 'rare' or record.classification == 'rareelite' then
+                return 'new', 'A rare NPC that is not in the Classic creature data: one of WoW Forever\'s own.', {}
+            end
+            return 'new', 'Not in the Classic creature data: an NPC of WoW Forever\'s own.', {}
+        end
+        local details = {}
+        if type(record.name) == 'string' and record.name ~= classic[1] then
+            details[#details + 1] = { field = 'name', baseline = classic[1], observed = record.name }
+        end
+        -- a level outside the Classic range (0 there means not set)
+        local low, high = classic[2], classic[3]
+        if type(record.minLevel) == 'number' and low and low > 0 and high and high > 0
+            and (record.minLevel < low or (record.maxLevel or record.minLevel) > high) then
+            details[#details + 1] = { field = 'level', baseline = low == high and tostring(low) or (low .. '-' .. high),
+                observed = record.minLevel == record.maxLevel and tostring(record.minLevel) or (record.minLevel .. '-' .. record.maxLevel) }
+        end
+        -- the rank: a creature that became rare (or stopped being rare), elite or a boss
+        local observedRank = Compare.RANKS[record.classification]
+        if observedRank and observedRank ~= (classic[4] or 0) then
+            details[#details + 1] = { field = 'rank', baseline = Compare.RANK_NAMES[classic[4] or 0], observed = record.classification }
+        end
+        if #details > 0 then return 'different', 'The name, the level or the rank (rare, elite) differs from the Classic creature data.', details end
+        return 'unchanged', 'In the Classic creature data.', details
     end
     local details = {}
     if type(record.name) == 'string' and seed.n and record.name ~= seed.n then
@@ -34,9 +75,42 @@ local function classifyNpc(key, record, baseline)
     return 'unchanged', 'In the NPC seed.', details
 end
 
+-- Goods against what the NPC sells in the Classic data: items it did not sell, items it no longer sells, and a price
+-- outside the Classic buy price with the reputation discounts (up to 20 percent less).
+local function classicGoods(key, goods, baseline)
+    local list = baseline.classicVendor(key)
+    if not list then
+        return 'new', 'Sells goods, but sells nothing in the Classic data: a vendor of WoW Forever\'s own.', {}
+    end
+    local details, sold = {}, {}
+    for _, entry in ipairs(list) do
+        -- a negative ID is limited or conditional in Classic: it can be sold out, so its absence says nothing
+        local itemID = math.abs(entry)
+        sold[itemID] = true
+        if entry > 0 and not goods[itemID] then details[#details + 1] = { field = 'notOfferedClassic', itemID = itemID } end
+    end
+    for _, itemID in ipairs(sortedKeys(goods)) do
+        if not sold[itemID] then details[#details + 1] = { field = 'notInClassic', itemID = itemID } end
+        local item, classic = goods[itemID], baseline.classicItem(itemID)
+        local base = classic and classic[2]
+        if item.price and base and base > 0 then
+            -- per item: Classic prices a stack of classic[3] items, the vendor a stack of item.stack
+            local unit = base / (classic[3] or 1)
+            local seen = item.price / (type(item.stack) == 'number' and item.stack > 0 and item.stack or 1)
+            if seen > unit * 1.001 or seen < unit * 0.8 - 0.5 then
+                details[#details + 1] = { field = 'classicPrice', itemID = itemID, baseline = base, observed = item.price,
+                    count = classic[3], stack = item.stack }
+            end
+        end
+    end
+    if #details > 0 then return 'different', 'The goods differ from the Classic data.', details end
+    return 'unchanged', 'Sells what it sold in the Classic data, at Classic prices.', details
+end
+
 local function classifyVendor(key, record, baseline)
     local goods, taught = record.goods or {}, record.taught or {}
     local seed = baseline.npc(key)
+    if not seed and baseline.classicLoaded and next(goods) then return classicGoods(key, goods, baseline) end
     if not seed then
         for _, row in pairs(taught) do
             if row.skillName and baseline.professions[row.skillName] then
@@ -101,8 +175,90 @@ end
 
 local function unbaselined() return 'unbaselined', NO_BASELINE, {} end
 
+-- Areas against the zone and subzone names of the Classic Era client (AreaTable) and its zone maps (UiMap).
+local function classifyArea(key, record, baseline)
+    if not baseline.classicMapsLoaded then return unbaselined() end
+    local unknown = {}
+    for _, field in ipairs({ 'realZone', 'zone', 'subZone', 'instanceName' }) do
+        local name = record[field]
+        if type(name) == 'string' and name ~= '' and not baseline.classicArea(name) then
+            local listed = false
+            for _, d in ipairs(unknown) do if d.observed == name then listed = true end end
+            if not listed then unknown[#unknown + 1] = { field = 'areaName', observed = name } end
+        end
+    end
+    local outside = record.instanceType == nil or record.instanceType == 'none' or record.instanceType == ''
+    if outside and type(record.mapID) == 'number' and record.mapID > 0 and not baseline.classicMap(record.mapID) then
+        unknown[#unknown + 1] = { field = 'mapID', observed = record.mapID }
+    end
+    if #unknown > 0 then return 'new', 'A zone, subzone or map that the Classic Era client does not have.', unknown end
+    return 'unchanged', 'Every name is a zone or subzone of the Classic Era client.', {}
+end
+
+-- Maps of the map scan against the Classic Era UiMap table. Classic Era has only the world, continent and zone maps,
+-- so a dungeon or micro map has nothing to compare with.
+local function classifyMap(key, record, baseline)
+    if not baseline.classicMapsLoaded then return unbaselined() end
+    if type(record.mapType) == 'number' and record.mapType > 3 then
+        return 'unbaselined', 'Classic Era has no dungeon or micro maps to compare this map with.', {}
+    end
+    local classic = baseline.classicMap(key)
+    if not classic then return 'new', 'A world, continent or zone map that the Classic Era client does not have.', {} end
+    if type(record.name) == 'string' and record.name ~= classic then
+        return 'different', 'The name differs from the Classic Era map.', { { field = 'name', baseline = classic, observed = record.name } }
+    end
+    return 'unchanged', 'A map of the Classic Era client.', {}
+end
+
+-- Game objects (Entities, keyed GameObject:ID) against the Classic object data.
+local function classifyEntity(key, record, baseline)
+    if not baseline.classicLoaded then return unbaselined() end
+    local id = type(key) == 'string' and tonumber(key:match('^GameObject:(%d+)$')) or nil
+    if not id then return unbaselined() end
+    local classic = baseline.classicObject(id)
+    if not classic then return 'new', 'Not in the Classic object data: an object of WoW Forever\'s own.', {} end
+    if type(record.name) == 'string' and record.name ~= classic then
+        return 'different', 'The name differs from the Classic object data.', { { field = 'name', baseline = classic, observed = record.name } }
+    end
+    return 'unchanged', 'In the Classic object data.', {}
+end
+
+-- A giver or taker key of the observations (Creature:ID, GameObject:ID) as the quest database writes it: creatures
+-- with positive IDs, objects with negative ones.
+local function seedID(key)
+    if type(key) ~= 'string' then return nil end
+    local kind, id = key:match('^(%a+):(%d+)$')
+    id = tonumber(id)
+    if not id then return nil end
+    return kind == 'GameObject' and -id or id
+end
+
+local function listed(list, id)
+    for _, value in ipairs(type(list) == 'table' and list or {}) do if value == id then return true end end
+    return false
+end
+
+-- Quests against the Classic quest database of the Quests module: a quest it does not hold is WoW Forever's own (new);
+-- a giver or a taker the database does not name for that quest is a difference.
+local function classifyQuest(key, record, baseline)
+    if not baseline.questsLoaded then
+        return 'unbaselined', 'Install the Quests module (TitanGatheredForever_Quests) to compare quests with its Classic quest database.', {}
+    end
+    local seed = baseline.quest(key)
+    if not seed then return 'new', 'Not in the Classic quest database: a quest of WoW Forever\'s own.', {} end
+    local details = {}
+    for _, side in ipairs({ { 'giver', 3 }, { 'taker', 4 } }) do
+        local id = seedID(record[side[1]])
+        if id and type(seed[side[2]]) == 'table' and #seed[side[2]] > 0 and not listed(seed[side[2]], id) then
+            details[#details + 1] = { field = side[1], baseline = seed[side[2]], observed = record[side[1]] }
+        end
+    end
+    if #details > 0 then return 'different', 'The giver or the taker differs from the Classic quest database.', details end
+    return 'unchanged', 'In the Classic quest database, with the same giver and taker as far as observed.', details
+end
+
 local CLASSIFIERS = { loot = classifyLoot, npcs = classifyNpc, vendors = classifyVendor, skills = classifySkill,
-    areas = unbaselined, quests = unbaselined, entities = unbaselined, recipes = classifyRecipe, maps = unbaselined }
+    areas = classifyArea, quests = classifyQuest, entities = classifyEntity, recipes = classifyRecipe, maps = classifyMap }
 
 -- The readable name of an area record: the instance, or the zone and the subzone (the key is a long text with bars).
 function Compare.AreaName(record, key)
@@ -236,6 +392,7 @@ function Compare.Spec(db, baseline)
             save(results, db, baseline)
             report(results, baseline)
             if ns.Stats then ns.Stats.Refresh() end
+            if ns.Window and ns.Window.window and ns.Window.window:IsShown() then pcall(ns.Window.Refresh) end
         end,
     }
 end

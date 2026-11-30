@@ -54,6 +54,9 @@ def package(root, target, addons=None):
             if not (root / 'LICENSE').is_file():
                 raise ValueError('Missing LICENSE at the repository root')
             paths.append((root / 'LICENSE', f'{name}/LICENSE'))
+            # Discovery carries Classic data from the GPL-3 CMaNGOS dump (Data/ClassicSeed.lua, since 0.1.10)
+            if (root / 'NOTICE').is_file():
+                paths.append((root / 'NOTICE', f'{name}/NOTICE'))
         # The core and the Quests module (its quest seed comes from the GPL-3 CMaNGOS dump) carry the license and the notice.
         if name in ('TitanGatheredForever', 'TitanGatheredForever_Quests'):
             for notice in ('LICENSE', 'NOTICE'):

@@ -227,6 +227,15 @@ function Window.Refresh()
     w.showFilter.Sync()
     w.categoryFilter.Sync()
     w.rangeText:SetText(View.RangeText(View.offset, #rows))
+    -- on the page of the lines, so it never shows over the How it works page
+    local note = rawget(w, 'emptyNote')
+    if not note then
+        note = w.lines[1]:GetParent():CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
+        note:SetPoint('TOPLEFT', w.lines[1], 'TOPLEFT', 4, -6)
+        note:SetWidth(900); note:SetJustifyH('LEFT')
+        rawset(w, 'emptyNote', note)
+    end
+    note:SetText(View.EmptyText(rows))
     for index = 1, View.ROWS do
         local line, row = w.lines[index], rows[View.offset + index]
         line.row = row
@@ -253,6 +262,8 @@ function Window.Show()
     end
     Window.window:Show()
     Window.SetPage('data')                  -- the window opens on the collected data
+    -- the first opening of a session compares the observations at once, so New and Different have rows
+    if ns.Commands and ns.Commands.AutoCompare then pcall(ns.Commands.AutoCompare) end
     local ok, err = pcall(Window.Refresh)
     if not ok then ns.Print(ns.Text.Label('The window could not be filled: ') .. ns.Text.Value(tostring(err))) end
 end

@@ -166,6 +166,26 @@ end
 Pins.FOCUS_KINDS = { ready = 'QuestGiverReady', open = 'QuestGiver', completed = 'QuestGiverDone', abandoned = 'QuestGiverAbandoned' }
 function Pins.IsQuestKind(kind) return type(kind) == 'string' and (kind:find('^QuestGiver') or kind:find('^QuestTurnIn')) ~= nil end
 
+-- The quests of this character in progress: the recorded ones (accepted while the addon ran) and every quest of the
+-- game's quest log, so a quest accepted before the addon recorded it, or one of WoW Forever's own, is included.
+function Pins.OwnQuests()
+    local ids = {}
+    local realm = GetRealmName and GetRealmName()
+    local store = ns.db and ns.db.questIncome
+    local own = type(store) == 'table' and type(store[realm]) == 'table' and store[realm][ns.characterID]
+    for questID, entry in pairs(type(own) == 'table' and own or {}) do
+        if type(questID) == 'number' and type(entry) == 'table' and entry.acceptedAt then ids[questID] = true end
+    end
+    local log = ns.QuestTracker
+    if log and log.LogCount and log.LogEntry then
+        for index = 1, log.LogCount() do
+            local e = log.LogEntry(index)
+            if e and not e.header and not e.hidden and e.questID then ids[e.questID] = true end
+        end
+    end
+    return ids
+end
+
 function Pins.List(mapID)
     local result, settings = {}, ns.settings or {}
     local quests = Pins.QuestsLoaded()
@@ -200,11 +220,8 @@ function Pins.List(mapID)
     local focus = Pins.focus
     if quests and focus and focus.target and highlighted(focus.npcID) then addTurnIn(focus.questID, focus.target, focus.status == 'ready') end
     if quests and settings.mapQuestGivers ~= false and ns.QuestIncome and ns.QuestIncome.TurnInTarget then
-        local realm = GetRealmName and GetRealmName()
-        local store = ns.db and ns.db.questIncome
-        local own = type(store) == 'table' and type(store[realm]) == 'table' and store[realm][ns.characterID]
-        for questID, entry in pairs(type(own) == 'table' and own or {}) do
-            if type(questID) == 'number' and type(entry) == 'table' and entry.acceptedAt and Pins.InProgress(questID) and Pins.Ready(questID) then
+        for questID in pairs(Pins.OwnQuests()) do
+            if Pins.InProgress(questID) and Pins.Ready(questID) then
                 addTurnIn(questID, ns.QuestIncome.TurnInTarget(questID), true)
             end
         end

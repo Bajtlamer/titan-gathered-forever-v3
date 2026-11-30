@@ -13,6 +13,8 @@ The generated seed of profession trainer and recipe vendor locations is derived 
 
 The quest seed (TitanGatheredForever_Quests/QuestSeed.lua, since 0.6.12 in the Quests module, before in the core since 0.6.5: quest levels, the NPCs and objects that give and take each quest, and their first spawn) is generated from the same pinned dump by tools/generate_quest_seed.py.
 
+The Classic baseline of the Discovery module (TitanGatheredForever_Discovery/Data/ClassicSeed.lua, since Discovery 0.1.10: creature names and levels, object names, item names and buy prices, and the items each vendor sells) is generated from the same pinned dump by tools/generate_discovery_seed.py.
+
 The derived seed files remain subject to GPL-3.0. The addon must not be distributed in a way that conflicts with those terms.
 
 Non-commercial use
