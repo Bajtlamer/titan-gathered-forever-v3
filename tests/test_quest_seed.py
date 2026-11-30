@@ -101,7 +101,7 @@ class QuestSeedTests(unittest.TestCase):
 
     def test_real_seed_header_matches_pinned_provenance(self):
         source = json.loads((ROOT / 'catalogue/npc-seed-source.json').read_text())
-        seed = ROOT / 'TitanGatheredForever/Data/QuestSeed.lua'
+        seed = ROOT / 'TitanGatheredForever_Quests/QuestSeed.lua'
         self.assertTrue(seed.is_file())
         self.assertTrue(gen.npc_seed.header_matches(seed.read_text(), source))
 

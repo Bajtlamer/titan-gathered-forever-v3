@@ -16,4 +16,5 @@ Copy each Summary into the short project summary and each Description into the m
 - [Titan Gathered Forever: Mining](ref-titan-gathered-forever-mining.md)
 - [Titan Gathered Forever: Skinning](ref-titan-gathered-forever-skinning.md)
 - [Titan Gathered Forever: Tailoring](ref-titan-gathered-forever-tailoring.md)
+- [Titan Gathered Forever: Quests](ref-titan-gathered-forever-quests.md)
 - [Titan Gathered Forever](ref-titan-gathered-forever.md)

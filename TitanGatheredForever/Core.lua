@@ -428,6 +428,7 @@ local function start()
         if command == 'next' or command == 'prev' then ns.ChangeSummaryPage(command == 'next' and 1 or -1); return end
         if command == 'production' or command == 'actions' then ns.ProfessionStats.Open(); return end
         if command == 'history' or command == 'chances' or command == 'pvp' then ns.Reports.Show(command); return end
+        if command == 'quests' and not ns.QuestsView then ns.Print('The Quests tab comes with the Quests module (TitanGatheredForever_Quests); enable it in the AddOns list.'); return end
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end

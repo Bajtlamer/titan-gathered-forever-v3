@@ -491,6 +491,13 @@ Quest.LogIndex = logIndex
 -- The level of a quest in this character's log (GetQuestLogTitle), else of the quest database; nil when unknown.
 function Quest.Level(questID)
     local index = logIndex(questID)
+    -- WoW Forever answers C_QuestLog.GetInfo; GetQuestLogTitle fails there and is the fallback of other clients
+    local okInfo, info = call(C_QuestLog and C_QuestLog.GetInfo, index)
+    if index and okInfo and ns.IsPublic(info) and type(info) == 'table' and not info.isHeader then
+        for _, level in ipairs({ info.difficultyLevel, info.level }) do
+            if publicNumber(level) and level > 0 then return level, 'log' end
+        end
+    end
     if index and type(GetQuestLogTitle) == 'function' then
         local ok, title, level, _, isHeader = pcall(GetQuestLogTitle, index)
         if ok and ns.IsPublic(title) and not isHeader and publicNumber(level) and level > 0 then return level, 'log' end

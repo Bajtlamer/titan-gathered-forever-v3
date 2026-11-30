@@ -7,6 +7,11 @@ local SECRET = setmetatable({}, { __tostring = function() return 'secret' end })
 local clock, wall, timers
 local units
 
+local function path(file)
+    if file:find('^Quests/') then return 'TitanGatheredForever_Quests/' .. file:sub(8) end
+    return 'TitanGatheredForever/' .. file
+end
+
 local function newNs()
     clock, wall, timers = 100, 1000000, {}
     units = { player = { guid = 'Player-1-AAA', xp = 100, max = 1000, level = 10 }, pet = { guid = 'Pet-0-1-1-1-1-99-1' } }
@@ -36,8 +41,9 @@ local function newNs()
     ns.LootIncome = { ExcludeWalletChanges = function() end }
     ns.Economy = { Coin = function(copper) return copper .. 'c' end }
     ns.ItemName = function(id) return 'Item ' .. id end
-    for _, file in ipairs({ 'QuestIncome.lua', 'QuestEvidence.lua', 'Kills.lua', 'Journal.lua', 'ListWindow.lua' }) do
-        assert(loadfile('TitanGatheredForever/' .. file))('TitanGatheredForever', ns)
+    _G.TitanGatheredForever = ns
+    for _, file in ipairs({ 'QuestIncome.lua', 'Quests/QuestEvidence.lua', 'Kills.lua', 'Journal.lua', 'ListWindow.lua' }) do
+        assert(loadfile(path(file)))('TitanGatheredForever', ns)
     end
     return ns
 end
@@ -219,10 +225,11 @@ local function installFrames()
     return tip
 end
 
+-- The core loads first, then the Quests module (its files run on the shared namespace).
 local function loadViews(ns)
-    for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua', 'QuestsView.lua',
-        'JournalView.lua', 'JournalPins.lua' }) do
-        assert(loadfile('TitanGatheredForever/' .. file))('TitanGatheredForever', ns)
+    for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua',
+        'JournalView.lua', 'JournalPins.lua', 'Quests/QuestsView.lua' }) do
+        assert(loadfile(path(file)))('TitanGatheredForever', ns)
     end
 end
 
@@ -246,7 +253,8 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
         ['Player-1-BBB'] = { restricted = 0, npcs = { [113] = { kills = 3, group = 0 } } },
     } }
     local view = ns.Nav.views.journal
-    eq(ns.Nav.tabs[#ns.Nav.tabs].id, 'journal'); eq(#ns.Nav.tabs, 9)   -- kills and quests are views of the Journal tab; Reagent use is in Statistics; My materials is first
+    eq(ns.Nav.tabs[#ns.Nav.tabs].id, 'journal'); eq(#ns.Nav.tabs, 10)   -- kills are views of the Journal tab, the Quests module adds Quests before it; Reagent use is in Statistics; My materials is first
+    eq(ns.Nav.tabs[#ns.Nav.tabs - 1].id, 'quests')
     ns.Nav.Open('kills')
     eq(view.mode, 'creatures')
     local w = view.window
@@ -284,12 +292,12 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(ns.settings.columnSort.kills.column, 1)
     -- opening Kills again keeps the kill view that is shown; Quests switches to the quest view
     view.SetMode('rares'); ns.Nav.Open('kills'); eq(view.mode, 'rares')
-    ns.Nav.Open('quests'); eq(view.mode, 'quests')
+    ns.Nav.Open('quests'); eq(view.mode, 'rares'); eq(ns.Nav.views.quests.window:IsShown(), true)   -- the Quests tab
     view.SetMode('creatures')
     -- the only plain buttons are the fallback tab strip
     local buttons = 0
     for _, f in ipairs(created) do if f.template == 'UIPanelButtonTemplate' then buttons = buttons + 1 end end
-    eq(buttons, #ns.Nav.tabs)
+    eq(buttons, 2 * #ns.Nav.tabs)                                    -- two windows were opened: Journal and Quests
 end)
 
 test('the Quests tab lists quests with names from the game, status filter, money, time and zone', function()
@@ -303,7 +311,7 @@ test('the Quests tab lists quests with names from the game, status filter, money
     } } }
     _G.requestedQuest = nil
     ns.Nav.Open('quests')
-    local view = ns.Nav.views.journal
+    local view = ns.Nav.views.quests
     eq(view.mode, 'quests')
     local w = view.window
     eq(view.total, 3)
@@ -386,7 +394,7 @@ test('quests in progress show level, objective progress, running time and the tu
         [8] = { copper = 0, turnIns = 0, acceptedAt = now - 7200, acceptMapID = 1429, accepts = 1 },
         [7] = { copper = 10, turnIns = 1, firstAt = 50, lastAt = 50, mapID = 1429 } } } }
     ns.Nav.Open('quests')
-    local w = ns.Nav.views.journal.window
+    local w = ns.Nav.views.quests.window
     local rows = {}
     for i = 1, 2 do local c = cellsOf(w, i); rows[c[1]] = c end
     local open = rows['Kobold Camp Cleanup'] or rows['Quest 8']
@@ -410,7 +418,7 @@ test('a quest of this character whose objectives are done is ready to turn in, w
     local ready = _G.C_QuestLog.ReadyForTurnIn
     _G.C_QuestLog.ReadyForTurnIn = function(id) return id == 10 end
     ns.Nav.Open('quests')
-    local view, w = ns.Nav.views.journal, ns.Nav.views.journal.window
+    local view, w = ns.Nav.views.quests, ns.Nav.views.quests.window
     local first = cellsOf(w, 1)                                      -- newest activity first: quest 10
     eq(first[1], '[ActiveQuestIcon]Quest 10'); eq(first[3], 'Ready to turn in')
     local second = cellsOf(w, 2)
@@ -439,7 +447,7 @@ test('a list opens the map so that Escape closes the map alone and the list stay
         Show = function() end, SetMapID = function(self, id) opened[#opened + 1] = id end }
     _G.UISpecialFrames = {}
     ns.Nav.Open('quests')
-    local view = ns.Nav.views.journal
+    local view = ns.Nav.views.quests
     local name = view.window:GetName()
     _G.UISpecialFrames = { 'OtherFrame', name }
     local function escapable() for _, entry in ipairs(UISpecialFrames) do if entry == name then return true end end return false end
@@ -778,7 +786,7 @@ test('views are chosen in a combo box; the Journal tab lists levels, deaths and 
     kills.SetMode('rares')
     eq(kills.total, 1); eq(cellsOf(w, 1)[1], 'Thuros'); eq(cellsOf(w, 1)[7], '50.0, 50.0')
     eq(w.filters[3].shown, false); eq(w.filters[2].shown, true)    -- the type filter belongs to the other views
-    eq(w.filters[4].shown, false)                                  -- the status filter to the quest view
+    eq(w.filters[4], nil)                                          -- the status filter is the Quests tab's
     eq(w.headers.rares.shown, true); eq(w.headers.creatures.shown, false)
     ns.db.levels = { Realm = { ['Player-1-AAA'] = { [10] = { played = 3700, kill = 100, quest = 50, other = 5, kills = 4,
         quests = 1, deaths = 0, partial = true } } } }
@@ -947,6 +955,83 @@ test('the turn-in NPC is weighed from several sources, measured at every turn-in
     assert(text:find('Listed by the NPC 1 of 1 right', 1, true), text)
     assert(text:find('Other: Old Name Classic quest database', 1, true), text)
     _G.C_GossipInfo, _G.GetQuestID = nil, nil
+end)
+
+test('the Quests tab opens at one quest: every status, the search set to its name', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [7] = { copper = 250, turnIns = 1, firstAt = 50, lastAt = 50 },
+        [8] = { copper = 0, turnIns = 0, acceptedAt = 60, accepts = 1 } } } }
+    ns.QuestsView.status = 'open'
+    ns.QuestsView.ShowQuest(7, 'Wolves Across the Border')
+    local view = ns.Nav.views.quests
+    eq(ns.QuestsView.status, 'all'); eq(view.window:IsShown(), true)
+    eq(view.window.search:GetText(), 'Wolves Across the Border'); eq(view.total, 1)
+    eq(cellsOf(view.window, 1)[1], 'Wolves Across the Border')
+end)
+
+test('in the Quests tab a click opens a quest in progress in the game quest log, a right-click does nothing', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local opened, mapped = {}, {}
+    ns.QuestTracker = { OpenInLog = function(quest) opened[#opened + 1] = quest.questID end }
+    ns.QuestsView.Click = function(row) mapped[#mapped + 1] = row.questID end
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [7] = { copper = 250, turnIns = 1, firstAt = 50, lastAt = 50 },
+        [8] = { copper = 0, turnIns = 0, acceptedAt = 60, accepts = 1 } } } }
+    -- the mode reads the click functions when the list is made: call them through the row's OnClick
+    ns.Nav.Open('quests')
+    local w = ns.Nav.views.quests.window
+    local function rowOf(id) for _, line in ipairs(w.lines) do if line.row and line.row.questID == id then return line end end end
+    rowOf(8).scripts.OnClick(rowOf(8), 'LeftButton')
+    eq(opened[1], 8); eq(#mapped, 0)
+    rowOf(8).scripts.OnClick(rowOf(8), 'RightButton')
+    eq(#opened, 1); eq(#mapped, 0)
+    rowOf(7).scripts.OnClick(rowOf(7), 'LeftButton')                -- done: no quest log entry, the map
+    eq(#opened, 1)
+    ns.QuestsView.character = 'Player-1-BBB'                          -- another character's quest is not in this log
+    eq(ns.QuestsView.InLog({ status = 'open' }), false)
+end)
+
+test('the quest menu offers the map places, track, share, link and the Wowhead address when they apply', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local V = ns.QuestsView
+    local function labels(entries) local l = {} for _, e in ipairs(entries) do l[#l + 1] = e[1] end return table.concat(l, ', ') end
+    -- a quest in the log with a known turn-in place and giver, watched, in a group
+    ns.QuestIncome.TurnInTarget = function() return { npcID = 500, mapID = 1429, x = 0.5, y = 0.5 } end
+    ns.db.questGivers = { Realm = { [197] = { name = 'Marshal', mapID = 1429, x = 0.4, y = 0.4, quests = {} } } }
+    _G.GetQuestLogIndexByID = function(id) return id == 8 and 2 or 0 end
+    local watched, pushed, linked = true, false, nil
+    _G.C_QuestLog.GetQuestWatchType = function() return watched and 0 or nil end
+    _G.C_QuestLog.AddQuestWatch = function() watched = true end
+    _G.C_QuestLog.RemoveQuestWatch = function() watched = false end
+    _G.C_QuestLog.IsPushableQuest = function() return true end
+    _G.C_QuestLog.SetSelectedQuest = function() end
+    _G.QuestLogPushQuest = function() pushed = true end
+    _G.IsInGroup = function() return true end
+    _G.InCombatLockdown = function() return false end
+    _G.GetQuestLink = function(id) return '|Hquest:' .. id .. '|h[Quest]|h' end
+    _G.ChatEdit_InsertLink = function(link) linked = link; return true end
+    local row = { questID = 8, status = 'open', giver = 197 }
+    local entries = V.MenuEntries(row, { { 'Show in the Quests tab', function() end } })
+    eq(labels(entries), 'Show in the Quests tab, Show turn-in place on map, Show quest giver on map, Untrack, Share with party, Link in chat, Wowhead link')
+    entries[4][2](); eq(watched, false)
+    eq(labels(V.MenuEntries(row)):find('Track,', 1, true) ~= nil, true)
+    for _, e in ipairs(V.MenuEntries(row)) do if e[1] == 'Share with party' then e[2]() end; if e[1] == 'Link in chat' then e[2]() end end
+    eq(pushed, true); eq(linked, '|Hquest:8|h[Quest]|h')
+    -- in combat, alone, or a quest not in this log: no share, no track
+    _G.InCombatLockdown = function() return true end
+    eq(labels(V.MenuEntries(row)):find('Share', 1, true), nil)
+    _G.InCombatLockdown = function() return false end
+    local done = { questID = 7, status = 'completed', giver = 197 }
+    eq(labels(V.MenuEntries(done)), 'Show quest giver on map, Link in chat, Wowhead link')
+    eq(V.ShowAddress(7, 'Wolves'), 'https://www.wowhead.com/classic/quest=7')
+    _G.GetQuestLogIndexByID, _G.QuestLogPushQuest, _G.IsInGroup, _G.InCombatLockdown, _G.GetQuestLink, _G.ChatEdit_InsertLink = nil, nil, nil, nil, nil, nil
 end)
 
 for _, entry in ipairs(tests) do

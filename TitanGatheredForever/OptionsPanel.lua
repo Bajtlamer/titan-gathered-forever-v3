@@ -70,7 +70,7 @@ local function professionRows(rows)
     for _, module in ipairs(modules) do if module.kind == 'profession' then add(module) end end
     local additional
     for _, module in ipairs(modules) do
-        if module.kind ~= 'profession' then
+        if module.kind ~= 'profession' and module.kind ~= 'quests' then
             if not additional then rows[#rows + 1] = header('Additional items'); additional = true end
             add(module)
         end

@@ -42,7 +42,8 @@ function Button.Modules()
             if loaded then okLoaded, isLoaded = pcall(loaded, name) end
             if not okLoaded or isLoaded ~= true then row.state = 'disabled'
             -- Hiding the Auction items group only hides the material list group: the Auction house features keep running.
-            elseif not row.discovery and row.id ~= 'Auction' and ns.settings and type(ns.settings.categories) == 'table'
+            -- The Quests module has no material group.
+            elseif not row.discovery and row.id ~= 'Auction' and row.id ~= 'Quests' and ns.settings and type(ns.settings.categories) == 'table'
                 and ns.settings.categories[row.id] == false then row.state = 'off'
             else row.state = 'active' end
             if api.GetAddOnMetadata then

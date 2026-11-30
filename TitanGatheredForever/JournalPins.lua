@@ -24,9 +24,12 @@ function Pins.Redraw()
     if C_Timer and C_Timer.After then C_Timer.After(0.5, draw) else draw() end
 end
 
+-- Quest pins come with the Quests module (TitanGatheredForever_Quests, since 0.6.12); rare creatures are the core's.
+function Pins.QuestsLoaded() return ns.QuestsView ~= nil end
+
 function Pins.Enabled()
     local settings = ns.settings or {}
-    return settings.mapQuestGivers ~= false or settings.mapRareCreatures ~= false
+    return (Pins.QuestsLoaded() and settings.mapQuestGivers ~= false) or settings.mapRareCreatures ~= false
 end
 
 local function highlighted(npcID) return ns.NpcSources and ns.NpcSources.IsHighlighted(npcID) end
@@ -165,7 +168,8 @@ function Pins.IsQuestKind(kind) return type(kind) == 'string' and (kind:find('^Q
 
 function Pins.List(mapID)
     local result, settings = {}, ns.settings or {}
-    for npcID, giver in pairs(realmStore('questGivers')) do
+    local quests = Pins.QuestsLoaded()
+    for npcID, giver in pairs(quests and realmStore('questGivers') or {}) do
         if type(giver) == 'table' and giver.mapID == mapID and type(giver.x) == 'number' and type(giver.y) == 'number' then
             local open = openQuests(giver)
             local kind
@@ -194,8 +198,8 @@ function Pins.List(mapID)
         node.quests[questID] = true
     end
     local focus = Pins.focus
-    if focus and focus.target and highlighted(focus.npcID) then addTurnIn(focus.questID, focus.target, focus.status == 'ready') end
-    if settings.mapQuestGivers ~= false and ns.QuestIncome and ns.QuestIncome.TurnInTarget then
+    if quests and focus and focus.target and highlighted(focus.npcID) then addTurnIn(focus.questID, focus.target, focus.status == 'ready') end
+    if quests and settings.mapQuestGivers ~= false and ns.QuestIncome and ns.QuestIncome.TurnInTarget then
         local realm = GetRealmName and GetRealmName()
         local store = ns.db and ns.db.questIncome
         local own = type(store) == 'table' and type(store[realm]) == 'table' and store[realm][ns.characterID]

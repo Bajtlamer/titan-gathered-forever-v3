@@ -21,6 +21,7 @@ commands = [
     [runtime, 'tests/titan_sort.lua'],
     [runtime, 'tests/sales.lua'],
     [runtime, 'tests/integration.lua'],
+    [runtime, 'tests/quest_tracker.lua'],
     [runtime, 'tests/addon_loading.lua'],
     [runtime, 'tests/presentation.lua'],
     [runtime, 'tests/gathering.lua'],

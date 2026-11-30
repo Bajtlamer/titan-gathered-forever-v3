@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate TitanGatheredForever/Data/QuestSeed.lua from the pinned CMaNGOS classic-db dump.
+"""Generate TitanGatheredForever_Quests/QuestSeed.lua from the pinned CMaNGOS classic-db dump.
 
 The same dump as the NPC seed (catalogue/npc-seed-source.json pins its commit and SHA-256); it is never committed.
 For every quest: its level, the minimum level, the NPCs or objects that give it and the ones that take it back, and
@@ -20,7 +20,7 @@ npc_seed = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(npc_seed)
 
 PROVENANCE = npc_seed.PROVENANCE
-OUTPUT = ROOT / 'TitanGatheredForever/Data/QuestSeed.lua'
+OUTPUT = ROOT / 'TitanGatheredForever_Quests/QuestSeed.lua'
 TABLES = ('quest_template', 'creature_questrelation', 'creature_involvedrelation', 'gameobject_questrelation',
           'gameobject_involvedrelation', 'creature_template', 'creature', 'gameobject_template', 'gameobject')
 to_int = npc_seed.to_int
@@ -70,7 +70,7 @@ def render(quests, places, source):
              f'-- Source: {source["repository"]} commit {source["commit"]}, file {source["file"]}',
              f'-- Dump SHA-256: {source["sha256"]}',
              '-- License: ' + source['license'] + '; see NOTICE. Classic data, not yet confirmed on WoW Forever.',
-             'local _, ns = ...',
+             'local ns = TitanGatheredForever or select(2, ...)',
              '-- quests[id] = { level, minimum level, givers, takers }; places[id] = name and first continent spawn.',
              '-- Objects have negative IDs.',
              'ns.QuestSeed = {',

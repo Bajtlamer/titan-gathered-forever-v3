@@ -2,7 +2,7 @@
 -- Source: https://github.com/cmangos/classic-db commit c33f90b8eeb3f8bacb53d5cbfee45075c80b416c, file Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 -- Dump SHA-256: 4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0
 -- License: GPL-3.0; see NOTICE. Classic data, not yet confirmed on WoW Forever.
-local _, ns = ...
+local ns = TitanGatheredForever or select(2, ...)
 -- quests[id] = { level, minimum level, givers, takers }; places[id] = name and first continent spawn.
 -- Objects have negative IDs.
 ns.QuestSeed = {

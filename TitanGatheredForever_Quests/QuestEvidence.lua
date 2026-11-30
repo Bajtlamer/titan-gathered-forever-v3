@@ -1,4 +1,6 @@
-local _, ns = ...
+-- Part of the Quests module (TitanGatheredForever_Quests): it runs on the shared core namespace, so switching the
+-- module off in the AddOns list switches the quest features off and keeps the saved data.
+local ns = TitanGatheredForever or select(2, ...)
 -- Who takes a quest back, weighed from several sources instead of the first one that answers. Each source names
 -- candidate NPCs; a source is trusted as much as it was right before (measured at every turn-in against the NPC
 -- that really took the quest), agreeing sources add up, and a disagreement is kept and shown, never dropped.

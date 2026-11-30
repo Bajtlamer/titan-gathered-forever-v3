@@ -99,6 +99,15 @@
     "bookCount": 17
   },
   {
+    "id": "Quests",
+    "label": "Quests",
+    "kind": "quests",
+    "folder": "TitanGatheredForever_Quests",
+    "itemCount": 0,
+    "recipeCount": 0,
+    "bookCount": 0
+  },
+  {
     "id": "Skinning",
     "label": "Skinning",
     "kind": "profession",

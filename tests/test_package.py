@@ -176,11 +176,11 @@ class PackageTests(unittest.TestCase):
             version = re.search(r'^## Version: (.+)$', (ROOT / 'TitanGatheredForever/TitanGatheredForever.toc').read_text(), re.M).group(1)
             staging = packager.stage_release(ROOT, version, output=Path(directory) / 'release')
             files = {p.name for p in staging.iterdir()}
-            self.assertEqual(len(files), 17)
-            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 15)
+            self.assertEqual(len(files), 18)
+            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 16)
             index = json.loads((staging / 'downloads.json').read_text())
             self.assertEqual(index['version'], version)
-            self.assertEqual(len(index['downloads']), 15)
+            self.assertEqual(len(index['downloads']), 16)
             for item in index['downloads']:
                 path = staging / item['file']
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), item['sha256'])

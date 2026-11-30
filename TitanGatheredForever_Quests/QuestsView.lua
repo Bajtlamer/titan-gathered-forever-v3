@@ -1,5 +1,7 @@
-local _, ns = ...
--- The Quests view of the Journal tab: quests the selected character (or all characters of the realm) accepted, turned in or abandoned.
+-- Part of the Quests module (TitanGatheredForever_Quests): it runs on the shared core namespace, so switching the
+-- module off in the AddOns list switches the quest features off and keeps the saved data.
+local ns = TitanGatheredForever or select(2, ...)
+-- The Quests tab (its own tab window since 0.6.12, before a view of the Journal tab): quests the selected character (or all characters of the realm) accepted, turned in or abandoned.
 -- Quest names are not saved: the game provides them by quest ID, so they are asked for when the list is drawn.
 local View = {}
 ns.QuestsView = View
@@ -213,7 +215,9 @@ function View.Tooltip(tip, row)
             line(tip, (name or ('Item ' .. item.itemID)) .. (item.itemID == row.chosen and ' (chosen)' or ''), Style.Value(item.n))
         end
     end
-    if target and target.mapID then Style.Note(tip, Style.Label('Click to show where the quest is turned in on the map.'))
+    if View.InLog(row) then
+        Style.Note(tip, Style.Label('Click: open the quest in the quest log. Right-click: more actions.'))
+    elseif target and target.mapID then Style.Note(tip, Style.Label('Click to show where the quest is turned in on the map.'))
     elseif row.giver then Style.Note(tip, Style.Label('Click to show the quest giver on the map.')) end
     if row.abandons > 0 then
         line(tip, 'Abandoned or failed', Style.Value(row.abandons) .. Style.Label(row.abandons == 1 and ' time' or ' times'))
@@ -257,6 +261,22 @@ function View.Target(row)
     return ns.QuestIncome.TurnInTarget and ns.QuestIncome.TurnInTarget(row.questID) or nil
 end
 
+-- A quest of this character still in progress (open or ready): it is in the game's quest log.
+function View.InLog(row)
+    if row.status ~= 'open' and row.status ~= 'ready' then return false end
+    return not View.character or View.character == ns.characterID
+end
+
+-- A click on a row: a quest in progress opens in the game's quest log (through the quest tracker's opener), any other
+-- quest shows its place on the map.
+function View.RowClick(row)
+    if View.InLog(row) and ns.QuestTracker and ns.QuestTracker.OpenInLog then
+        ns.QuestTracker.OpenInLog({ questID = row.questID })
+        return
+    end
+    View.Click(row)
+end
+
 function View.Click(row)
     local target = View.Target(row)
     if target and target.mapID then
@@ -272,6 +292,136 @@ function View.Click(row)
     if giver and giver.mapID then List.ShowOnMap(row.giver, giver.mapID) end
 end
 
+-- The right-click menu of a quest (the Quests tab and the quest tracker): the turn-in place and the giver on the map,
+-- track or untrack it in the game, share it with the party, link it in chat, and its Wowhead address to copy. An action
+-- the quest cannot take is left out (a quest not in this character's log cannot be tracked, shared or linked).
+View.WOWHEAD = 'https://www.wowhead.com/classic/quest='
+
+local function questIndex(questID) return ns.QuestIncome.LogIndex and ns.QuestIncome.LogIndex(questID) end
+
+function View.Watched(questID)
+    local api = C_QuestLog
+    if api and type(api.GetQuestWatchType) == 'function' then
+        local ok, kind = pcall(api.GetQuestWatchType, questID)
+        if ok and ns.IsPublic(kind) then return kind ~= nil end
+    end
+    local index = questIndex(questID)
+    if index and type(IsQuestWatched) == 'function' then
+        local ok, on = pcall(IsQuestWatched, index)
+        if ok and ns.IsPublic(on) then return on == true or on == 1 end
+    end
+    return false
+end
+
+function View.SetWatched(questID, on)
+    local api = C_QuestLog
+    if api and type(api.AddQuestWatch) == 'function' and type(api.RemoveQuestWatch) == 'function' then
+        pcall(on and api.AddQuestWatch or api.RemoveQuestWatch, questID)
+    else
+        local index = questIndex(questID)
+        local fn = on and AddQuestWatch or RemoveQuestWatch
+        if index and type(fn) == 'function' then pcall(fn, index) end
+        if type(QuestWatch_Update) == 'function' then pcall(QuestWatch_Update) end
+    end
+    if ns.QuestTracker then ns.QuestTracker.Refresh() end
+end
+
+-- Sharing needs a group, a quest the game lets push, and no combat (the call is blocked for addons in combat).
+function View.CanShare(questID)
+    local inGroup = type(IsInGroup) == 'function' and select(2, pcall(IsInGroup))
+    if not (ns.IsPublic(inGroup) and inGroup == true) then return false end
+    if type(InCombatLockdown) == 'function' and InCombatLockdown() then return false end
+    local api = C_QuestLog
+    if api and type(api.IsPushableQuest) == 'function' then
+        local ok, pushable = pcall(api.IsPushableQuest, questID)
+        return ok and ns.IsPublic(pushable) and pushable == true
+    end
+    return type(QuestLogPushQuest) == 'function'
+end
+
+function View.Share(questID)
+    local api = C_QuestLog
+    if api and type(api.SetSelectedQuest) == 'function' then pcall(api.SetSelectedQuest, questID)
+    else
+        local index = questIndex(questID)
+        if index and type(SelectQuestLogEntry) == 'function' then pcall(SelectQuestLogEntry, index) end
+    end
+    if type(QuestLogPushQuest) == 'function' then pcall(QuestLogPushQuest) end
+end
+
+-- The game's quest link: by quest ID (WoW Forever), else by the log entry of a classic client.
+function View.Link(questID)
+    if type(GetQuestLink) ~= 'function' then return end
+    local ok, link = pcall(GetQuestLink, questID)
+    if not (ok and ns.IsPublic(link) and type(link) == 'string' and link ~= '') then
+        local index = questIndex(questID)
+        if index then ok, link = pcall(GetQuestLink, index) end
+    end
+    if ok and ns.IsPublic(link) and type(link) == 'string' and link ~= '' then return link end
+end
+
+function View.InsertLink(link)
+    if type(ChatEdit_InsertLink) == 'function' and ChatEdit_InsertLink(link) then return end
+    if type(ChatFrame_OpenChat) == 'function' then ChatFrame_OpenChat(link) end
+end
+
+-- The Wowhead address in a box to copy (the game cannot open a browser).
+function View.ShowAddress(questID, title)
+    local url = View.WOWHEAD .. questID
+    if not StaticPopupDialogs then return url end
+    StaticPopupDialogs.TITANGATHEREDFOREVER_QUEST_URL = StaticPopupDialogs.TITANGATHEREDFOREVER_QUEST_URL or {
+        text = '%s', button1 = OKAY or 'OK', hasEditBox = true, editBoxWidth = 320, timeout = 0, whileDead = true,
+        hideOnEscape = true, preferredIndex = 3,
+        OnShow = function(self, data)
+            local box = self.editBox or (self.GetEditBox and self:GetEditBox())
+            if box then box:SetText(data or ''); box:HighlightText(); box:SetFocus() end
+        end,
+        EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+        EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+    }
+    if StaticPopup_Show then
+        StaticPopup_Show('TITANGATHEREDFOREVER_QUEST_URL', (title or ('Quest ' .. questID)) .. ': press Ctrl+C to copy the address', nil, url)
+    end
+    return url
+end
+
+function View.ShowGiver(row)
+    if not row.giver then return end
+    local _, giver = ns.QuestIncome.GiverName(row.giver)
+    if ns.JournalPins then ns.JournalPins.focus = { npcID = row.giver, status = row.status } end
+    if giver and giver.mapID then List.ShowOnMap(row.giver, giver.mapID) end
+end
+
+-- The menu entries for a row: { label, run } in order; extra entries (the tracker's) come first.
+function View.MenuEntries(row, extra)
+    local entries = {}
+    for _, entry in ipairs(extra or {}) do entries[#entries + 1] = entry end
+    local questID = row.questID
+    local target = View.Target(row)
+    if target and target.mapID then entries[#entries + 1] = { 'Show turn-in place on map', function() View.Click(row) end } end
+    local giver
+    if row.giver then giver = select(2, ns.QuestIncome.GiverName(row.giver)) end
+    if giver and giver.mapID then entries[#entries + 1] = { 'Show quest giver on map', function() View.ShowGiver(row) end } end
+    if View.InLog(row) and questIndex(questID) then
+        if View.Watched(questID) then entries[#entries + 1] = { 'Untrack', function() View.SetWatched(questID, false) end }
+        else entries[#entries + 1] = { 'Track', function() View.SetWatched(questID, true) end } end
+        if View.CanShare(questID) then entries[#entries + 1] = { 'Share with party', function() View.Share(questID) end } end
+    end
+    local link = View.Link(questID)
+    if link then entries[#entries + 1] = { 'Link in chat', function() View.InsertLink(link) end } end
+    entries[#entries + 1] = { 'Wowhead link', function() View.ShowAddress(questID, View.Title(questID)) end }
+    return entries
+end
+
+function View.Menu(row, owner, extra)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+    local entries = View.MenuEntries(row, extra)
+    MenuUtil.CreateContextMenu(owner or UIParent, function(_, root)
+        if root.CreateTitle then root:CreateTitle(View.Name(row)) end
+        for _, entry in ipairs(entries) do root:CreateButton(entry[1], entry[2]) end
+    end)
+end
+
 function View.Footer(_, rows)
     local turnIns, xp, copper = 0, 0, 0
     for _, row in ipairs(rows) do turnIns, xp, copper = turnIns + row.turnIns, xp + row.xp, copper + row.copper end
@@ -282,8 +432,8 @@ end
 
 -- A quest name arrived from the server: redraw once for a burst of them.
 function View.DataLoaded()
-    local view = ns.JournalView and ns.JournalView.view
-    if View.pending or not (view and view.window and view.window:IsShown() and view.mode == 'quests') then return end
+    local view = View.view
+    if View.pending or not (view and view.window and view.window:IsShown()) then return end
     View.pending = true
     local function redraw() View.pending = nil; view.Refresh() end
     if C_Timer and C_Timer.After then C_Timer.After(0.2, redraw) else redraw() end
@@ -320,9 +470,11 @@ end
 View.status = 'all'
 View.character = false
 
--- The window is the Journal tab's (JournalView); this is the quest view and its status filter.
-View.statusFilter = { width = 170, options = function() return statusChoices end, modes = { quests = true },
+View.statusFilter = { width = 170, options = function() return statusChoices end,
     get = function() return View.status end, set = function(value) View.status = value end }
+View.characterFilter = { width = 160, get = function() return View.character end,
+    set = function(value) View.character = value end,
+    options = function() return List.Characters(ns.db and ns.db.questIncome, realm()) end }
 
 View.modes = {
     { value = 'quests', label = 'Quests',
@@ -341,12 +493,38 @@ View.modes = {
                 .. ' ' .. (List.Zone(row.acceptMapID) or '') .. ' ' .. (row.giver and ns.QuestIncome.GiverName(row.giver) or '')
                 .. ' ' .. (row.turnInName or ''))
         end,
-        tooltip = View.Tooltip, footer = View.Footer, what = 'quests', click = View.Click,
+        tooltip = View.Tooltip, footer = View.Footer, what = 'quests', click = View.RowClick, rightClick = function(row, owner) View.Menu(row, owner) end,
         empty = 'No quests recorded yet.',
         nothing = 'No quest has this status.' },
 }
 View.store = { quests = 'questIncome' }
 
-local function journal() return ns.JournalView and ns.JournalView.view end
-function View.Show() if journal() then journal().Show({ 'quests' }) end end
-function View.Refresh() if journal() then journal().Refresh() end end
+-- The tab, before the Journal in the strip. Nav.Open('quests') opens it (the Journal alias of older versions is dropped).
+local tabs = ns.Nav.tabs
+local at = #tabs + 1
+for index, tab in ipairs(tabs) do if tab.id == 'journal' then at = index end end
+local present = false
+for _, tab in ipairs(tabs) do if tab.id == 'quests' then present = true end end
+if not present then table.insert(tabs, at, { id = 'quests', label = 'Quests' }) end
+ns.Nav.aliases.quests = nil
+
+View.view = List.Create({
+    id = 'quests', frameName = 'TitanGatheredForeverQuestsWindow', title = 'Titan Gathered Forever Quests',
+    filters = { View.characterFilter, View.statusFilter }, modes = View.modes,
+})
+function View.Show() View.view.Show() end
+
+-- Opens the Quests tab at one quest: every status and the search set to its name, so the list shows that quest (the
+-- quest tracker's right-click). The search box shows the name; Escape in it clears the search.
+function View.ShowQuest(questID, title)
+    View.status = 'all'
+    local view = View.view
+    view.Show()
+    local text = type(title) == 'string' and title ~= '' and title or tostring(questID)
+    view.searchText = text
+    view.offset = 0
+    if view.window and view.window.search then view.window.search:SetText(text) end
+    view.Changed()
+end
+function View.Toggle() View.view.Toggle() end
+function View.Refresh() View.view.Refresh() end

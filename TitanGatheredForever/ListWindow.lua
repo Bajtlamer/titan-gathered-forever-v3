@@ -51,7 +51,7 @@ end
 -- spec: id (the tab), frameName, title, filters ({ width, options(), get(), set(value), modes = { [mode] = true } or
 -- nil for every view }), modes (the views). A view: value, label, note, columns ({ label, x, width, kind }), sortKey,
 -- default (first order), rows(view) -> rows, extra, cells(row), sortValue(row, column), tie(a, b),
--- search(row) -> lower-case text, tooltip(tip, row), click(row), footer(view, rows, extra), empty, nothing, what.
+-- search(row) -> lower-case text, tooltip(tip, row), click(row), rightClick(row, line), footer(view, rows, extra), empty, nothing, what.
 -- divider = false leaves out the golden line between the column headers and the rows (drawn by default).
 -- A spec without modes is a single view.
 function ListWindow.Create(spec)
@@ -248,9 +248,14 @@ function ListWindow.Create(spec)
                     GameTooltip:Show()
                 end)
                 line:SetScript('OnLeave', function() GameTooltip:Hide() end)
-                line:SetScript('OnClick', function(self)
+                -- a right-click runs the view's rightClick, when it has one; other views ignore it
+                if line.RegisterForClicks then line:RegisterForClicks('LeftButtonUp', 'RightButtonUp') end
+                line:SetScript('OnClick', function(self, button)
                     local mode = view.Current()
-                    if self.row and mode.click then mode.click(self.row) end
+                    if not self.row then return end
+                    if button == 'RightButton' then
+                        if mode.rightClick then mode.rightClick(self.row, self) end
+                    elseif mode.click then mode.click(self.row) end
                 end)
                 w.lines[index] = line
             end
