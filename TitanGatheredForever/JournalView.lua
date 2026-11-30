@@ -1,7 +1,7 @@
 local _, ns = ...
 -- The Journal tab: one window whose views are chosen in a combo box. Levels (time and experience per level), Quests
--- (QuestsView), Creatures, Creature drops and Rare creatures (KillsView), Deaths (where and when) and Reputation (what
--- was gained per faction, today and in the last seven days).
+-- (QuestsView), Creatures, Creature drops and Rare creatures (KillsView), Deaths (where and when), Reputation (what
+-- was gained per faction, today and in the last seven days) and Chests (objects opened and locks picked).
 local View = {}
 ns.JournalView = View
 
@@ -182,10 +182,131 @@ function View.ReputationTooltip(tip, row)
     line(tip, 'Last change', List.DateTime(row.lastAt))
 end
 
+-- Chests --------------------------------------------------------------------------------------------------------------
+
+function View.ChestRows() return ns.Chests and ns.Chests.Rows(realm(), View.character or nil) or {} end
+
+local function chestName(entry)
+    return entry.name or (entry.objectID and ('Object ' .. entry.objectID)) or 'n/a'
+end
+
+-- The client names some object spells with an internal suffix ("Opening - No Text"); the saved name is kept as it came.
+local function spellLabel(entry)
+    return entry.spell and (entry.spell:gsub('%s+%-%s+No Text$', '')) or nil
+end
+
+local function opener(entry)
+    if entry.failed then return Style.Text(Style.orange, 'Failed') end
+    if entry.lockpick then return Style.Text(Style.green, spellLabel(entry) or 'Pick Lock') end
+    if entry.spell then return Style.Value(spellLabel(entry)) end
+    return Style.Value('Opened')
+end
+
+local function skillText(entry)
+    if not entry.skill then return List.Unknown() end
+    local text = Style.Value(entry.skill)
+    if entry.gained and entry.gained > entry.skill then
+        text = text .. Style.Text(Style.cyan, ' +' .. (entry.gained - entry.skill))
+    end
+    return text
+end
+
+function View.ChestCells(row)
+    local entry = row.entry
+    local zone = List.Zone(entry.mapID)
+    local coordinates = List.Coordinates(entry.x, entry.y)
+    return {
+        List.DateTime(row.at),
+        Style.Value(chestName(entry)),
+        zone and Style.Value(zone) or List.Unknown(),
+        coordinates and Style.Value(coordinates) or List.Unknown(),
+        opener(entry),
+        skillText(entry),
+        entry.items and number(row.items) or List.Unknown(),
+        row.copper > 0 and ns.Economy.Coin(row.copper) or Style.Text(Style.gray, '0'),
+        Style.Value(characterLabel(row.character)),
+    }
+end
+
+function View.ChestSort(row, column)
+    local entry = row.entry
+    if column == 1 then return row.at end
+    if column == 2 then return string.lower(chestName(entry)) end
+    if column == 3 then local zone = List.Zone(entry.mapID); return zone and string.lower(zone) or nil end
+    if column == 4 then return entry.x and (entry.x * 1000 + entry.y) or nil end
+    if column == 5 then return entry.failed and 'zz' or string.lower(spellLabel(entry) or 'opened') end
+    if column == 6 then return entry.skill end
+    if column == 7 then return row.items end
+    if column == 8 then return row.copper end
+    return string.lower(characterLabel(row.character))
+end
+function View.ChestTie(a, b)
+    if a.at ~= b.at then return a.at > b.at end
+    return characterTie(a, b)
+end
+
+function View.ChestTooltip(tip, row)
+    local entry = row.entry
+    tip:AddLine(Style.Value(chestName(entry)))
+    if entry.objectID then line(tip, 'Object ID', Style.Value(entry.objectID)) end
+    line(tip, 'When', List.DateTime(entry.at))
+    line(tip, 'Where', Style.Value((List.Zone(entry.mapID) or 'n/a') .. ' ' .. (List.Coordinates(entry.x, entry.y) or '')))
+    if entry.place and entry.place ~= 'world' then line(tip, 'Place', Style.Value(places[entry.place] or entry.place)) end
+    line(tip, 'Opened with', opener(entry))
+    if entry.error then line(tip, 'Reason', Style.Text(Style.orange, entry.error)) end
+    local requires, origin = ns.Chests.Requires(entry)
+    if requires then
+        line(tip, 'Lock requires', Style.Value(requires) .. Style.Label(' Lockpicking'
+            .. (origin == 'classic' and ' (Classic database)' or '')))
+    end
+    if entry.itemID then line(tip, 'Lockbox', Style.ItemName(entry.itemID)) end
+    if entry.skill then
+        line(tip, 'Lockpicking before', Style.Value(entry.skill) .. (entry.maxSkill and Style.Label(' of ') .. Style.Value(entry.maxSkill) or ''))
+        line(tip, 'Skill gained', entry.gained and entry.gained > entry.skill
+            and Style.Text(Style.cyan, '+' .. (entry.gained - entry.skill)) .. Style.Label(' to ') .. Style.Value(entry.gained)
+            or Style.Text(Style.gray, 'none'))
+    end
+    if entry.level then line(tip, 'Character level', Style.Value(entry.level)) end
+    line(tip, 'Character', Style.Value(characterLabel(row.character)))
+    if type(entry.items) == 'table' or row.copper > 0 then
+        Style.Section(tip, 'Loot')
+        if row.copper > 0 then line(tip, 'Money', ns.Economy.Coin(row.copper)) end
+        local ids = {}
+        for itemID in pairs(entry.items or {}) do ids[#ids + 1] = itemID end
+        table.sort(ids)
+        for _, itemID in ipairs(ids) do
+            tip:AddDoubleLine(Style.ItemLabel and Style.ItemLabel(itemID) or Style.ItemName(itemID), Style.Value(entry.items[itemID]))
+            Style.Small(tip)
+        end
+        if #ids == 0 and row.copper == 0 then Style.Note(tip, Style.Label('Nothing inside.')) end
+    elseif entry.lockpick and not entry.failed then
+        Style.Note(tip, Style.Label('No loot window followed: a lockbox in the bags, a door, or a chest not looted.'))
+    end
+    if entry.x then Style.Note(tip, Style.Label('Click to show it on the world map.')) end
+end
+
+function View.ChestClick(row)
+    local entry = row.entry
+    if entry.mapID and entry.x and List.ShowOnMap then List.ShowOnMap(-(entry.objectID or 0), entry.mapID) end
+end
+
+function View.ChestFooter(_, rows)
+    local picked, gains, copper = 0, 0, 0
+    for _, row in ipairs(rows) do
+        local entry = row.entry
+        if entry.lockpick and not entry.failed then picked = picked + 1 end
+        if entry.gained and entry.skill and entry.gained > entry.skill then gains = gains + (entry.gained - entry.skill) end
+        copper = copper + row.copper
+    end
+    return Style.Label('Listed: ') .. Style.Value(#rows) .. Style.Label(#rows == 1 and ' opening.' or ' openings.')
+        .. Style.Label(' Locks picked: ') .. Style.Value(picked) .. Style.Label('. Lockpicking gained: ') .. Style.Value(gains)
+        .. Style.Label('. Money: ') .. ns.Economy.Coin(copper)
+end
+
 View.character = false
 
 -- One character choice for every view of the tab; each view lists the characters of its own records.
-local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation' }
+local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation', chests = 'chests' }
 local function storeOf(mode)
     return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or 'levels'
 end
@@ -239,6 +360,22 @@ local journalModes = {
         search = function(row) return string.lower(row.name or '') end,
         tooltip = View.ReputationTooltip, what = 'factions',
         empty = 'No reputation change recorded yet.' },
+    { value = 'chests', label = 'Chests',
+        note = 'Every chest and object opened since version 0.6.45, and every lock picked: where, what was inside, the spell '
+            .. 'that opened it, the Lockpicking skill before and the skill gained. Inside instances only the zone is kept. '
+            .. 'Hover a row for the loot; click it to show the place on the map. Escape in the search box clears it.',
+        columns = { { 'When', 0, 115, 'number' }, { 'Object', 120, 170, 'text' }, { 'Zone', 295, 130, 'text' },
+            { 'Coordinates', 430, 80, 'number' }, { 'Opened with', 515, 90, 'text' }, { 'Skill', 610, 55, 'number' },
+            { 'Items', 670, 45, 'number' }, { 'Money', 720, 85, 'number' }, { 'Character', 810, 100, 'text' } },
+        sortKey = 'journalChests', default = { column = 1, descending = true },
+        rows = View.ChestRows, cells = View.ChestCells, sortValue = View.ChestSort, tie = View.ChestTie,
+        search = function(row)
+            local entry = row.entry
+            return string.lower(chestName(entry) .. ' ' .. (List.Zone(entry.mapID) or '') .. ' ' .. (spellLabel(entry) or '')
+                .. ' ' .. characterLabel(row.character))
+        end,
+        footer = View.ChestFooter, what = 'openings', tooltip = View.ChestTooltip, click = View.ChestClick,
+        empty = 'No chest or object opened yet. Open one, or pick a lock, and it appears here.' },
 }
 
 -- The views in the combo box: the character's progress first, then the kill lists, then deaths and reputation.
@@ -247,6 +384,7 @@ local modes, filters = { journalModes[1] }, { characterFilter }
 for _, mode in ipairs(ns.KillsView and ns.KillsView.modes or {}) do modes[#modes + 1] = mode end
 modes[#modes + 1] = journalModes[2]
 modes[#modes + 1] = journalModes[3]
+modes[#modes + 1] = journalModes[4]
 if ns.KillsView and ns.KillsView.typeFilter then filters[#filters + 1] = ns.KillsView.typeFilter end
 
 View.view = List.Create({

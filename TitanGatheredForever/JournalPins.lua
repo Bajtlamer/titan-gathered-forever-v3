@@ -30,6 +30,7 @@ function Pins.QuestsLoaded() return ns.QuestsView ~= nil end
 function Pins.Enabled()
     local settings = ns.settings or {}
     return (Pins.QuestsLoaded() and settings.mapQuestGivers ~= false) or settings.mapRareCreatures ~= false
+        or (ns.Chests ~= nil and settings.mapChests ~= false)
 end
 
 local function highlighted(npcID) return ns.NpcSources and ns.NpcSources.IsHighlighted(npcID) end
@@ -242,6 +243,18 @@ function Pins.List(mapID)
             end
         end
     end
+    -- Chests and objects opened: one pin per object and spot, from every character of the realm; the npcID is the
+    -- negative object ID, so the Chests view can mark its pins like an NPC's.
+    if ns.Chests then
+        for _, spot in ipairs(ns.Chests.Spots(GetRealmName and GetRealmName(), mapID)) do
+            local npcID = -spot.objectID
+            if settings.mapChests ~= false or highlighted(npcID) then
+                result[#result + 1] = { kind = 'Chest', npcID = npcID, objectID = spot.objectID, mapID = mapID, x = spot.x,
+                    y = spot.y, count = spot.count, lastSeen = spot.lastSeen, name = spot.name, requires = spot.requires,
+                    entry = spot.entry }
+            end
+        end
+    end
     table.sort(result, function(a, b)
         if a.kind ~= b.kind then return a.kind < b.kind end
         if a.npcID ~= b.npcID then return a.npcID < b.npcID end
@@ -267,6 +280,20 @@ end
 function Pins.FillTooltip(tip, node)
     local Style = ns.Style
     local small = Style.Small or function() end
+    if node.kind == 'Chest' then
+        tip:AddLine(Style.Text(Style.gold, node.name or ('Object ' .. node.objectID)))
+        tip:AddLine(Style.Label('Opened chest or object'))
+        tip:AddDoubleLine(Style.Label('Opened'), Style.Value(node.count or 1) .. Style.Label((node.count or 1) == 1 and ' time' or ' times')); small(tip)
+        local entry = node.entry or {}
+        if node.requires then tip:AddDoubleLine(Style.Label('Lock requires'), Style.Value(node.requires) .. Style.Label(' Lockpicking')); small(tip) end
+        if entry.lockpick and entry.skill then
+            tip:AddDoubleLine(Style.Label('Picked at Lockpicking'), Style.Value(entry.skill)); small(tip)
+        end
+        if node.lastSeen and date then
+            tip:AddDoubleLine(Style.Label('Last opened'), Style.Date(date('%Y-%m-%d %H:%M', node.lastSeen))); small(tip)
+        end
+        return
+    end
     if node.kind == 'QuestTurnIn' or node.kind == 'QuestTurnInOpen' then
         tip:AddLine(Style.Text(Style.gold, node.name or 'Quest turn-in'))
         tip:AddLine(Style.Label('Turn in here'))

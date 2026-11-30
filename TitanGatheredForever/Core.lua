@@ -101,7 +101,7 @@ local frame = CreateFrame('Frame')
 ns.eventFrame = frame
 local gatheringEvents = { 'UNIT_SPELLCAST_START', 'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_SPELLCAST_FAILED',
     'UNIT_SPELLCAST_INTERRUPTED', 'UNIT_SPELLCAST_STOP', 'UNIT_SPELLCAST_CHANNEL_START', 'UNIT_SPELLCAST_CHANNEL_STOP',
-    'LOOT_READY', 'LOOT_OPENED', 'LOOT_SLOT_CLEARED', 'LOOT_CLOSED' }
+    'LOOT_READY', 'LOOT_OPENED', 'LOOT_SLOT_CLEARED', 'LOOT_CLOSED', 'UNIT_SPELLCAST_SENT', 'UI_ERROR_MESSAGE' }
 
 function ns.GatheringEnabled(kind) return ns.Sources.Recordable(kind) end
 function ns.GatheringVisible(kind, itemID) return ns.Sources.Enabled(kind, itemID) end
@@ -528,9 +528,20 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'MERCHANT_UPDATE' then ns.npcObserver:MerchantUpdated(); return end
     if event == 'MERCHANT_CLOSED' then ns.npcObserver:MerchantClosed(); return end
     if event == 'TRADE_SKILL_DATA_SOURCE_CHANGED' then ns.KnownRecipes.Schedule() end
+    if event == 'UNIT_SPELLCAST_SENT' then
+        local unit, target, castGUID, spellID = ...
+        if ns.Chests and ns.IsPublic(unit) and ns.IsPublic(castGUID) and ns.IsPublic(spellID) then pcall(ns.Chests.Sent, unit, target, castGUID, spellID) end
+        return
+    elseif event == 'UI_ERROR_MESSAGE' then
+        local _, message = ...
+        if ns.Chests then ns.Chests.Error(message) end; return
+    elseif event == 'SKILL_LINES_CHANGED' then
+        if ns.Chests then pcall(ns.Chests.SkillChanged) end
+    end
     if event:match('^UNIT_SPELLCAST_') then
         local unit, castGUID, spellID = ...
         if ns.IsPublic(unit) and ns.IsPublic(castGUID) and ns.IsPublic(spellID) then
+            if ns.Chests then pcall(ns.Chests.Cast, event, unit, castGUID, spellID) end
             ns.actions:Cast(event, unit, castGUID, spellID)
             ns.production:Cast(event, unit, castGUID, spellID)
             if event == 'UNIT_SPELLCAST_START' or event == 'UNIT_SPELLCAST_SUCCEEDED'
@@ -547,7 +558,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
         local gatheringCast = ns.observations.cast and ns.observations.cast.kind
         if not (ns.IsPublic(fishing) and fishing == true) and not gatheringCast then
             local readOK, slots = pcall(ns.observations.api.Loot)
-            if readOK then ns.Kills.Loot(slots) end
+            if readOK then ns.Kills.Loot(slots); if ns.Chests then pcall(ns.Chests.Loot, slots) end end
         end
         ns.observations:LootReady(event == 'LOOT_OPENED' and ns.IsPublic(fromItem) and fromItem == true); return
     elseif event == 'LOOT_SLOT_CLEARED' then
