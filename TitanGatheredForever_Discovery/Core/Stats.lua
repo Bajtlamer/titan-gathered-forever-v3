@@ -36,9 +36,9 @@ function Stats.TooltipLines(db, runtime)
     if saved and saved.ranAt then
         lines[#lines + 1] = { left = Text.Label('Last comparison ') .. Text.Date(ns.env.date('%Y-%m-%d %H:%M', saved.ranAt))
             .. Text.Label(' against ') .. Text.Value(saved.baselineVersion or 'n/a') }
-        lines[#lines + 1] = { left = Text.Label('New and different come from that comparison. Areas, maps, quests and entities have no baseline in the game.') }
+        lines[#lines + 1] = { left = Text.Label('New and different come from that comparison, against the Titan Gathered Forever data and Classic: creatures with their rank (rare, elite), objects, items, vendor goods, the zones and maps of the Classic Era client, and quests with the Quests module.') }
     end
-    lines[#lines + 1] = { left = Text.Label('Left click opens the window. /tgfd compare refreshes the counts.') }
+    lines[#lines + 1] = { left = Text.Label('Left click opens the window, which compares at once. /tgfd compare refreshes the counts.') }
     return lines
 end
 

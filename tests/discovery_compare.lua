@@ -82,7 +82,7 @@ test('without the core there is no baseline and the reason says so', function()
 end)
 
 test('loot is new when the item is not in the installed catalogue and unchanged when it is', function()
-    local ns = load(); local baseline = baselineOf(ns)
+    local ns = load(); ns.ClassicSeed = nil; local baseline = baselineOf(ns)
     local known = ns.Compare.Classify('loot', 765, { name = 'Silverleaf', seen = 3, firstBuild = '70862', lastBuild = '70862' }, baseline)
     eq(known.state, 'unchanged'); eq(known.name, 'Silverleaf'); eq(known.seen, 3); eq(known.category, 'loot'); eq(known.key, 765)
     local new = ns.Compare.Classify('loot', 12345, { name = 'Strange Herb', seen = 1 }, baseline)
@@ -90,7 +90,7 @@ test('loot is new when the item is not in the installed catalogue and unchanged 
 end)
 
 test('an NPC in the seed is unchanged or different by name; one outside the seed has no baseline', function()
-    local ns = load(); local baseline = baselineOf(ns)
+    local ns = load(); ns.ClassicSeed = nil; local baseline = baselineOf(ns)
     eq(ns.Compare.Classify('npcs', 223, { name = 'Dan Golthas' }, baseline).state, 'unchanged')
     local different = ns.Compare.Classify('npcs', 223, { name = 'Dan Golthas the Elder' }, baseline)
     eq(different.state, 'different'); eq(#different.details, 1); eq(different.details[1].field, 'name')
@@ -129,7 +129,7 @@ test('trainer lessons are compared with the seed by cost, requirement and by wha
 end)
 
 test('a profession trainer outside the seed is new; other goods and lessons have no baseline', function()
-    local ns = load(); local baseline = baselineOf(ns)
+    local ns = load(); ns.ClassicSeed = nil; local baseline = baselineOf(ns)
     local trainer = ns.Compare.Classify('vendors', 5000, { goods = {}, taught = { Smelting = { cost = 5, skillName = 'Mining', skillRank = 1 } } }, baseline)
     eq(trainer.state, 'new'); has(trainer.why, 'seed')
     local other = ns.Compare.Classify('vendors', 5001, { goods = { [1] = { price = 1 } }, taught = {} }, baseline)
@@ -144,12 +144,31 @@ test('a profession is new when it is not one of the twelve known ones', function
     eq(new.state, 'new'); has(new.why, 'twelve')
 end)
 
-test('areas, quests and entities have no baseline in the game and say so', function()
+test('areas and entities have no baseline in the game and say so; quests need the Quests module', function()
     local ns = load(); local baseline = baselineOf(ns)
-    for _, category in ipairs({ 'areas', 'quests', 'entities' }) do
+    ns.ClassicSeed = nil; baseline = baselineOf(ns)                 -- without the Classic data of the module
+    for _, category in ipairs({ 'areas', 'entities' }) do
         local row = ns.Compare.Classify(category, 'x', { title = 'A', seen = 1 }, baseline)
         eq(row.state, 'unbaselined'); has(row.why, 'offline')
     end
+    local quest = ns.Compare.Classify('quests', 86614, { title = 'Silver of the Waves', seen = 1 }, baseline)
+    eq(quest.state, 'unbaselined'); has(quest.why, 'Quests module')
+end)
+
+test('quests are compared with the Classic quest database: new, different giver or taker, unchanged', function()
+    local ns = load()
+    _G.TitanGatheredForeverV3.QuestSeed = { quests = { [416] = { 10, 8, { 1682 }, { 1682 } }, [1054] = { 20, 18, { 3691 }, { -1234 } } } }
+    local baseline = baselineOf(ns)
+    eq(baseline.questsLoaded, true)
+    local own = ns.Compare.Classify('quests', 86614, { title = 'Silver of the Waves', giver = 'GameObject:665289', seen = 1 }, baseline)
+    eq(own.state, 'new'); has(own.why, "WoW Forever's own")
+    local same = ns.Compare.Classify('quests', 416, { title = 'Rat Catching', giver = 'Creature:1682', taker = 'Creature:1682' }, baseline)
+    eq(same.state, 'unchanged')
+    local moved = ns.Compare.Classify('quests', 1054, { title = 'Culling the Threat', giver = 'Creature:3691', taker = 'Creature:5000' }, baseline)
+    eq(moved.state, 'different'); eq(moved.details[1].field, 'taker'); eq(moved.details[1].observed, 'Creature:5000')
+    local object = ns.Compare.Classify('quests', 1054, { title = 'Culling the Threat', taker = 'GameObject:1234' }, baseline)
+    eq(object.state, 'unchanged')                                            -- an object taker matches its negative ID
+    _G.TitanGatheredForeverV3.QuestSeed = nil
 end)
 
 test('a row says when it was seen on another build than the baseline and on more than one build', function()
@@ -176,7 +195,7 @@ local function populated(ns)
 end
 
 test('a run counts every category and lists the rows in a fixed order', function()
-    local ns = load(); populated(ns)
+    local ns = load(); ns.ClassicSeed = nil; populated(ns)
     local results = ns.Compare.Run(ns.db, baselineOf(ns))
     eq(results.counts.loot.new, 1); eq(results.counts.loot.unchanged, 1); eq(results.counts.loot.total, 2)
     eq(results.counts.npcs.unchanged, 1); eq(results.counts.npcs.unbaselined, 1)
@@ -207,7 +226,7 @@ test('not seen lists the seed NPCs and catalogue items that no observation touch
 end)
 
 test('the compare operation shows its phases, fills the results and saves a summary', function()
-    local ns = load(); populated(ns)
+    local ns = load(); ns.ClassicSeed = nil; populated(ns)
     local spec = ns.Compare.Spec(ns.db, baselineOf(ns))
     eq(ns.Runner.Start(spec), true)
     local guard = 0
@@ -244,6 +263,62 @@ test('the compare command starts the operation, needs the core and the summary a
     ns.Consent.Accept(ns.db, ns.runtime, 1)
     ns.Commands.Handle('help')
     has(printed(ns), '/tgfd compare')
+end)
+
+test('the Classic data of the module: NPCs, objects, items and vendor goods new or different against Classic', function()
+    local ns = load()
+    ns.ClassicSeed = { creatures = { [1684] = { 'Khara Deepwater', 20, 20 }, [500] = { 'Remy', 10, 12 } },
+        objects = { [1617] = 'Silverleaf' }, items = { [6256] = { 'Fishing Pole', 23 }, [6529] = { 'Shiny Bauble', 100 },
+            [5000] = { 'Old Name', 0 } },
+        vendors = { [1684] = { 6256, 6529 } } }
+    local baseline = baselineOf(ns)
+    eq(baseline.classicLoaded, true)
+    -- NPCs
+    eq(ns.Compare.Classify('npcs', 1684, { name = 'Khara Deepwater', minLevel = 20, maxLevel = 20 }, baseline).state, 'unchanged')
+    local own = ns.Compare.Classify('npcs', 267118, { name = 'Forever Fisher' }, baseline)
+    eq(own.state, 'new'); has(own.why, "WoW Forever's own")
+    local renamed = ns.Compare.Classify('npcs', 500, { name = 'Remy Two Times', minLevel = 15, maxLevel = 15 }, baseline)
+    eq(renamed.state, 'different'); eq(renamed.details[1].field, 'name'); eq(renamed.details[2].field, 'level')
+    eq(renamed.details[2].baseline, '10-12'); eq(renamed.details[2].observed, '15')
+    -- objects
+    eq(ns.Compare.Classify('entities', 'GameObject:1617', { name = 'Silverleaf' }, baseline).state, 'unchanged')
+    eq(ns.Compare.Classify('entities', 'GameObject:665289', { name = 'Monogrammed Clip' }, baseline).state, 'new')
+    eq(ns.Compare.Classify('entities', 'GameObject:1617', { name = 'Silver Leaf' }, baseline).state, 'different')
+    -- loot outside the catalogue
+    eq(ns.Compare.Classify('loot', 6529, { name = 'Shiny Bauble' }, baseline).state, 'unchanged')
+    eq(ns.Compare.Classify('loot', 248682, { name = 'Forever Item' }, baseline).state, 'new')
+    eq(ns.Compare.Classify('loot', 5000, { name = 'New Name' }, baseline).state, 'different')
+    -- a vendor: Classic goods, a discount within 20 percent, a new item, a missing one, a price above Classic
+    local same = ns.Compare.Classify('vendors', 1684, { goods = { [6256] = { price = 19 }, [6529] = { price = 100 } } }, baseline)
+    eq(same.state, 'unchanged')
+    local changed = ns.Compare.Classify('vendors', 1684, { goods = { [6256] = { price = 40 }, [7000] = { price = 5 } } }, baseline)
+    eq(changed.state, 'different')
+    local fields = {}
+    for _, d in ipairs(changed.details) do fields[#fields + 1] = d.field end
+    eq(table.concat(fields, ','), 'notOfferedClassic,classicPrice,notInClassic')
+    eq(ns.Compare.Classify('vendors', 998, { goods = { [6256] = { price = 23 } } }, baseline).state, 'new')
+end)
+
+test('areas against the Classic Era client tables; rare and elite ranks against the Classic creature data', function()
+    local ns = load()
+    ns.ClassicSeed = { creatures = { [1756] = { 'Stormwind Royal Guard', 55, 55 }, [61] = { 'Thuros Lightfingers', 14, 14, 4 } },
+        objects = {}, items = {}, vendors = {}, maps = { [1432] = 'Loch Modan', [1453] = 'Stormwind City' },
+        areas = { ['Loch Modan'] = true, ['Thelsamar'] = true, ['Stormwind City'] = true }, clientBuild = '1.15.9.70576' }
+    local baseline = baselineOf(ns)
+    eq(ns.Compare.Classify('areas', 'k1', { mapID = 1432, zone = 'Loch Modan', subZone = 'Thelsamar' }, baseline).state, 'unchanged')
+    local harbor = ns.Compare.Classify('areas', 'k2', { mapID = 1453, zone = 'Stormwind City', subZone = 'Stormwind Harbor' }, baseline)
+    eq(harbor.state, 'new'); eq(harbor.details[1].observed, 'Stormwind Harbor')
+    local skyborne = ns.Compare.Classify('areas', 'k3', { mapID = 2521, zone = 'Loch Modan' }, baseline)
+    eq(skyborne.state, 'new'); eq(skyborne.details[1].field, 'mapID')
+    eq(ns.Compare.Classify('areas', 'k4', { mapID = 1581, instanceType = 'party', instanceName = 'Stormwind City' }, baseline).state, 'unchanged')
+    -- ranks
+    local guard = ns.Compare.Classify('npcs', 1756, { name = 'Stormwind Royal Guard', classification = 'elite' }, baseline)
+    eq(guard.state, 'different'); eq(guard.details[1].field, 'rank'); eq(guard.details[1].baseline, 'normal')
+    eq(ns.Compare.Classify('npcs', 61, { name = 'Thuros Lightfingers', classification = 'rare' }, baseline).state, 'unchanged')
+    local lost = ns.Compare.Classify('npcs', 61, { name = 'Thuros Lightfingers', classification = 'normal' }, baseline)
+    eq(lost.state, 'different'); eq(lost.details[1].baseline, 'rare')
+    local rare = ns.Compare.Classify('npcs', 270001, { name = 'Forever Rare', classification = 'rareelite' }, baseline)
+    eq(rare.state, 'new'); has(rare.why, 'rare')
 end)
 
 for _, entry in ipairs(tests) do

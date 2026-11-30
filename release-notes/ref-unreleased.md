@@ -1,6 +1,24 @@
 # Unreleased development updates
 
-Updated 2026-11-30. Versions up to 0.6.0 are published in release-notes/ref-0.6.0.md (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-11-30. Versions up to 0.6.42 are published in release-notes/ref-0.6.42.md (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+
+
+## Discovery 0.1.10: automatic comparison and quests compared
+
+See release-notes/ref-discovery-0.1.10.md. A Classic baseline of its own (Data/ClassicSeed.lua: creatures, objects, items, vendor goods) makes NPCs, objects, loot and vendors new or different against Classic; the comparison runs when the window opens; quests are compared with the Classic quest database of the Quests module (new: not in it; different: giver or taker); the quest taker is recorded; an empty list says why.
+
+## Turn-in pins for quests the addon never recorded, 0.6.44
+
+### Fixed
+
+- A quest ready to turn in had no turn-in pin on the world map when it was accepted before the addon recorded it, or when it is one of WoW Forever's own quests taken back by an NPC the addon knew only as a vendor or trainer (Khara Deepwater in Thelsamar; the game's minimap showed its own question mark). The quest pins now go through every quest of the game's quest log as well as the records (JournalPins.OwnQuests), and the NPC named in the quest text is also looked for among the NPCs the addon observed (ns.db.npcs), with the place where it was seen (QuestIncome.NameIn, QuestIncome.NpcSpot).
+
+## Quests icon in the minimap button, 0.6.43
+
+### Fixed
+
+- The minimap button tooltip showed the Quests module without an icon. It has a scroll (INV_Scroll_03), as the Auction house module has a coin and Discovery a spyglass.
 
 ## Quest right-click menu, 0.6.42
 

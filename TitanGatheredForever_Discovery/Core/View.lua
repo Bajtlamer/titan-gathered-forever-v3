@@ -174,6 +174,28 @@ local function detailLine(detail)
         return Text.Value(Text.Item(detail.itemID)) .. Text.Label(' is in the seed but was not offered.')
     elseif detail.field == 'notInSeed' then
         return Text.Value(name) .. Text.Label(' is taught but not in the seed.')
+    elseif detail.field == 'giver' or detail.field == 'taker' then
+        local ids = {}
+        for _, id in ipairs(detail.baseline or {}) do ids[#ids + 1] = id < 0 and ('GameObject:' .. -id) or ('Creature:' .. id) end
+        return Text.Label(detail.field == 'giver' and 'Giver: Classic ' or 'Taker: Classic ') .. Text.Value(table.concat(ids, ', '))
+            .. Text.Label(', observed ') .. Text.Value(detail.observed)
+    elseif detail.field == 'rank' then
+        return Text.Label('Rank: Classic ') .. Text.Value(detail.baseline) .. Text.Label(', observed ') .. Text.Value(detail.observed)
+    elseif detail.field == 'areaName' then
+        return Text.Value(detail.observed) .. Text.Label(' is not a zone or subzone of the Classic Era client.')
+    elseif detail.field == 'mapID' then
+        return Text.Label('Map ') .. Text.Value(detail.observed) .. Text.Label(' is not a map of the Classic Era client.')
+    elseif detail.field == 'level' then
+        return Text.Label('Level: Classic ') .. Text.Value(detail.baseline) .. Text.Label(', observed ') .. Text.Value(detail.observed)
+    elseif detail.field == 'notOfferedClassic' then
+        return Text.Value(Text.Item(detail.itemID)) .. Text.Label(' was sold in Classic but was not offered.')
+    elseif detail.field == 'notInClassic' then
+        return Text.Value(Text.Item(detail.itemID)) .. Text.Label(' is offered but was not sold here in Classic.')
+    elseif detail.field == 'classicPrice' then
+        return Text.Label('Price of ') .. Text.Value(Text.Item(detail.itemID)) .. Text.Label(': Classic ') .. Text.Coin(detail.baseline)
+            .. ((detail.count or 1) > 1 and Text.Label(' for ') .. Text.Value(detail.count) or '')
+            .. Text.Label(', observed ') .. Text.Coin(detail.observed)
+            .. ((detail.stack or 1) > 1 and Text.Label(' for ') .. Text.Value(detail.stack) or '')
     elseif detail.field == 'notTaught' then
         return Text.Value(name) .. Text.Label(' is in the seed but was not taught.')
     end
@@ -188,11 +210,35 @@ function View.DetailText(row)
     return lines
 end
 
+-- Categories the comparison has nothing to compare with yet: they are collected and exported for an offline comparison.
+View.NO_BASELINE = {}
+
+-- Why the list is empty, for the filter and category chosen; empty when it has rows.
+function View.EmptyText(rows)
+    local Text = ns.Text
+    if #rows > 0 then return '' end
+    local label = ns.Compare.LABELS[View.category] or 'This category'
+    if View.show ~= 'all' and not ns.results then
+        return Text.Label('The comparison runs when the window opens and takes a moment; the rows follow.')
+    end
+    if View.show ~= 'all' and View.NO_BASELINE[View.category] then
+        return Text.Label(label .. ' have nothing to compare with in the Titan Gathered Forever data yet. Everything observed lists them, and the export carries them for an offline comparison.')
+    end
+    if View.show ~= 'all' and View.category == 'quests' then
+        local baseline = ns.Baseline.FromCore()
+        if baseline and not baseline.questsLoaded then
+            return Text.Label('Quests are compared with the Classic quest database of the Quests module. Install and enable TitanGatheredForever_Quests.')
+        end
+    end
+    if View.show == 'all' then return Text.Label('Nothing observed in this category yet.') end
+    return Text.Label('Nothing in this category for this filter.')
+end
+
 function View.Header()
     local Text = ns.Text
     if not ns.results then
-        return Text.Label('No comparison in this session: only Everything observed has rows. Type ') .. Text.Value('/tgfd compare')
-            .. Text.Label(' to compare the observations with the Titan Gathered Forever data.')
+        return Text.Label('Comparing the observations with the Titan Gathered Forever data. ') .. Text.Value('/tgfd compare')
+            .. Text.Label(' runs the comparison again at any time.')
     end
     local saved = ns.db.compare or {}
     return Text.Label('Baseline: Titan Gathered Forever ') .. Text.Value(saved.baselineVersion or 'n/a')

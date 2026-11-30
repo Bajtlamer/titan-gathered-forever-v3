@@ -202,7 +202,11 @@ test('a recipe is new outside the installed catalogue, different when the profes
     eq(different.state, 'different'); eq(different.details[1].field, 'profession')
     eq(different.details[1].baseline, 'Blacksmithing'); eq(different.details[1].observed, 'Engineering')
     eq(ns.Compare.Classify('recipes', 2657, { name = 'Smelt Copper' }, baseline).state, 'unchanged')   -- profession unknown
-    eq(ns.Compare.Classify('maps', 5, { name = 'Mount Hyjal' }, baseline).state, 'unbaselined')
+    -- maps against the Classic Era client: a zone map it lacks is new, its own maps are unchanged, dungeon maps have no baseline
+    eq(ns.Compare.Classify('maps', 5, { name = 'Mount Hyjal', mapType = 3 }, baseline).state, 'new')
+    eq(ns.Compare.Classify('maps', 1432, { name = 'Loch Modan', mapType = 3 }, baseline).state, 'unchanged')
+    eq(ns.Compare.Classify('maps', 1432, { name = 'Loch Modan Valley', mapType = 3 }, baseline).state, 'different')
+    eq(ns.Compare.Classify('maps', 1581, { name = 'The Deadmines', mapType = 4 }, baseline).state, 'unbaselined')
 end)
 
 test('a profession difference reads well in the detail text', function()

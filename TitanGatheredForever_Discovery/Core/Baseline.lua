@@ -1,7 +1,9 @@
 local _, ns = ...
 -- The baseline of the comparison: what the Titan Gathered Forever core and its installed modules already know. It is
 -- read through the exported namespace of the core and holds only what the core keeps in memory, never the full recipe
--- records. Anything the baseline cannot answer is reported as "no baseline", not as new.
+-- records. Anything the baseline cannot answer is reported as "no baseline", not as new. Beside the core, the Classic
+-- data of this module (creatures, objects, items, vendor goods) and the quest database of the Quests module say what
+-- Classic already had, so what WoW Forever added or changed shows as new or different.
 local Baseline = {}
 ns.Baseline = Baseline
 
@@ -21,7 +23,22 @@ function Baseline.FromCore()
     for _, module in ipairs(type(core.Catalog.Modules) == 'function' and core.Catalog.Modules() or {}) do
         modules[#modules + 1] = type(module) == 'table' and module.id or tostring(module)
     end
+    -- the Classic quest database of the Quests module (TitanGatheredForever_Quests), when it is installed
+    local questSeed = type(core.QuestSeed) == 'table' and type(core.QuestSeed.quests) == 'table' and core.QuestSeed.quests or nil
+    -- the Classic baseline of this module (Data/ClassicSeed.lua): creatures, objects, items and vendor goods
+    local classic = type(ns.ClassicSeed) == 'table' and ns.ClassicSeed or {}
     return {
+        classicCreature = function(id) return classic.creatures and classic.creatures[id] or nil end,
+        classicObject = function(id) return classic.objects and classic.objects[id] or nil end,
+        classicItem = function(id) return classic.items and classic.items[id] or nil end,
+        classicVendor = function(id) return classic.vendors and classic.vendors[id] or nil end,
+        classicMap = function(id) return classic.maps and classic.maps[id] or nil end,
+        classicArea = function(name) return classic.areas and classic.areas[name] == true end,
+        classicMapsLoaded = classic.maps ~= nil and next(classic.maps) ~= nil,
+        classicBuild = classic.clientBuild,
+        classicLoaded = classic.creatures ~= nil,
+        quest = function(id) return questSeed and questSeed[id] or nil end,
+        questsLoaded = questSeed ~= nil,
         item = function(id) return core.Catalog.Get(id) ~= nil end,
         items = function() return core.Items or {} end,
         recipe = function(id) return type(core.Recipes) == 'table' and core.Recipes[id] or nil end,

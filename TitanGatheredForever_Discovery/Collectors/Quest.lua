@@ -1,5 +1,5 @@
 local _, ns = ...
--- Quests offered, accepted, completed and turned in, with the giver and the rewards shown. Quest text is not kept.
+-- Quests offered, accepted, completed and turned in, with the giver, the taker and the rewards shown. Quest text is not kept.
 local Quest = {}
 ns.Quest = Quest
 
@@ -31,11 +31,13 @@ function Quest.TurnedIn(id)
     entry.turnedIn = (entry.turnedIn or 0) + 1
 end
 
+-- The reward window: the NPC (or object) that takes the quest back is kept as the taker.
 function Quest.Complete()
     local quest = ns.api.Quest()
-    ns.Npc.Contact('npc', 'quest')
+    local npc, id, kind = ns.Npc.Contact('npc', 'quest')
     if type(quest) ~= 'table' or not quest.id then return end
     local entry = record(quest.id, quest.title)
+    if id and (npc or kind == 'GameObject') then entry.taker = ns.Privacy.Key(kind, id) end
     entry.rewards = entry.rewards or {}
     for _, itemID in ipairs(ns.api.QuestChoices()) do entry.rewards[itemID] = true end
 end

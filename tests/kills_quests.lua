@@ -1034,6 +1034,35 @@ test('the quest menu offers the map places, track, share, link and the Wowhead a
     _G.GetQuestLogIndexByID, _G.QuestLogPushQuest, _G.IsInGroup, _G.InCombatLockdown, _G.GetQuestLink, _G.ChatEdit_InsertLink = nil, nil, nil, nil, nil, nil
 end)
 
+test('a quest of the game log never recorded, taken back by an NPC known only as a vendor, gets its turn-in pin', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local Q = ns.QuestIncome
+    -- Khara Deepwater was seen as a fishing vendor; the quest text names her; the quest is not in the records
+    ns.db.npcs = { [1684] = { name = 'Khara Deepwater', mapID = 1432, x = 0.404, y = 0.394 } }
+    _G.GetQuestLogIndexByID = function(id) return id == 90001 and 3 or 0 end
+    local selected = 1
+    _G.GetQuestLogSelection = function() return selected end
+    _G.SelectQuestLogEntry = function(i) selected = i end
+    _G.GetQuestLogQuestText = function() if selected == 3 then return 'A fine catch.', 'Bring the fish to Khara Deepwater in Thelsamar.' end return '', '' end
+    local target = Q.TurnInTarget(90001)
+    eq(target.npcID, 1684); eq(target.mapID, 1432); eq(target.name, 'Khara Deepwater')
+    -- the pins: the quest comes from the game log (through the tracker's reader), ready to turn in
+    ns.QuestTracker = { LogCount = function() return 2 end,
+        LogEntry = function(i) if i == 1 then return { title = 'Loch Modan', header = true } end return { title = 'Silver of the Waves', questID = 90001 } end }
+    eq(ns.JournalPins.OwnQuests()[90001], true)
+    _G.C_QuestLog.IsOnQuest = function(id) return id == 90001 end
+    _G.C_QuestLog.GetQuestObjectives = function() return { { text = 'Fish: 5/5', finished = true } } end
+    _G.C_QuestLog.IsComplete = function(id) return id == 90001 end
+    local pins = ns.JournalPins.List(1432)
+    local found
+    for _, pin in ipairs(pins) do if pin.kind == 'QuestTurnIn' and pin.npcID == 1684 then found = pin end end
+    assert(found, 'turn-in pin of Khara Deepwater'); eq(found.quests[90001], true)
+    _G.GetQuestLogIndexByID, _G.GetQuestLogSelection, _G.SelectQuestLogEntry, _G.GetQuestLogQuestText = nil, nil, nil, nil
+    _G.C_QuestLog.IsOnQuest, _G.C_QuestLog.GetQuestObjectives, _G.C_QuestLog.IsComplete = nil, nil, nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if ok then print('PASS ' .. entry[1]) else failed = failed + 1; print('FAIL ' .. entry[1] .. ': ' .. tostring(err)) end
