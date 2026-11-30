@@ -261,6 +261,7 @@ Options.PAGES = {
             onUnlessOff('Show weapon masters', 'mapWeaponMasters', redrawPins),
             onUnlessOff('Show quests in progress', 'mapQuestGivers', redrawPins),
             onUnlessOff('Show rare creatures', 'mapRareCreatures', redrawPins),
+            onUnlessOff('Show opened chests', 'mapChests', redrawPins),
             header('Trainer and vendor professions'),
         }
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do

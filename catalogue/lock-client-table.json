@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source": "https://wago.tools/db2/Lock/csv?build=1.15.9.70576",
+  "product": "wow_classic_era",
+  "build": "1.15.9.70576",
+  "retrieved": "2026-11-30",
+  "tables": {
+    "Lock": "1320a562b070531ad280095aa5e7a63d3171c3bbd88e99cc2607c5d417e3f9e6"
+  },
+  "note": "Lock table of the Classic Era client: the Lockpicking a lock requires (a slot of type 2, lock skill, with index 1, pick lock). The CSV file is not committed."
+}

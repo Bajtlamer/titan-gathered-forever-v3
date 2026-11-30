@@ -1,8 +1,19 @@
 # Unreleased development updates
 
-Updated 2026-11-30. Versions up to 0.6.42 are published in release-notes/ref-0.6.42.md (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-11-30. Versions up to 0.6.45 are published in release-notes/ref-0.6.45.md (0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
 
+
+## Chests and locks picked, 0.6.45
+
+### Added
+
+- Every chest or other game object opened (a loot window whose source is a game object, not a gathering node or fishing) and every lock picked is recorded per character (Chests.lua, ns.db.chests): the time, the object ID and name (cast target or the object's tooltip), the zone and coordinates (inside instances only the zone), the character level, the spell that opened it (Pick Lock 1804 or another), the Lockpicking skill when the cast began (skill line 633) and the rank after it when it rose, the Lockpicking the lock requires when the object's tooltip shows it, the items with their quantities and the money. A lockbox picked in the bags is recorded without loot; a failed pick keeps the game's error message. Recording does not depend on any view or pin setting.
+- Journal view Chests: one row per opening (When, Object, Zone, Coordinates, Opened with, Skill with the gain, Items, Money, Character), the loot and the skill details in the tooltip, a click shows the place on the world map. The footer sums the locks picked, the Lockpicking gained and the money.
+- The Lockpicking a lock requires: the object's tooltip does not show it on WoW Forever (none of the first twenty openings had the line), so it comes from a Classic lock seed (Data/LockSeed.lua, tools/generate_lock_seed.py): the lock of each chest, door and lockbox from the pinned CMaNGOS dump and its skill from the Lock table of the Classic Era client 1.15.9.70576 (catalogue/lock-client-table.json); 84 objects and 23 items. The tooltip marks it Classic database. A lockbox picked in the bags is found by its name, so its requirement is known too.
+- Map pins for opened chests (a chest icon, one per object and spot, from every character of the realm), with the times opened, the lock requirement and the last opening. Show opened chests in the map pin settings, the Options page and the minimap menu hides them.
+
+Seen in game (20 openings in Ashenvale and Darkshore): WoW Forever casts Pick Lock (1804) on a locked chest, UNIT_SPELLCAST_SENT names the object, the skill and its gains (95 to 110), the money and the items are recorded; a chest without a lock opens with spell 22810 Opening - No Text, shown as Opening. A failed pick at full skill gave no error message (most likely an interrupted cast). Not yet seen: a lockbox picked in the bags.
 
 ## Discovery 0.1.10: automatic comparison and quests compared
 
