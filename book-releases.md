@@ -83,7 +83,7 @@ For an existing release, upload corrected assets explicitly after review; the wo
 
 ## Publish on CurseForge
 
-The ZIPs of `dist/releases/<version>/` go to the fifteen CurseForge projects (the Quests project must exist and be listed in PROJECTS first) (the core to Titan Gathered Forever, each module ZIP to its own project) with `tools/curseforge_upload.py`. It reads `CF_UPLOAD_TOKEN` from `../curseforge/.env` and never prints it; the project IDs are those of `../curseforge/ref-curseforge-project-ids.md`.
+The ZIPs of `dist/releases/<version>/` go to the fifteen CurseForge projects (Quests since 0.6.42, project 1842179) (the core to Titan Gathered Forever, each module ZIP to its own project) with `tools/curseforge_upload.py`. It reads `CF_UPLOAD_TOKEN` from `../curseforge/.env` and never prints it; the project IDs are those of `../curseforge/ref-curseforge-project-ids.md`.
 
 1. `python3 tools/curseforge_upload.py versions` lists the game versions; WoW Forever 1.60.1 is ID 17053 (type 88568).
 2. `python3 tools/curseforge_upload.py plan --game-version 17053` shows the fifteen uploads without sending anything.

@@ -37,6 +37,7 @@ PROJECTS = {
     'TitanGatheredForever_Herbalism': (1811057, 'titan-gathered-forever-herbalism'),
     'TitanGatheredForever_Leatherworking': (1811063, 'titan-gathered-forever-leatherworking'),
     'TitanGatheredForever_Mining': (1811065, 'titan-gathered-forever-mining'),
+    'TitanGatheredForever_Quests': (1842179, 'titan-gathered-forever-quests'),
     'TitanGatheredForever_Skinning': (1811070, 'titan-gathered-forever-skinning'),
     'TitanGatheredForever_Tailoring': (1811072, 'titan-gathered-forever-tailoring'),
 }

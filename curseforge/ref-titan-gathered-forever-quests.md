@@ -73,7 +73,7 @@ Use **Summary** for the short project summary and **Description**, including its
 - Intended client: WoW Forever 1.60.1, interface `16001`.
 - Runtime folder: `TitanGatheredForever_Quests`.
 - Dependencies and integrations: the Titan Gathered Forever shared core is required (0.6.12 or newer, the same version in practice); Titan Panel is optional.
-- New CurseForge project needed: title "Titan Gathered Forever: Quests", suggested slug `titan-gathered-forever-quests`. After it exists, add its project ID to `ref-curseforge-project-ids.md` and to `PROJECTS` in `titan-gathered-forever/tools/curseforge_upload.py`. On the core project, list this module as an optional dependency.
+- CurseForge project: "Titan Gathered Forever: Quests", project ID 1842179 (created 2026-11-30), listed in `ref-curseforge-project-ids.md` and in `PROJECTS` of `titan-gathered-forever/tools/curseforge_upload.py`. On the core project, list this module as an optional dependency.
 - The quest database (QuestSeed.lua) is generated from the CMaNGOS classic-db dump (GPL-3), as the core's NPC seed; NOTICE in the package names it.
 - [400px PNG avatar](../artwork/v1/TitanGatheredForever_Quests/avatar-400.png)
 - [1024px PNG logo](../artwork/v1/TitanGatheredForever_Quests/logo-1024.png)
