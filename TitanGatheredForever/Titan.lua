@@ -269,7 +269,7 @@ function Titan.Menu(owner)
         end
         local additional
         for _, module in ipairs(modules) do
-            if module.kind ~= 'profession' then
+            if module.kind ~= 'profession' and module.kind ~= 'quests' then
                 if not additional then additional = root:CreateButton('Additional items') end
                 moduleToggle(additional, module)
             end
@@ -420,7 +420,7 @@ function Titan.Menu(owner)
         reports:CreateButton('Crafting profit', function() ns.ProfitBrowser.Show() end)
         reports:CreateButton('Economy', function() ns.Nav.Open('economy') end)
         reports:CreateButton('Kills', function() ns.Nav.Open('kills') end)
-        reports:CreateButton('Quests', function() ns.Nav.Open('quests') end)
+        if ns.QuestsView then reports:CreateButton('Quests', function() ns.Nav.Open('quests') end) end
         reports:CreateButton('Journal', function() ns.Nav.Open('journal') end)
         reports:CreateButton('Reagent use estimates', function() ns.ProfessionStats.OpenView('materials') end)
         reports:CreateButton('Export statistics',function()ns.ExportView.Show()end)

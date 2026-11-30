@@ -195,9 +195,9 @@ function View.Header()
             .. Text.Label(' to compare the observations with the Titan Gathered Forever data.')
     end
     local saved = ns.db.compare or {}
-    return Text.Label('Baseline: Titan Gathered Forever ') .. Text.Value(saved.baselineVersion or 'unknown')
-        .. Text.Label(' (target build ') .. Text.Value(saved.targetBuild or 'unknown') .. Text.Label('), client build ')
-        .. Text.Value(saved.clientBuild or ns.state.build or 'unknown') .. Text.Label('. Compared ')
+    return Text.Label('Baseline: Titan Gathered Forever ') .. Text.Value(saved.baselineVersion or 'n/a')
+        .. Text.Label(' (target build ') .. Text.Value(saved.targetBuild or 'n/a') .. Text.Label('), client build ')
+        .. Text.Value(saved.clientBuild or ns.state.build or 'n/a') .. Text.Label('. Compared ')
         .. (saved.ranAt and Text.Date(ns.env.date('%Y-%m-%d %H:%M', saved.ranAt)) or Text.Value('this session'))
         .. Text.Label('. These are unverified observations, not catalogue facts.')
 end

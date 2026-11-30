@@ -86,9 +86,9 @@ def open_dump(path):
     return open(path, encoding='utf8', errors='replace')
 
 
-def load_tables(path):
+def load_tables(path, tables=TABLES):
     columns = {}
-    rows = {name: [] for name in TABLES}
+    rows = {name: [] for name in tables}
     current = None
     create = re.compile(r'^CREATE TABLE `(\w+)` \($')
     insert = re.compile(r'^INSERT INTO `(\w+)` VALUES (.*);$')
@@ -97,7 +97,7 @@ def load_tables(path):
             line = line.rstrip('\n')
             match = create.match(line)
             if match:
-                current = match.group(1) if match.group(1) in TABLES else None
+                current = match.group(1) if match.group(1) in tables else None
                 if current:
                     columns[current] = []
                 continue
@@ -108,9 +108,9 @@ def load_tables(path):
                     columns[current].append(line.split('`')[1])
                 continue
             match = insert.match(line)
-            if match and match.group(1) in TABLES:
+            if match and match.group(1) in tables:
                 rows[match.group(1)].extend(parse_values(match.group(2)))
-    return {name: [dict(zip(columns.get(name, []), row)) for row in rows[name]] for name in TABLES}
+    return {name: [dict(zip(columns.get(name, []), row)) for row in rows[name]] for name in tables}
 
 
 def trainer(template, rows, spells):

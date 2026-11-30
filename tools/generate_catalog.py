@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 PROFESSIONS = {'Alchemy', 'Blacksmithing', 'Cooking', 'Enchanting', 'Engineering',
                'First Aid', 'Fishing', 'Herbalism', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'}
 MODULE_IDS = {'First Aid': 'FirstAid', 'Herbalism': 'Herbs'}
-VERSION = '0.6.0'
+VERSION = '0.6.42'
 MINING_ORES = {2770, 2771, 2772, 2775, 2776, 3858, 7911, 10620, 11370, 18562}
 SCARCE_MINERALS = {249391, 249425, 249426}
 SCARCE_HERBS = {249274, 249399, 249424}
@@ -385,6 +385,9 @@ def build_modules(dataset, curated, memberships):
         modules['Auction'] = {'id': 'Auction', 'label': 'Auction items', 'kind': 'auction',
                               'folder': 'TitanGatheredForever_AuctionItems',
                               'items': {i: items[i] for i in sorted(auction_ids)}}
+    # The Quests module carries code and the quest database, no catalogue items.
+    modules['Quests'] = {'id': 'Quests', 'label': 'Quests', 'kind': 'quests', 'folder': 'TitanGatheredForever_Quests',
+                         'items': {}}
     for module in modules.values():
         if module['id'] == 'Mining':
             module['gatheringResources'] = {i: 0 if i in MINING_ORES else 1
@@ -418,6 +421,14 @@ MODULE_EXTRAS = {
         'notes': 'Optional auction house module for Titan Gathered Forever: price scans, the Sell tab undercut, '
                  'posting history, auction sales and the Auction items catalogue.',
         'files': ['AuctionScan.lua', 'AuctionUndercut.lua', 'AuctionHistory.lua', 'Sales.lua'],
+    },
+    # Since 0.6.12 the quest features: the Quests tab, the quest database, the turn-in evidence, the quest map pins and
+    # the quest tracker. The core keeps recording quests (accepted, turned in, abandoned, money) without it.
+    'Quests': {
+        'title': 'Quests',
+        'notes': 'Optional quest module for Titan Gathered Forever: the Quests tab, the quest tracker, the quest database, '
+                 'turn-in places weighed from several sources and the quest map pins.',
+        'files': ['QuestSeed.lua', 'QuestEvidence.lua', 'QuestsView.lua', 'QuestTracker.lua'],
     },
 }
 

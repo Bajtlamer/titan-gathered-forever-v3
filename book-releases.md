@@ -11,23 +11,23 @@ Standing user instruction: install every completed, verified runtime update or n
    python3 tools/install.py --addons-dir "/path/to/Forever/Interface/AddOns"
    ```
 
-   Preview validates the candidate and lists all fourteen folders to add or replace. It makes no client changes. The destination is required; the tool does not guess which client to use.
+   Preview validates the candidate and lists all fifteen folders to add or replace. It makes no client changes. The destination is required; the tool does not guess which client to use.
 3. Apply the reviewed candidate:
 
    ```sh
    python3 tools/install.py --addons-dir "/path/to/Forever/Interface/AddOns" --apply
    ```
 
-   This installs the core and all thirteen optional addons. Enable only the modules you want in WoW. Existing TG3 folders are moved intact to a unique directory under `Interface/.tgf-v3-backups/`; the command prints that directory. Old backups remain available on subsequent installs. Unrelated addons, previous-generation folders and SavedVariables are preserved. Disable the previous generation yourself before enabling TG3.
+   This installs the core and all fourteen optional addons (since 0.6.12 with the Quests module). Enable only the modules you want in WoW. Existing TG3 folders are moved intact to a unique directory under `Interface/.tgf-v3-backups/`; the command prints that directory. Old backups remain available on subsequent installs. Unrelated addons, previous-generation folders and SavedVariables are preserved. Disable the previous generation yourself before enabling TG3.
 4. Launch WoW with the affected modules enabled, once with Titan Panel and once without it (Titan Panel is optional since 0.5.177). Enable Lua errors with `/console scriptErrors 1`; use `/reload` after subsequent configuration changes. Follow `book-wow-forever-validation.md`, checking startup, tooltips, bag/bank updates, maps, history and persistence. Automated checks do not establish live-client compatibility.
 
 The installer stages the complete candidate before replacement and automatically restores original folders if an ordinary installation error occurs. Symlink destinations, symlink/file TG3 targets and source/destination overlap are rejected. An exclusive `Interface/.tgf-v3-install-lock` directory blocks simultaneous installer runs.
 
 ## Recover an earlier candidate
 
-Close WoW. Locate the backup directory printed by the installation command. Move the fourteen current TG3 folders out of AddOns to a separate holding directory, then move only the backed-up TG3 folders into AddOns. A folder absent from that backup was absent before that installation, so leave it uninstalled to restore the exact previous selection. Do not move other addons or SavedVariables. Enable the previous selection and validate it in game.
+Close WoW. Locate the backup directory printed by the installation command. Move the fifteen current TG3 folders out of AddOns to a separate holding directory, then move only the backed-up TG3 folders into AddOns. A folder absent from that backup was absent before that installation, so leave it uninstalled to restore the exact previous selection. Do not move other addons or SavedVariables. Enable the previous selection and validate it in game.
 
-If automatic recovery fails, the error reports the retained backup directory. This backup can be partial: some original folders may already have been restored in AddOns, and later folders may never have been touched. Restore each folder actually retained in the backup, moving its current AddOns counterpart into a separate holding directory first. Preserve other AddOns folders while inspecting their contents and your previous module selection. In this failure case, a missing backup folder does not establish that the addon was previously absent; do not follow the blanket fourteen-folder removal procedure above. Newly added candidate folders may need to be moved aside separately to recover your previous selection.
+If automatic recovery fails, the error reports the retained backup directory. This backup can be partial: some original folders may already have been restored in AddOns, and later folders may never have been touched. Restore each folder actually retained in the backup, moving its current AddOns counterpart into a separate holding directory first. Preserve other AddOns folders while inspecting their contents and your previous module selection. In this failure case, a missing backup folder does not establish that the addon was previously absent; do not follow the blanket fifteen-folder removal procedure above. Newly added candidate folders may need to be moved aside separately to recover your previous selection.
 
 Hard termination or power loss can also interrupt automatic recovery. After confirming no installer is running, inspect the backup and any `.tgf-stage-*` directory under Interface, recover the desired folders using the partial-backup procedure, and remove an abandoned `.tgf-v3-install-lock` before retrying. Keep backups until live validation succeeds.
 
@@ -50,11 +50,11 @@ Increment and synchronize the patch prerelease version for every completed runti
 
 ## Check the download set
 
-The upload directory contains exactly fifteen ZIPs and two metadata files:
+The upload directory contains exactly sixteen ZIPs and two metadata files:
 
 - Full collection: `TitanGatheredForever-<version>.zip`.
 - Core only: `TitanGatheredForever-<version>-core.zip`.
-- Twelve profession ZIPs and one optional Auction Items ZIP.
+- Twelve profession ZIPs, the optional Auction house ZIP and, since 0.6.12, the optional Quests ZIP.
 - `downloads.json`: schema version, release version, client/interface, labels, filenames, dependencies, byte sizes and SHA-256 hashes.
 - `SHA256SUMS`: checksums for ZIPs and the download index.
 
@@ -64,7 +64,7 @@ On macOS, verify with `shasum -a 256 -c SHA256SUMS` from the upload directory. L
 
 ## Release the Discovery module
 
-The Discovery module is released on its own and is not part of the collection or the fourteen ZIPs above. It has its own version line in its manifest (TitanGatheredForever_Discovery/TitanGatheredForever_Discovery.toc), listed in catalogue/standalone-modules.json.
+The Discovery module is released on its own and is not part of the collection or the sixteen ZIPs above. It has its own version line in its manifest (TitanGatheredForever_Discovery/TitanGatheredForever_Discovery.toc), listed in catalogue/standalone-modules.json.
 
 1. Increment its patch version for every completed update and add `release-notes/ref-discovery-<version>.md`. Update curseforge/ref-titan-gathered-forever-discovery.md and the README section.
 2. Run `python3 tools/check.py`, then `python3 tools/package.py --standalone`. The upload directory is `dist/standalone/TitanGatheredForever_Discovery-<version>/` with the ZIP, `downloads.json` and `SHA256SUMS`. Verify with `shasum -a 256 -c SHA256SUMS` from that directory.
@@ -76,17 +76,17 @@ The Discovery module is released on its own and is not part of the collection or
 
 1. Commit the reviewed source on `main` and push it to `Bajtlamer/titan-gathered-forever-v3`.
 2. Create a tag matching the manifest, such as `git tag v0.4.1-alpha`, then push that tag.
-3. The release workflow reconstructs optional modules, checks the source, builds downloads and publishes all seventeen files. Versions containing a hyphen are published as prereleases.
+3. The release workflow reconstructs optional modules, checks the source, builds downloads and publishes all eighteen files. Versions containing a hyphen are published as prereleases.
 4. Confirm the workflow passed and the release contains the full collection, core and all selected-module downloads. Never substitute GitHub's automatic source ZIP for an installable addon ZIP.
 
 For an existing release, upload corrected assets explicitly after review; the workflow does not overwrite a published release silently.
 
 ## Publish on CurseForge
 
-The ZIPs of `dist/releases/<version>/` go to the fourteen CurseForge projects (the core to Titan Gathered Forever, each module ZIP to its own project) with `tools/curseforge_upload.py`. It reads `CF_UPLOAD_TOKEN` from `../curseforge/.env` and never prints it; the project IDs are those of `../curseforge/ref-curseforge-project-ids.md`.
+The ZIPs of `dist/releases/<version>/` go to the fifteen CurseForge projects (Quests since 0.6.42, project 1842179) (the core to Titan Gathered Forever, each module ZIP to its own project) with `tools/curseforge_upload.py`. It reads `CF_UPLOAD_TOKEN` from `../curseforge/.env` and never prints it; the project IDs are those of `../curseforge/ref-curseforge-project-ids.md`.
 
 1. `python3 tools/curseforge_upload.py versions` lists the game versions; WoW Forever 1.60.1 is ID 17053 (type 88568).
-2. `python3 tools/curseforge_upload.py plan --game-version 17053` shows the fourteen uploads without sending anything.
+2. `python3 tools/curseforge_upload.py plan --game-version 17053` shows the fifteen uploads without sending anything.
 3. `python3 tools/curseforge_upload.py upload --apply --game-version 17053` uploads them as release files with the changelog of `release-notes/ref-<version>.md` (the core), `release-notes/ref-<version>-<folder>.md` for a module that changed, or a short note (the other modules), and marks the modules as requiring the core. Use `--only <folder>` to send one project. A file that has been sent is not sent again by the tool: check the project's file list first.
 4. The project descriptions are not part of the API; paste them from `curseforge/ref-*.md` on the author portal.
 

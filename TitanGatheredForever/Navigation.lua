@@ -18,10 +18,11 @@ Nav.tabs = {
     { id = 'economy', label = 'Economy' },
     { id = 'journal', label = 'Journal' },
 }
--- List windows built by ListWindow.Create register themselves here by tab id. Kills and quests are views of the
--- Journal tab (the strip ran out of room at eleven tabs); their ids still open the Journal at those views.
+-- List windows built by ListWindow.Create register themselves here by tab id. Kills are views of the Journal tab (the
+-- strip ran out of room at eleven tabs); their id still opens the Journal at those views. The Quests module adds its
+-- own Quests tab before the Journal (since 0.6.12; before, quests were a Journal view).
 Nav.views = Nav.views or {}
-Nav.aliases = { kills = { 'creatures', 'drops', 'rares' }, quests = { 'quests' } }
+Nav.aliases = { kills = { 'creatures', 'drops', 'rares' } }
 
 local function windowOf(id)
     if Nav.views[id] then return Nav.views[id].window end

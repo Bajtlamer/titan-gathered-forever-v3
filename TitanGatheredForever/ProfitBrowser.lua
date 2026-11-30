@@ -24,7 +24,7 @@ function Browser.Cells(row)
     if product and (product.materials > 0 or product.unpriced == 0) then
         materials = coin(product.materials) .. (product.unpriced > 0 and Style.Text(Style.gray, '+') or '')
     end
-    local profit = Style.Text(Style.gray, 'Unknown')
+    local profit = Style.Text(Style.gray, 'n/a')
     if row.profit ~= nil then
         profit = Style.Text(paint, (row.profit >= 0 and '+' or '-') .. coin(math.abs(row.profit))) .. (row.assumed and '*' or '')
     end

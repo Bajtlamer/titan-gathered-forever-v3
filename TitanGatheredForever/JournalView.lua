@@ -109,10 +109,10 @@ function View.DeathTie(a, b)
 end
 
 function View.DeathTooltip(tip, row)
-    tip:AddLine(Style.Value(row.killer or 'Unknown killer'))
+    tip:AddLine(Style.Value(row.killer or 'Killer n/a'))
     if row.spell then line(tip, 'Lethal blow', Style.Value(row.spell)) end
     line(tip, 'When', List.DateTime(row.at))
-    line(tip, 'Where', Style.Value((List.Zone(row.mapID) or 'Unknown') .. ' ' .. (List.Coordinates(row.x, row.y) or '')))
+    line(tip, 'Where', Style.Value((List.Zone(row.mapID) or 'n/a') .. ' ' .. (List.Coordinates(row.x, row.y) or '')))
     if row.level then line(tip, 'Level', Style.Value(row.level)) end
     line(tip, 'Character', Style.Value(characterLabel(row.character)))
 end
@@ -187,14 +187,12 @@ View.character = false
 -- One character choice for every view of the tab; each view lists the characters of its own records.
 local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation' }
 local function storeOf(mode)
-    return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or (ns.QuestsView and ns.QuestsView.store[mode])
-        or 'levels'
+    return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or 'levels'
 end
 local characterFilter = { width = 160, get = function() return View.character end,
     set = function(value)
         View.character = value
         if ns.KillsView then ns.KillsView.character = value end
-        if ns.QuestsView then ns.QuestsView.character = value end
     end,
     options = function()
         return List.Characters(ns.db and ns.db[storeOf(View.view and View.view.mode or 'levels')], realm())
@@ -243,15 +241,13 @@ local journalModes = {
         empty = 'No reputation change recorded yet.' },
 }
 
--- The views in the combo box: the character's progress first, then quests, then the kill lists, then deaths and
--- reputation.
+-- The views in the combo box: the character's progress first, then the kill lists, then deaths and reputation.
+-- Quests have their own tab in the Quests module.
 local modes, filters = { journalModes[1] }, { characterFilter }
-for _, mode in ipairs(ns.QuestsView and ns.QuestsView.modes or {}) do modes[#modes + 1] = mode end
 for _, mode in ipairs(ns.KillsView and ns.KillsView.modes or {}) do modes[#modes + 1] = mode end
 modes[#modes + 1] = journalModes[2]
 modes[#modes + 1] = journalModes[3]
 if ns.KillsView and ns.KillsView.typeFilter then filters[#filters + 1] = ns.KillsView.typeFilter end
-if ns.QuestsView and ns.QuestsView.statusFilter then filters[#filters + 1] = ns.QuestsView.statusFilter end
 
 View.view = List.Create({
     id = 'journal', frameName = 'TitanGatheredForeverJournalWindow', title = 'Titan Gathered Forever Journal', modeWidth = 150,

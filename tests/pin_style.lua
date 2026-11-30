@@ -113,5 +113,5 @@ assert(lines:find('Item 2835: 100.0% (2 / 2 samples); 3 items',1,true),'Stone dr
 assert(lines:find('Item 2770: 100.0% (2 / 2 samples); 5 items',1,true),'Ore quantities missing')
 assert(not lines:find('1206',1,true) and not lines:find('818',1,true),'Unrelated source evidence leaked into ore pin')
 local unknown=table.concat(ns.PinStyle.HistoryLines({kind='Mining',itemID=999,mapID=1,count=1}),'\n')
-assert(unknown:find('Unknown',1,true),'Unobserved drop rates need explicit unknown evidence')
+assert(unknown:find('n/a',1,true),'Unobserved drop rates need explicit unknown evidence')
 print('PASS mining pin drop lists, complete counts, partial exclusion and source isolation')

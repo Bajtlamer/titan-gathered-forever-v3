@@ -1,6 +1,306 @@
 # Unreleased development updates
 
-Updated 2026-11-28. Versions up to 0.6.0 are published in release-notes/ref-0.6.0.md (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-11-30. Versions up to 0.6.0 are published in release-notes/ref-0.6.0.md (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Quest right-click menu, 0.6.42
+
+### Added
+
+- A right-click on a quest in the Quests tab or in the quest tracker opens a menu with the quest name as its title: Show turn-in place on map, Show quest giver on map, Track or Untrack (the game's quest watch, also what Watched quests of the tracker shows), Share with party, Link in chat (the game's quest link into the chat box) and Wowhead link (the classic Wowhead address in a box to copy; the game cannot open a browser). An action that does not apply is left out: no turn-in place or giver known, a quest not in this character's log (no track or share), sharing outside a group, in combat (the game blocks it) or for a quest the game does not let push. The tracker's menu starts with Show in the Quests tab, its former right-click.
+
+## No right-click in the Quests tab for now, 0.6.41
+
+### Changed
+
+- A right-click on a row of the Quests tab does nothing, on the owner's request, until it gets a useful action. The place of a quest in progress on the map is not reachable from the tab meanwhile (its click opens the game's quest log).
+
+## Quests tab click opens the game quest log, 0.6.40
+
+### Changed
+
+- In the Quests tab a click on a quest of this character in progress (in progress or ready to turn in) opens it in the game's quest log, as the tracker does; a right-click shows where it is turned in on the map (the former click). A completed or abandoned quest, or one of another character, still shows its place or giver on the map with a click. The row tooltip says which. ListWindow passes a right-click to a view's rightClick when it has one; the other lists ignore it.
+
+## Tracker right-click opens the Quests tab, 0.6.39
+
+### Changed
+
+- A right-click on a quest in the tracker opens the Quests tab of this addon at that quest: every status, the search set to the quest name (shown in the search box, Escape clears it). A left-click still opens the game's quest log. The map place of the turn-in stays a click on the row in the Quests tab.
+
+## Shorter ready note, 0.6.38
+
+### Changed
+
+- The ready note of the tracker title is shorter: 7, the small yellow question mark, ready to turn in.
+
+## Ready note with the question mark, 0.6.37
+
+### Changed
+
+- The ready note of the tracker title starts with the small yellow question mark and reads 7 quests ready to turn in (1 quest ready to turn in); it ends before the gear and is cut with an ellipsis when the window is narrow.
+
+## Ready count in the quest tracker title, 0.6.36
+
+### Added
+
+- The tracker title shows the quests ready to turn in after the count, in the smaller game font (Quests 28 of 40  5 ready: the number green, the word gold); nothing when no quest is ready. It counts every quest of the log, also those a search hides.
+
+## Quest tracker height, 0.6.35
+
+### Added
+
+- Height of the quest tracker: Short (12 lines), Normal (24, as before) or Long (36), scrolled beyond. A three-step slider in the gear panel, like the opacity; a choice on the Options page and in the right-click menu.
+
+## Narrower quest tracker without counts, 0.6.34
+
+### Changed
+
+- With Counts hidden, the progress column narrows to the width of the check (18 pixels instead of 44) and the window narrows with it; a failed quest then shows the game's red cross instead of the word Failed.
+
+## Quest tracker counts setting, 0.6.33
+
+### Added
+
+- Counts (Show or Hide, Show by default) in the gear panel, on the Options page and in the right-click menu: hides the objective counts of the quests (0/20, 3/4) and the quest counts of the zones. The green check of a quest ready to turn in and Failed stay.
+
+## Quest colors as the game quest log, 0.6.32
+
+### Fixed
+
+- Quest colors in the tracker differed from the game's quest log (Journey to Stonetalon Peak green in the log, yellow in the tracker): GetQuestDifficultyColor uses other level thresholds on WoW Forever. The tracker now colors a quest as the log does, by C_PlayerInfo.GetContentDifficultyQuestForPlayer in the game's difficulty colors (GetDifficultyColor, else QuestDifficultyColors); GetQuestDifficultyColor remains the fallback, also for a quest whose data is not loaded yet.
+
+## Zone headings in the gold system font, 0.6.31
+
+### Changed
+
+- Zone headings of the quest tracker and their counts use the game's gold system font (GameFontNormal), the font of the title Quests 28 of 40.
+
+### Fixed
+
+- Quest names have their difficulty color again: 0.6.30 made them white by mistake, the owner asked only for the zone headings.
+
+## White quest names in the tracker, 0.6.30
+
+### Changed
+
+- Quest names in the tracker are white; only the level tag ([18]) keeps the difficulty color. The yellow of a quest at the player's level looked like the gold of the zone headings.
+
+## Gold zone headings in the tracker, 0.6.29
+
+### Changed
+
+- Zone headings of the quest tracker and their quest counts are gold, the gold of the title (Quests 28 of 40), instead of bright yellow and white.
+
+## Tracker settings panel takes the mouse, 0.6.28
+
+### Fixed
+
+- The quests under the tracker settings panel reacted to clicks, hover and the mouse wheel through the panel. The panel now takes the mouse itself, so nothing under it reacts, and Escape closes it.
+
+## Quest tracker rewards, 0.6.27
+
+### Added
+
+- Rewards in the quest tracker, optional: a Rewards setting (Hide, Experience, Money, Experience and money; Hide by default) in the gear panel, on the Options page and in the right-click menu adds columns before the progress with the experience (370 xp) and the money (game coin format) each quest gives. The window widens by the shown columns, so the quest names keep their room. The quest tooltip always lists both. Read with GetQuestLogRewardXP and GetQuestLogRewardMoney by quest ID on WoW Forever (the probe had seen 370 experience for a quest in progress), by the selected log entry on a classic client (the selection is restored). A quest without experience (the level cap) or money shows nothing in that column.
+
+## Quest tracker click opens the game quest log, 0.6.26
+
+### Changed
+
+- A click on a quest in the tracker opens it in the game's quest log (QuestMapFrame_OpenToQuestDetails of the Map and Quest Log, else QuestLog_OpenToQuest, else the log opened with the quest selected); a right-click shows the turn-in place on the map, the former left-click. The tooltip says so. questTrackerProbe saves which of these calls the client has.
+
+## Folded quest tracker as a slim bar, 0.6.25
+
+### Fixed
+
+- The folded framed tracker still looked broken: the game's template cannot be cut down to its title (its parts overlap and hang below the band). Folded, the template is now hidden and a slim bar of its own is shown (dark background, thin tooltip border, 26 pixels) with the quest count, the gear and the arrow; unfolded, the template comes back. The trimming of 0.6.23 and 0.6.24 is removed. The plain style folds to its background as before.
+
+## Folded quest tracker without the hanging streaks, 0.6.24
+
+### Fixed
+
+- The folded tracker still showed a dark band under the title bar: a template part held by the top edge (the streaks under the title band) hangs below the bar. Folded, every part whose bottom on the screen is more than four pixels under the title bar is hidden as well, after the height is set.
+
+## Folded quest tracker without the bottom edge, 0.6.23
+
+### Fixed
+
+- The folded tracker still showed a strip of the window under the title bar: the framed template draws its bottom corners, bottom border, sides and background however low the window is. Folded, every template part anchored to the bottom edge is hidden (Tracker.FoldChrome) and comes back when unfolded; the folded height is 24 pixels.
+
+## Folded quest tracker shows only its title bar, 0.6.22
+
+### Changed
+
+- A tracker folded to its title shows only the title bar (quest count, gear and arrow), 26 pixels high; the empty inset strip under it is hidden while folded.
+
+## Quest tracker title and zone button placement, 0.6.21
+
+### Changed
+
+- The quest count in the tracker title is aligned left, and the button that expands or folds every zone sits at the left of the search box instead of in the title.
+
+## Quest tracker zones, dropdowns and status icons, 0.6.20
+
+### Added
+
+- Expand or collapse every zone of the tracker with one button: the plus or minus at the left of the title expands all zones when one is folded and folds them all otherwise (the tracker only, the game's quest log is untouched). The button at the right that folds the whole tracker to its title is now an up or down arrow, so the two are told apart; both explain themselves on hover.
+- Status icons before each quest, the game's marks: the yellow question mark of a quest ready to turn in, the silver one of a quest in progress, the red cross of a failed one. A setting (Status icons: Show or Hide), on by default.
+
+### Changed
+
+- A quest ready to turn in shows the game's green check in the progress column instead of the word Ready.
+- The settings that choose between two options are dropdowns in the gear panel and on the Options page: Quests (All quests or Watched quests), Objectives (When they change or Always), Status icons (Show or Hide), Window style (Framed window or No frame, background only). They keep their saved values. Replace the game's tracker stays a check box, the opacity a slider in the panel.
+
+## Quest tracker log reading, styles and fitting text, 0.6.19
+
+### Fixed
+
+- Quest tracker: every quest was listed under Other quests, with no zone and sometimes no level, because WoW Forever fails on GetQuestLogTitle (the quest probe had saved "error") and the tracker then fell back to the records. The log is now read through C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo (zone headers, level from difficultyLevel or level, hidden entries skipped, failed from C_QuestLog.IsFailed), with GetQuestLogTitle only as the fallback. QuestIncome.Level reads GetInfo first too, so the Quests tab shows the log level of Forever-only quests.
+- Quest tracker texts did not fit: the font is 12 points again with 16-pixel lines and 24 visible lines, a long quest name is cut with an ellipsis before the progress column, and the search hint is short and gray.
+- The settings panel of the tracker showed the values of the moment it was built: it now reads the settings each time it opens and after every change, also changes made on the Options page or in the right-click menu. Escape in the search box clears the search.
+
+### Added
+
+- Window style: Framed window (the game's framed template, as before) or No frame, background only (no border at all, a dark background). The background opacity goes from 0 to 100 percent in both styles; in the framed style it changes only the background textures, the border stays. In the gear panel, on the Options page and in the right-click menu.
+- questTrackerProbe in the saved data, once per session: which of the game's tracker frames exist and are shown, other frames named like a tracker, and how C_QuestLog.GetInfo and GetQuestLogTitle answer, to verify Replace the game's tracker on this client.
+
+## Quest tracker header spacing, 0.6.18
+
+### Changed
+
+- Removed the corner icon from the tracker, shortened the title band, centered the title like the trainer window and gave the gear and fold buttons clear spacing. Explicitly hide the template close button.
+
+## Quest tracker native header and opaque settings panel, 0.6.17
+
+### Fixed
+
+- Build the tracker and its gear menu with the same `BasicFrameTemplateWithInset` used by the trainer browser. This restores the game's dark textured inset, steel frame and title header; the settings panel now has an opaque in-game window background.
+
+## Quest tracker controls and steel header, 0.6.16
+
+### Changed
+
+- Reworked the tracker header to the game's dark stone and steel style, with the quest icon at left, centered title, collapse control and settings gear.
+- Added quest-name and zone search, a scrollbar for long lists, an all-quests or watched-only switch and a persisted background-opacity slider.
+
+## Quest tracker window frame, 0.6.15
+
+### Changed
+
+- Replaced the flat quest tracker panel with the game's gold dialog frame and textured background, added a matching title band and a round Quests icon at the upper-left corner. Increased the content area to fit inside the native frame.
+
+## Quests icon with game question mark, 0.6.14
+
+### Changed
+
+- Updated the Quests module icon to feature the bright gold in-game question mark, keeping the scroll, sword, quill and family frame. Regenerated PNG artwork and the game texture.
+
+## Quests module artwork and tracker styling, 0.6.13
+
+### Added
+
+- Added the Quests module's CurseForge project description and a matching gold-frame scroll, sword and quill icon in PNG and game-ready TGA formats.
+
+### Changed
+
+- Restyled the quest tracker with larger text, zone headers, progress aligned at the right, hover highlighting and a darker panel to better match the game's quest UI.
+
+## Quests module and quest tracker, 0.6.12
+
+### Added
+
+- Quests module (folder TitanGatheredForever_Quests, a fifteenth download): the Quests tab, the quest tracker, the quest database (QuestSeed.lua, moved from the core Data folder), the turn-in evidence (QuestEvidence.lua) and the quest map pins. Its files run on the shared core namespace like the Auction house module; its manifest is generated with MODULE_EXTRAS (kind quests, no catalogue items, no material group toggle). The core keeps recording quests without it, so the Economy tab and the saved data stay complete. It initially shared the core icon; 0.6.13 adds its own matching artwork.
+- Quests tab: the former Journal > Quests view as its own tab before the Journal, with the character and status filters. `/tgf quests` and the Quests menu entry open it; without the module they say where it comes from.
+- Quest tracker (QuestTracker.lua): every quest of the log (or only watched ones), one line each in one font size (11), grouped by zone with the current zone first, up to 26 lines with mouse wheel scrolling. Level in difficulty color, name and progress (4/10, 1/3, Ready, Failed). Objectives open for eight seconds under a quest whose progress changed (the first reading after a login only remembers), or always. Quests under a header folded in the game log come from the records under Other quests. Left-click shows the turn-in place on the map, right-click opens the quest in the quest log; the tooltip lists the objectives and the turn-in NPC with its certainty. The title is dragged to move it (position saved) and clicked to fold it; zones fold in the tracker only.
+- Replacing the game's tracker: QuestWatchFrame, ObjectiveTrackerFrame or WatchFrame, whichever exists, is hidden while the tracker replaces it and shown again (with its update call) when it no longer does; nothing is hidden or shown during combat, it waits for the end of it.
+- Settings: Options > Quest tracker and the Quest tracker entry of the right-click menu (show the tracker, replace the game's tracker, all quests or only watched ones, always show objectives). The tracker and the replacement are on by default.
+
+### Changed
+
+- The Journal lists levels, creatures, drops, rares, deaths and reputation; quests left it for their own tab. A saved Journal view of quests opens the first view once.
+
+## Turn-in NPC from several sources, turned in or abandoned, 0.6.11
+
+### Fixed
+
+- A quest turned in was sometimes recorded as abandoned: the removal waited only one second for QUEST_TURNED_IN, which on WoW Forever can come a minute later or not at all. Now a removal the game marks as completed (C_QuestLog.IsQuestFlaggedCompleted) waits 90 seconds for the event and is otherwise counted as a turn-in without amounts (untracked: its experience and money show n/a, not None). Only a removal the game does not mark as completed is an abandon.
+- Older records repaired once per character (QuestIncome.Repair, at the first QUEST_LOG_UPDATE with a readable log): a quest recorded only as abandoned that the game marks as completed becomes a turn-in without amounts (repaired), and a quest recorded as open that is no longer in the log is decided by the same mark.
+
+### Added
+
+- QuestEvidence.lua: the turn-in NPC weighed from several sources instead of the first one that answers: seen at a turn-in, listed by the NPC (active quests in GOSSIP_SHOW and QUEST_GREETING, the QUEST_PROGRESS window; saved per realm in questListed with the first time and the place), the Classic quest database, and a known NPC named in the quest text. A source is trusted by its record (right of checked, with a prior worth five turn-ins): the database is measured over all recorded turn-ins, the NPC list and the quest text at each turn-in from what they said before it (a listing of the same visit does not count; saved in questSourceScore). Agreeing sources combine; the quality is Confirmed (seen, or two sources agreeing at 97 percent or more), Likely (75 percent or more) or Estimate, and a disagreement is marked when another NPC is at 50 percent or more and nobody saw the turn-in. The place: recorded by the addon (now also from the NPC lists), else the Classic spawn, else the client's way point.
+- Journal > Quests: Turn-in zone is white for Confirmed and Likely, gray for an Estimate and orange when sources disagree; the tooltip shows Certainty with the percentage, each source with its record, and the other NPCs named.
+
+## Escort quests ready to turn in, 0.6.10
+
+### Fixed
+
+- Journal > Quests and the quest pins: an escort quest (Therylune's Escape) that the quest log showed as ready for turn-in stayed In progress and was missing from the Ready to turn in filter. The client keeps its event objective unfinished after the escort, and that objective outranked the log entry. When the log entry is marked complete, event objectives no longer count; kill and item objectives still do, and without the complete mark an event objective still counts as open.
+
+## Zone instead of continent for database places, 0.6.9
+
+### Fixed
+
+- Journal > Quests: Turn-in zone showed Eastern Kingdoms or Kalimdor for a turn-in NPC taken from the quest database, because its world position was converted to the continent map only. NpcSources.WorldPlace now moves the point to the zone under it (NpcSources.ZoneAt: C_Map.GetMapInfoAtPosition, only UI map type 3, never a dungeon or micro map) with the zone's coordinates (GetMapPosFromWorldPos with the zone, else GetMapRectOnMap). Without a zone the continent stays. The same applies to NPC locations from the seed (trainer and vendor tooltips, Trainers list). Not yet confirmed in the client: GetMapInfoAtPosition is guarded and falls back to the continent.
+
+## Turn-in zone without prefix, 0.6.8
+
+### Changed
+
+- Journal > Quests: Turn-in zone of a quest in progress shows only the zone (Darkshore), without the to prefix.
+
+## Journal layout, 0.6.7
+
+### Fixed
+
+- Journal > Quests: the long note ran over the combo boxes, the Showing text and the search box. The note is shorter (the version history stays in the footer) and every Journal list places its combo boxes, search box, column headers, rows and footer 15 px lower, so a three-line note has room.
+
+### Changed
+
+- Journal > Quests: Time taken of a quest in progress shows only the time (2h 10m), without the running prefix.
+
+## n/a for missing information, 0.6.6 (Discovery 0.1.9)
+
+### Changed
+
+- Missing information shows as n/a instead of Unknown everywhere it is displayed, on the owner's request: ListWindow.Unknown (all Journal, Kills, Quests, Economy and similar lists), Trainers and Recipes windows, Reports (chances, completion, values), Profession statistics, Crafting profit, the reagent window (Vendor price n/a, n/a count), item and pin tooltips (Drop chances: n/a), NPC tooltips (price n/a, cost n/a, Location n/a, Recipe n/a), the quest pin status, the turn-in NPC (n/a), the death tooltip (Killer n/a) and the status line version. Discovery 0.1.9: the module version, baseline version and builds in its window, chat and comparison output.
+- Not changed: error messages (Unknown dock, Unknown command, Unknown scan), the export file values, internal state keys, and sentences that say a status is unknown.
+
+## Quest database and rows for quests in progress, 0.6.5
+
+### Added
+
+- Data/QuestSeed.lua (287 KB, loaded after NpcSeed): every quest of the pinned CMaNGOS classic-db dump (commit c33f90b8, the trainer seed's source) with its level, minimum level, givers and takers (objects with negative IDs), and the name and first continent spawn of each giver and taker. Generated by tools/generate_quest_seed.py, which reuses the NPC seed parser (load_tables takes the table list); tools/check.py checks its header. NOTICE names it. Validation against the owner's data before building: 15 of 19 quests in progress have a taker in the dump, it agrees with all 39 recorded turn-in NPCs that it covers (5 are Forever-only quests) and with all 15 givers; the 4 missing quests (79008, 97926, 98013, 98461) are Forever-only.
+- QuestIncome.TurnInTarget: an earlier turn-in first, then the database taker (QuestIncome.SeedTarget; the place the addon recorded for that NPC wins over the Classic spawn, converted with NpcSources.WorldPlace), then the way point, then a known NPC named in the quest text. QuestIncome.Level: the quest log level (GetQuestLogTitle), else the database level.
+- Journal > Quests: a Level column for every quest; for this character's quests in progress Status shows the objectives done (3 of 4 done), Time taken the time since accepting (running 2h 10m) and the renamed Turn-in zone column where the quest goes (to Wetlands). The tooltip adds the quest's objective summary from the quest log. The sort setting key changed (questList), so the list opens sorted by last activity once.
+- The probe now saves the build number (GetBuildInfo returned it as the second value, which was dropped), the quest log title values and the reward calls (GetQuestLogRewardMoney, GetQuestLogRewardXP, reward and choice counts).
+
+### Findings
+
+- On 1.60.1 C_QuestLog.GetNextWaypoint, GetNextWaypointText and GetNextWaypointForMap exist but returned nothing for 12 quests; QuestPOIGetIconInfo does not exist. The quest log text names the turn-in NPC and zone.
+
+## Quest objectives in the Quests tooltip, 0.6.4
+
+- A separate Journal view, Quest log (0.6.3, installed locally only, never released), listed the quests of the game's quest log with the giver, turn-in place and history. The owner found it a duplicate of Journal > Quests, so it is removed (view, menu entry, `/tgf questlog`, live redraw).
+- Kept from it: the tooltip of a quest of this character in progress in Journal > Quests lists its objectives, done ones green (C_QuestLog.GetQuestObjectives, else the log leaderboard via GetQuestLogIndexByID).
+
+## Quest turn-in place, 0.6.2
+
+### Added
+
+- The Quests list of the Journal tab shows where a quest in progress is turned in (Turn in to, with the zone), and a click opens the map at that NPC instead of the quest giver. The map gets a pin at the turn-in place of every quest ready to turn in (the game's yellow question mark) and of the quest clicked in the list; it replaces the giver pin of the same NPC.
+- The place comes from, in this order: an earlier turn-in of the quest by any character of the realm (QuestIncome.LearnedTarget, the new questEnders store); the client's way point (C_QuestLog.GetNextWaypoint, when the client has it); a known NPC (quest givers and turn-in NPCs) named in the quest log text (GetQuestLogQuestText, read with SelectQuestLogEntry and the previous selection restored). Nothing known means no target: the giver is no longer assumed, since 12 of 35 recorded turn-ins went to another NPC.
+- QUEST_COMPLETE now keeps the player position next to the turn-in NPC; QUEST_TURNED_IN records the NPC and that place in questEnders.
+- questTargetProbe in the saved data keeps, for up to 12 quests per client build, what the client answers (way point, way point text, quest POI, quests on map, the objectives text and list), so the calls that work on 1.60.1 can be read from the saved data.
+
+### Fixed
+
+- The Quests list and its map click showed the quest giver's place as the place to go for every quest in progress, also when the quest is turned in to another NPC.
+
+## Quest ready check, 0.6.1
+
+### Fixed
+
+- The Quests list of the Journal tab showed some quests as Ready to turn in while objectives were still open; the quest giver pin then went away too. On 1.60.1 C_QuestLog.ReadyForTurnIn or IsComplete answered true for such quests. JournalPins.Ready now asks the quest log first: an objective that is not finished (C_QuestLog.GetQuestObjectives, or the log leaderboard via GetQuestLogIndexByID and GetQuestLogLeaderBoard) means not ready, and the complete flag of the log entry (GetQuestLogTitle, 6th value, or C_QuestLog.GetInfo) decides when the entry can be read. The two API answers are only the fallback when the log entry cannot be read. Needs live confirmation with one of the affected quests.
 
 ## Auction house module, 0.6.0
 

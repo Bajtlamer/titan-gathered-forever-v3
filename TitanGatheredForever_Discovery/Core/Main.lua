@@ -15,7 +15,7 @@ end
 local function realEnv()
     return {
         now = time, date = date, build = GetBuildInfo, clock = debugprofilestop, inCombat = InCombatLockdown,
-        moduleVersion = metadata(FOLDER, 'Version') or 'unknown',
+        moduleVersion = metadata(FOLDER, 'Version') or 'n/a',
         coreVersion = function() return metadata('TitanGatheredForever', 'Version') end,
     }
 end

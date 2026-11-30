@@ -54,12 +54,13 @@ def package(root, target, addons=None):
             if not (root / 'LICENSE').is_file():
                 raise ValueError('Missing LICENSE at the repository root')
             paths.append((root / 'LICENSE', f'{name}/LICENSE'))
-        if name == 'TitanGatheredForever':
+        # The core and the Quests module (its quest seed comes from the GPL-3 CMaNGOS dump) carry the license and the notice.
+        if name in ('TitanGatheredForever', 'TitanGatheredForever_Quests'):
             for notice in ('LICENSE', 'NOTICE'):
                 source = root / notice
                 if not source.is_file():
                     raise ValueError(f'Missing {notice} at the repository root')
-                paths.append((source, f'TitanGatheredForever/{notice}'))
+                paths.append((source, f'{name}/{notice}'))
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path, arcname in sorted(set(paths), key=lambda pair: pair[1]):

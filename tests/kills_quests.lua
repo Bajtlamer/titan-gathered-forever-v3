@@ -7,6 +7,11 @@ local SECRET = setmetatable({}, { __tostring = function() return 'secret' end })
 local clock, wall, timers
 local units
 
+local function path(file)
+    if file:find('^Quests/') then return 'TitanGatheredForever_Quests/' .. file:sub(8) end
+    return 'TitanGatheredForever/' .. file
+end
+
 local function newNs()
     clock, wall, timers = 100, 1000000, {}
     units = { player = { guid = 'Player-1-AAA', xp = 100, max = 1000, level = 10 }, pet = { guid = 'Pet-0-1-1-1-1-99-1' } }
@@ -36,8 +41,9 @@ local function newNs()
     ns.LootIncome = { ExcludeWalletChanges = function() end }
     ns.Economy = { Coin = function(copper) return copper .. 'c' end }
     ns.ItemName = function(id) return 'Item ' .. id end
-    for _, file in ipairs({ 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'ListWindow.lua' }) do
-        assert(loadfile('TitanGatheredForever/' .. file))('TitanGatheredForever', ns)
+    _G.TitanGatheredForever = ns
+    for _, file in ipairs({ 'QuestIncome.lua', 'Quests/QuestEvidence.lua', 'Kills.lua', 'Journal.lua', 'ListWindow.lua' }) do
+        assert(loadfile(path(file)))('TitanGatheredForever', ns)
     end
     return ns
 end
@@ -219,10 +225,11 @@ local function installFrames()
     return tip
 end
 
+-- The core loads first, then the Quests module (its files run on the shared namespace).
 local function loadViews(ns)
-    for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua', 'QuestsView.lua',
-        'JournalView.lua', 'JournalPins.lua' }) do
-        assert(loadfile('TitanGatheredForever/' .. file))('TitanGatheredForever', ns)
+    for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua',
+        'JournalView.lua', 'JournalPins.lua', 'Quests/QuestsView.lua' }) do
+        assert(loadfile(path(file)))('TitanGatheredForever', ns)
     end
 end
 
@@ -246,14 +253,15 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
         ['Player-1-BBB'] = { restricted = 0, npcs = { [113] = { kills = 3, group = 0 } } },
     } }
     local view = ns.Nav.views.journal
-    eq(ns.Nav.tabs[#ns.Nav.tabs].id, 'journal'); eq(#ns.Nav.tabs, 9)   -- kills and quests are views of the Journal tab; Reagent use is in Statistics; My materials is first
+    eq(ns.Nav.tabs[#ns.Nav.tabs].id, 'journal'); eq(#ns.Nav.tabs, 10)   -- kills are views of the Journal tab, the Quests module adds Quests before it; Reagent use is in Statistics; My materials is first
+    eq(ns.Nav.tabs[#ns.Nav.tabs - 1].id, 'quests')
     ns.Nav.Open('kills')
     eq(view.mode, 'creatures')
     local w = view.window
     eq(view.total, 4)
     local first = cellsOf(w, 1)
-    eq(first[1], 'Kobold Vermin'); eq(first[4], '30'); eq(first[5], '2'); eq(first[6], 'Unknown')
-    eq(first[7], 'Unknown'); eq(first[8], 'Elwynn Forest'); eq(first[9], 'D 30')
+    eq(first[1], 'Kobold Vermin'); eq(first[4], '30'); eq(first[5], '2'); eq(first[6], 'n/a')
+    eq(first[7], 'n/a'); eq(first[8], 'Elwynn Forest'); eq(first[9], 'D 30')
     local wolf = cellsOf(w, 2)
     eq(wolf[2], '1-2'); eq(wolf[3], 'Normal'); eq(wolf[6], '45')
     eq(cellsOf(w, 3)[1], 'Creature 113')
@@ -284,12 +292,12 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(ns.settings.columnSort.kills.column, 1)
     -- opening Kills again keeps the kill view that is shown; Quests switches to the quest view
     view.SetMode('rares'); ns.Nav.Open('kills'); eq(view.mode, 'rares')
-    ns.Nav.Open('quests'); eq(view.mode, 'quests')
+    ns.Nav.Open('quests'); eq(view.mode, 'rares'); eq(ns.Nav.views.quests.window:IsShown(), true)   -- the Quests tab
     view.SetMode('creatures')
     -- the only plain buttons are the fallback tab strip
     local buttons = 0
     for _, f in ipairs(created) do if f.template == 'UIPanelButtonTemplate' then buttons = buttons + 1 end end
-    eq(buttons, #ns.Nav.tabs)
+    eq(buttons, 2 * #ns.Nav.tabs)                                    -- two windows were opened: Journal and Quests
 end)
 
 test('the Quests tab lists quests with names from the game, status filter, money, time and zone', function()
@@ -303,18 +311,18 @@ test('the Quests tab lists quests with names from the game, status filter, money
     } } }
     _G.requestedQuest = nil
     ns.Nav.Open('quests')
-    local view = ns.Nav.views.journal
+    local view = ns.Nav.views.quests
     eq(view.mode, 'quests')
     local w = view.window
     eq(view.total, 3)
     local open = cellsOf(w, 1)                                       -- newest activity first
-    eq(open[1], 'Quest 8'); eq(open[2], 'In progress'); eq(open[3], '0'); eq(open[4], 'Unknown')
+    eq(open[1], 'Quest 8'); eq(open[2], 'n/a'); eq(open[3], 'In progress'); eq(open[4], '0'); eq(open[5], 'n/a')
     assert(_G.requestedQuest ~= nil)
     local done = cellsOf(w, 2)
-    eq(done[1], 'Wolves Across the Border'); eq(done[2], 'Completed'); eq(done[4], '450'); eq(done[5], '250c')
-    eq(done[6], '1h 05m'); eq(done[7], 'Elwynn Forest'); eq(done[8], 'D 50')
+    eq(done[1], 'Wolves Across the Border'); eq(done[3], 'Completed'); eq(done[5], '450'); eq(done[6], '250c')
+    eq(done[7], '1h 05m'); eq(done[8], 'Elwynn Forest'); eq(done[9], 'D 50')
     local old = cellsOf(w, 3)
-    eq(old[4], 'Unknown'); eq(old[6], 'Unknown'); eq(old[7], 'Unknown')
+    eq(old[5], 'n/a'); eq(old[7], 'n/a'); eq(old[8], 'n/a')
     ns.QuestsView.status = 'open'; view.Changed()
     eq(view.total, 1)
     ns.QuestsView.status = 'all'; view.Changed()
@@ -324,6 +332,76 @@ test('the Quests tab lists quests with names from the game, status filter, money
     ns.QuestsView.DataLoaded(); ns.QuestsView.DataLoaded()
     eq(#timers, 1)
     assert(strip(w.footer:GetText()):find('Listed: 1 turn-ins, 450 experience, 250c', 1, true))
+end)
+
+test('the tooltip of a quest in progress lists its objectives from the game quest log', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    _G.C_QuestLog.GetQuestObjectives = function(id)
+        if id == 7 then return { { text = 'Diseased Timber Wolf slain: 3/8', finished = false }, { text = 'Wolf pelt: 2/2', finished = true } } end
+    end
+    local tip = { lines = {} }
+    function tip:AddLine(text) self.lines[#self.lines + 1] = strip(text) end
+    function tip:AddDoubleLine(left, right) self.lines[#self.lines + 1] = strip(left) .. ' ' .. strip(right) end
+    ns.Style.Note = function(t, text) t:AddLine(text) end
+    ns.Style.Section = function(t, title) t:AddLine(title) end
+    local row = { questID = 7, status = 'open', turnIns = 0, xp = 0, xpTurnIns = 0, copper = 0, timed = 0, timeTotal = 0,
+        accepts = 1, abandons = 0 }
+    ns.QuestsView.Tooltip(tip, row)
+    local text = table.concat(tip.lines, '|')
+    assert(text:find('Objectives|Diseased Timber Wolf slain: 3/8|Wolf pelt: 2/2', 1, true), text)
+    -- a completed quest has no objectives section
+    tip.lines = {}
+    row.status, row.turnIns = 'completed', 1
+    ns.QuestsView.Tooltip(tip, row)
+    assert(not table.concat(tip.lines, '|'):find('Objectives', 1, true))
+    _G.C_QuestLog.GetQuestObjectives = nil
+end)
+
+test('quests in progress show level, objective progress, running time and the turn-in zone from the quest database', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    ns.QuestSeed = { quests = { [8] = { 4, 1, { 197 }, { 500 } }, [9] = { 12, 10, { 197 }, { -56 } }, [7] = { 6, 5, { 197 }, { 198 } } },
+        places = { [500] = { n = 'Remy Two Times', m = 0, x = -9000, y = -100 }, [-56] = { n = 'Old Chest' }, [198] = { n = 'Deputy Willem' } } }
+    ns.NpcSources = { WorldPlace = function(m, x, y) if m == 0 then return 1429, 0.42, 0.65 end end,
+        IsHighlighted = function() return false end }
+    local Q = ns.QuestIncome
+    -- level from the log first, else the database
+    eq(Q.Level(8), 4)
+    _G.GetQuestLogIndexByID = function(id) return id == 8 and 2 or 0 end
+    _G.GetQuestLogTitle = function(i) if i == 2 then return 'Kobold Camp Cleanup', 5, nil, false, false, nil, nil, 8 end end
+    eq(Q.Level(8), 5)
+    -- the taker of the database, placed from its world position, or a name only
+    local target = Q.SeedTarget(8)
+    eq(target.npcID, 500); eq(target.name, 'Remy Two Times'); eq(target.mapID, 1429); eq(target.source, 'database')
+    eq(target.confirmed, false)
+    local chest = Q.SeedTarget(9)
+    eq(chest.name, 'Old Chest'); eq(chest.mapID, nil); eq(chest.object, true)
+    -- a place the addon recorded for that NPC wins over the Classic spawn
+    ns.db.questEnders = { Realm = { [500] = { name = 'Remy Two Times', mapID = 1436, x = 0.5, y = 0.5, quests = {} } } }
+    eq(Q.SeedTarget(8).mapID, 1436); eq(Q.SeedTarget(8).confirmed, true)
+    ns.db.questEnders = nil
+    eq(Q.TurnInTarget(8).source, 'database')
+    -- the row: level, progress, running time and where it goes
+    _G.C_QuestLog.GetQuestObjectives = function(id)
+        if id == 8 then return { { text = 'Kobold Vermin slain: 4/10', finished = false }, { text = 'Candle: 1/1', finished = true } } end
+    end
+    _G.C_QuestLog.IsOnQuest = function(id) return id == 8 end
+    local now = time()
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [8] = { copper = 0, turnIns = 0, acceptedAt = now - 7200, acceptMapID = 1429, accepts = 1 },
+        [7] = { copper = 10, turnIns = 1, firstAt = 50, lastAt = 50, mapID = 1429 } } } }
+    ns.Nav.Open('quests')
+    local w = ns.Nav.views.quests.window
+    local rows = {}
+    for i = 1, 2 do local c = cellsOf(w, i); rows[c[1]] = c end
+    local open = rows['Kobold Camp Cleanup'] or rows['Quest 8']
+    eq(open[2], '5'); eq(open[3], '1 of 2 done'); eq(open[7], '2h 00m'); eq(open[8], 'Elwynn Forest')
+    local done = rows['Wolves Across the Border']
+    eq(done[2], '6'); eq(done[8], 'Elwynn Forest')
+    _G.GetQuestLogIndexByID, _G.GetQuestLogTitle, _G.C_QuestLog.GetQuestObjectives, _G.C_QuestLog.IsOnQuest = nil, nil, nil, nil
 end)
 
 test('a quest of this character whose objectives are done is ready to turn in, with the game marks before the names', function()
@@ -340,11 +418,11 @@ test('a quest of this character whose objectives are done is ready to turn in, w
     local ready = _G.C_QuestLog.ReadyForTurnIn
     _G.C_QuestLog.ReadyForTurnIn = function(id) return id == 10 end
     ns.Nav.Open('quests')
-    local view, w = ns.Nav.views.journal, ns.Nav.views.journal.window
+    local view, w = ns.Nav.views.quests, ns.Nav.views.quests.window
     local first = cellsOf(w, 1)                                      -- newest activity first: quest 10
-    eq(first[1], '[ActiveQuestIcon]Quest 10'); eq(first[2], 'Ready to turn in')
+    eq(first[1], '[ActiveQuestIcon]Quest 10'); eq(first[3], 'Ready to turn in')
     local second = cellsOf(w, 2)
-    eq(second[1], '[IncompleteQuestIcon]Quest 8'); eq(second[2], 'In progress')
+    eq(second[1], '[IncompleteQuestIcon]Quest 8'); eq(second[3], 'In progress')
     eq(cellsOf(w, 3)[1], '[ReadyCheck-Ready]Wolves Across the Border')
     eq(cellsOf(w, 4)[1], '[ReadyCheck-NotReady]Quest 11')
     ns.QuestsView.status = 'ready'; view.Changed()
@@ -354,7 +432,7 @@ test('a quest of this character whose objectives are done is ready to turn in, w
     -- another character's quest log cannot be read: its quests stay in progress
     ns.characterID = 'Player-1-BBB'
     ns.QuestsView.status, ns.QuestsView.character = 'all', 'Player-1-AAA'; view.Changed()
-    eq(cellsOf(w, 1)[2], 'In progress')
+    eq(cellsOf(w, 1)[3], 'In progress')
     ns.QuestsView.character, ns.characterID = false, 'Player-1-AAA'
     _G.C_QuestLog.ReadyForTurnIn = ready
 end)
@@ -369,7 +447,7 @@ test('a list opens the map so that Escape closes the map alone and the list stay
         Show = function() end, SetMapID = function(self, id) opened[#opened + 1] = id end }
     _G.UISpecialFrames = {}
     ns.Nav.Open('quests')
-    local view = ns.Nav.views.journal
+    local view = ns.Nav.views.quests
     local name = view.window:GetName()
     _G.UISpecialFrames = { 'OtherFrame', name }
     local function escapable() for _, entry in ipairs(UISpecialFrames) do if entry == name then return true end end return false end
@@ -541,6 +619,63 @@ test('quest givers, the turn-in NPC and the items received are recorded', functi
     eq(rows[1].giver, 197); eq(rows[1].turnInName, 'Deputy Willem'); eq(rows[1].rewards[202], 1)
 end)
 
+test('the turn-in place comes from an earlier turn-in, the way point or the NPC named in the quest log text', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local Q = ns.QuestIncome
+    -- a turn-in records the NPC and the place for the realm
+    units.questnpc = { guid = creature(198, 't'), name = 'Deputy Willem' }
+    _G.GetQuestID = function() return 7 end
+    Q.Accepted(7)
+    Q.Complete()
+    Q.TurnedIn(7, 0, 50)
+    local ender = ns.db.questEnders.Realm[198]
+    eq(ender.name, 'Deputy Willem'); eq(ender.mapID, 1429); eq(ender.quests[7], true)
+    local learned = Q.TurnInTarget(7)
+    eq(learned.npcID, 198); eq(learned.mapID, 1429); eq(learned.source, 'learned')
+    -- a quest in the log: the objectives text names a known NPC
+    ns.db.questGivers = { Realm = { [300] = { name = 'Gryan Stoutmantle', mapID = 1436, x = 0.56, y = 0.47, quests = {} },
+        [301] = { name = 'Gryan', mapID = 1436, x = 0.1, y = 0.1, quests = {} } } }
+    _G.GetQuestLogIndexByID = function(id) return id == 12 and 4 or 0 end
+    local selected = 2
+    _G.GetQuestLogSelection = function() return selected end
+    _G.SelectQuestLogEntry = function(i) selected = i end
+    _G.GetQuestLogQuestText = function()
+        if selected == 4 then return 'The wolves are a menace.', 'Bring 8 Stringy Wolf Meat to Gryan Stoutmantle at Sentinel Hill.' end
+        return 'other', 'other'
+    end
+    local named = Q.TurnInTarget(12)
+    eq(named.npcID, 300); eq(named.mapID, 1436); eq(named.source, 'log')
+    eq(selected, 2)                                                  -- the quest log selection is restored
+    -- the probe keeps what the client answered, for reading the saved data
+    local sample = ns.db.questTargetProbe.quests[12]
+    eq(sample.objectivesText, 'Bring 8 Stringy Wolf Meat to Gryan Stoutmantle at Sentinel Hill.')
+    eq(sample.apis.GetQuestLogQuestText, true); eq(sample.apis.GetNextWaypoint, false)
+    -- the client's way point wins over the text
+    _G.C_QuestLog.GetNextWaypoint = function(id) if id == 12 then return 1437, 0.2, 0.3 end end
+    local waypoint = Q.TurnInTarget(12)
+    eq(waypoint.mapID, 1437); eq(waypoint.source, 'waypoint')
+    _G.C_QuestLog.GetNextWaypoint = nil
+    -- nothing known: no target, the giver is not assumed
+    eq(Q.TurnInTarget(99), nil)
+    -- the Quests list shows the target and a click opens it on the map
+    ns.db.questIncome.Realm['Player-1-AAA'][12] = { copper = 0, turnIns = 0, acceptedAt = 5, giver = 197 }
+    local shown
+    ns.ListWindow.ShowOnMap = function(npcID, mapID) shown = { npcID, mapID } end
+    ns.NpcSources = { IsHighlighted = function(id) return shown and shown[1] == id end }
+    local row = { questID = 12, status = 'open', giver = 197, turnIns = 0, xp = 0, xpTurnIns = 0, copper = 0, timed = 0,
+        accepts = 1, abandons = 0 }
+    ns.QuestsView.Click(row)
+    eq(shown[1], 300); eq(shown[2], 1436)
+    -- the map pin of the clicked quest at the turn-in NPC
+    local nodes = ns.JournalPins.List(1436)
+    local found
+    for _, node in ipairs(nodes) do if node.npcID == 300 then found = node end end
+    eq(found.kind, 'QuestTurnInOpen'); eq(found.quests[12], true)
+    _G.GetQuestLogIndexByID, _G.GetQuestLogSelection, _G.SelectQuestLogEntry, _G.GetQuestLogQuestText = nil, nil, nil, nil
+end)
+
 test('only givers of quests in progress get a pin, a round gray question mark, never the yellow exclamation mark', function()
     local ns = newNs()
     installFrames()
@@ -579,6 +714,29 @@ test('only givers of quests in progress get a pin, a round gray question mark, n
     ns.JournalPins.LogChanged(); eq(redraws, 0)                      -- nothing changed
     _G.C_QuestLog.IsComplete = nil
     ns.JournalPins.LogChanged(); eq(redraws, 1)                      -- the quest counts as open again
+    -- the client says complete although an objective is not done: the quest log decides, not ready
+    _G.C_QuestLog.IsComplete = function() return true end
+    _G.C_QuestLog.GetQuestObjectives = function() return { { text = 'Wolf killed: 3/8', finished = false } } end
+    eq(ns.JournalPins.Ready(8), false)
+    _G.C_QuestLog.GetQuestObjectives = function() return { { text = 'Wolf killed: 8/8', finished = true } } end
+    eq(ns.JournalPins.Ready(8), true)
+    _G.GetQuestLogIndexByID = function(id) return id == 8 and 3 or 0 end
+    _G.GetQuestLogTitle = function(i) if i == 3 then return 'Quest 8', 10, nil, false, false, nil end end
+    eq(ns.JournalPins.Ready(8), false)                               -- the log entry is not complete
+    _G.GetQuestLogTitle = function(i) if i == 3 then return 'Quest 8', 10, nil, false, false, 1 end end
+    eq(ns.JournalPins.Ready(8), true)
+    _G.GetNumQuestLeaderBoards = function() return 2 end
+    _G.GetQuestLogLeaderBoard = function(i) return 'objective ' .. i, 'monster', i == 1 end
+    eq(ns.JournalPins.Ready(8), false)                               -- the second objective of the log is open
+    -- an escort: the event objective stays unfinished after it is done; the complete log entry decides
+    _G.GetQuestLogLeaderBoard = function(i) return 'objective ' .. i, i == 1 and 'monster' or 'event', i == 1 end
+    eq(ns.JournalPins.Ready(8), true)
+    _G.C_QuestLog.GetQuestObjectives = function() return { { text = 'Escort', type = 'event', finished = false } } end
+    eq(ns.JournalPins.Ready(8), true)
+    _G.GetQuestLogTitle = function(i) if i == 3 then return 'Quest 8', 10, nil, false, false, nil end end
+    eq(ns.JournalPins.Ready(8), false)                               -- not complete: the event still counts
+    _G.C_QuestLog.IsComplete, _G.C_QuestLog.GetQuestObjectives = nil, nil
+    _G.GetQuestLogIndexByID, _G.GetQuestLogTitle, _G.GetNumQuestLeaderBoards, _G.GetQuestLogLeaderBoard = nil, nil, nil, nil
     eq(#ns.JournalPins.List(1429), 2)
     ns.db.questIncome.Realm['Player-1-AAA'][8] = nil
     -- the quest is turned in: the pin goes away
@@ -628,7 +786,7 @@ test('views are chosen in a combo box; the Journal tab lists levels, deaths and 
     kills.SetMode('rares')
     eq(kills.total, 1); eq(cellsOf(w, 1)[1], 'Thuros'); eq(cellsOf(w, 1)[7], '50.0, 50.0')
     eq(w.filters[3].shown, false); eq(w.filters[2].shown, true)    -- the type filter belongs to the other views
-    eq(w.filters[4].shown, false)                                  -- the status filter to the quest view
+    eq(w.filters[4], nil)                                          -- the status filter is the Quests tab's
     eq(w.headers.rares.shown, true); eq(w.headers.creatures.shown, false)
     ns.db.levels = { Realm = { ['Player-1-AAA'] = { [10] = { played = 3700, kill = 100, quest = 50, other = 5, kills = 4,
         quests = 1, deaths = 0, partial = true } } } }
@@ -693,6 +851,189 @@ test('a quest pin is the silver question mark with a drop shadow; a reused pin h
 end)
 
 local failed = 0
+test('a removal the game marks as completed is a turn-in, also when QUEST_TURNED_IN comes late or never', function()
+    local ns = newNs()
+    local done = {}
+    _G.C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] == true end
+    local Q = ns.QuestIncome
+    -- the event comes 40 seconds late: counted once, with its money
+    Q.Accepted(20); done[20] = true
+    Q.Removed(20, false)
+    timers[1]()                                                      -- one second: completed, so it waits
+    eq(#timers, 2)
+    local entry = ns.db.questIncome.Realm['Player-1-AAA'][20]
+    eq(entry.abandons, nil); eq(entry.turnIns, 0)
+    Q.TurnedIn(20, 75, 300)
+    timers[2]()                                                      -- the wait ends: already counted
+    eq(entry.turnIns, 1); eq(entry.copper, 75); eq(entry.untracked, nil)
+    -- no event at all: a turn-in without amounts, its money and experience unknown
+    Q.Accepted(21); done[21] = true
+    wall = wall + 120
+    Q.Removed(21, false)
+    timers[3](); timers[4]()
+    entry = ns.db.questIncome.Realm['Player-1-AAA'][21]
+    eq(entry.turnIns, 1); eq(entry.untracked, 1); eq(entry.copper, 0); eq(entry.xpTurnIns, nil); eq(entry.timeTotal, 120)
+    eq(entry.acceptedAt, nil); eq(entry.abandons, nil)
+    local rows = Q.Rows(ns.db.questIncome, 'Realm')
+    for _, row in ipairs(rows) do if row.questID == 21 then eq(row.untracked, 1); eq(row.status, 'completed') end end
+    -- not completed: abandoned as before
+    Q.Accepted(22)
+    Q.Removed(22, false)
+    timers[5]()
+    eq(ns.db.questIncome.Realm['Player-1-AAA'][22].abandons, 1)
+    _G.C_QuestLog.IsQuestFlaggedCompleted = nil
+end)
+
+test('older abandons the game marks as completed, and open quests that left the log, are repaired once', function()
+    local ns = newNs()
+    _G.C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 30 or id == 32 end
+    _G.GetNumQuestLogEntries = function() return 0 end
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [30] = { copper = 0, turnIns = 0, abandons = 1, abandonedAt = 500 },        -- a late turn-in recorded as abandoned
+        [31] = { copper = 0, turnIns = 0, abandons = 1, abandonedAt = 600 },        -- really abandoned
+        [32] = { copper = 0, turnIns = 0, acceptedAt = 700 },                        -- left the log while logged out
+        [33] = { copper = 0, turnIns = 0, acceptedAt = 800 } } } }                   -- still in the log
+    local Q = ns.QuestIncome
+    Q.Repair(); eq(Q.repaired, nil)                                  -- the log is not read yet
+    _G.GetNumQuestLogEntries = function() return 1, 1 end
+    _G.GetQuestLogIndexByID = function(id) return id == 33 and 1 or 0 end
+    Q.Repair()
+    local q = ns.db.questIncome.Realm['Player-1-AAA']
+    eq(q[30].turnIns, 1); eq(q[30].abandons, nil); eq(q[30].repaired, true); eq(q[30].untracked, 1); eq(q[30].lastAt, 500)
+    eq(q[31].abandons, 1); eq(q[31].turnIns, 0)
+    eq(q[32].turnIns, 1); eq(q[32].acceptedAt, nil); eq(q[32].untracked, 1)
+    eq(q[33].acceptedAt, 800)
+    _G.C_QuestLog.IsQuestFlaggedCompleted, _G.GetNumQuestLogEntries, _G.GetQuestLogIndexByID = nil, nil, nil
+end)
+
+test('the turn-in NPC is weighed from several sources, measured at every turn-in, with disagreement shown', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local Q, Ev = ns.QuestIncome, ns.QuestEvidence
+    ns.QuestSeed = { quests = { [40] = { 10, 8, {}, { 500 } }, [41] = { 10, 8, {}, { 600 } }, [42] = { 10, 8, {}, { 700 } },
+        [43] = { 10, 8, {}, { 900 } } },
+        places = { [500] = { n = 'Remy' }, [600] = { n = 'Willem' }, [700] = { n = 'Marshal' }, [900] = { n = 'Old Name' } } }
+    ns.NpcSources = { WorldPlace = function() end }
+    -- the database alone: an estimate of the prior trust
+    local t = Q.TurnInTarget(40)
+    eq(t.npcID, 500); eq(t.source, 'database'); eq(t.quality, 'likely'); eq(t.conflict, false)
+    -- two turn-ins measure the database: one right, one wrong
+    ns.db.questEnders = { Realm = { [500] = { name = 'Remy', quests = { [40] = true } }, [601] = { name = 'Someone', quests = { [41] = true } } } }
+    Ev.Invalidate()
+    local right, checked = Ev.Record('database'); eq(right, 1); eq(checked, 2)
+    eq(Q.TurnInTarget(40).quality, 'confirmed'); eq(Q.TurnInTarget(40).source, 'learned')
+    local seen = Q.TurnInTarget(41)                                   -- seen wins over the database, the database is listed
+    eq(seen.npcID, 601); eq(#seen.others, 1); eq(seen.others[1].npcID, 600); eq(seen.conflict, false)
+    -- an NPC lists quest 42 as active: it agrees with the database, so it is confirmed
+    units.npc = { guid = creature(700), name = 'Marshal' }
+    _G.C_GossipInfo = { GetActiveQuests = function() return { { questID = 42 }, { questID = 43 } } end }
+    Ev.Listed('GOSSIP_SHOW')
+    eq(ns.db.questListed.Realm[700].quests[42], wall); eq(ns.db.questListed.Realm[700].mapID, 1429)
+    local agreed = Q.TurnInTarget(42)
+    eq(agreed.npcID, 700); eq(agreed.quality, 'confirmed'); eq(agreed.sources[1], 'listed'); eq(agreed.sources[2], 'database')
+    eq(agreed.mapID, 1429); eq(agreed.confirmed, true)
+    -- quest 43: the NPC list and the database name different NPCs, nobody saw the turn-in
+    local disputed = Q.TurnInTarget(43)
+    eq(disputed.npcID, 700); eq(disputed.conflict, true); eq(disputed.others[1].npcID, 900)
+    -- the turn-in measures the NPC list (a listing of the same visit does not count)
+    wall = wall + 1000
+    units.questnpc = { guid = creature(700), name = 'Marshal' }
+    _G.GetQuestID = function() return 42 end
+    Q.Accepted(42); Q.Complete(); Q.TurnedIn(42, 0, 10)
+    right, checked = Ev.Record('listed'); eq(right, 1); eq(checked, 1)
+    -- the Quests list colors the zone and the tooltip names the sources
+    eq(strip(ns.QuestsView.ZoneText('Elwynn Forest', disputed)), 'Elwynn Forest')
+    assert(ns.QuestsView.ZoneText('Elwynn Forest', disputed):find(ns.Style.orange, 1, true))
+    local tip = { lines = {} }
+    function tip:AddLine(text) self.lines[#self.lines + 1] = strip(text) end
+    function tip:AddDoubleLine(left, r) self.lines[#self.lines + 1] = strip(left) .. ' ' .. strip(r) end
+    ns.Style.Note = function(tt, text) tt:AddLine(text) end
+    ns.QuestsView.Evidence(tip, disputed)
+    local text = table.concat(tip.lines, '\n')
+    assert(text:find('Certainty Likely, sources disagree', 1, true), text)
+    assert(text:find('Listed by the NPC 1 of 1 right', 1, true), text)
+    assert(text:find('Other: Old Name Classic quest database', 1, true), text)
+    _G.C_GossipInfo, _G.GetQuestID = nil, nil
+end)
+
+test('the Quests tab opens at one quest: every status, the search set to its name', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [7] = { copper = 250, turnIns = 1, firstAt = 50, lastAt = 50 },
+        [8] = { copper = 0, turnIns = 0, acceptedAt = 60, accepts = 1 } } } }
+    ns.QuestsView.status = 'open'
+    ns.QuestsView.ShowQuest(7, 'Wolves Across the Border')
+    local view = ns.Nav.views.quests
+    eq(ns.QuestsView.status, 'all'); eq(view.window:IsShown(), true)
+    eq(view.window.search:GetText(), 'Wolves Across the Border'); eq(view.total, 1)
+    eq(cellsOf(view.window, 1)[1], 'Wolves Across the Border')
+end)
+
+test('in the Quests tab a click opens a quest in progress in the game quest log, a right-click does nothing', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local opened, mapped = {}, {}
+    ns.QuestTracker = { OpenInLog = function(quest) opened[#opened + 1] = quest.questID end }
+    ns.QuestsView.Click = function(row) mapped[#mapped + 1] = row.questID end
+    ns.db.questIncome = { Realm = { ['Player-1-AAA'] = {
+        [7] = { copper = 250, turnIns = 1, firstAt = 50, lastAt = 50 },
+        [8] = { copper = 0, turnIns = 0, acceptedAt = 60, accepts = 1 } } } }
+    -- the mode reads the click functions when the list is made: call them through the row's OnClick
+    ns.Nav.Open('quests')
+    local w = ns.Nav.views.quests.window
+    local function rowOf(id) for _, line in ipairs(w.lines) do if line.row and line.row.questID == id then return line end end end
+    rowOf(8).scripts.OnClick(rowOf(8), 'LeftButton')
+    eq(opened[1], 8); eq(#mapped, 0)
+    rowOf(8).scripts.OnClick(rowOf(8), 'RightButton')
+    eq(#opened, 1); eq(#mapped, 0)
+    rowOf(7).scripts.OnClick(rowOf(7), 'LeftButton')                -- done: no quest log entry, the map
+    eq(#opened, 1)
+    ns.QuestsView.character = 'Player-1-BBB'                          -- another character's quest is not in this log
+    eq(ns.QuestsView.InLog({ status = 'open' }), false)
+end)
+
+test('the quest menu offers the map places, track, share, link and the Wowhead address when they apply', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local V = ns.QuestsView
+    local function labels(entries) local l = {} for _, e in ipairs(entries) do l[#l + 1] = e[1] end return table.concat(l, ', ') end
+    -- a quest in the log with a known turn-in place and giver, watched, in a group
+    ns.QuestIncome.TurnInTarget = function() return { npcID = 500, mapID = 1429, x = 0.5, y = 0.5 } end
+    ns.db.questGivers = { Realm = { [197] = { name = 'Marshal', mapID = 1429, x = 0.4, y = 0.4, quests = {} } } }
+    _G.GetQuestLogIndexByID = function(id) return id == 8 and 2 or 0 end
+    local watched, pushed, linked = true, false, nil
+    _G.C_QuestLog.GetQuestWatchType = function() return watched and 0 or nil end
+    _G.C_QuestLog.AddQuestWatch = function() watched = true end
+    _G.C_QuestLog.RemoveQuestWatch = function() watched = false end
+    _G.C_QuestLog.IsPushableQuest = function() return true end
+    _G.C_QuestLog.SetSelectedQuest = function() end
+    _G.QuestLogPushQuest = function() pushed = true end
+    _G.IsInGroup = function() return true end
+    _G.InCombatLockdown = function() return false end
+    _G.GetQuestLink = function(id) return '|Hquest:' .. id .. '|h[Quest]|h' end
+    _G.ChatEdit_InsertLink = function(link) linked = link; return true end
+    local row = { questID = 8, status = 'open', giver = 197 }
+    local entries = V.MenuEntries(row, { { 'Show in the Quests tab', function() end } })
+    eq(labels(entries), 'Show in the Quests tab, Show turn-in place on map, Show quest giver on map, Untrack, Share with party, Link in chat, Wowhead link')
+    entries[4][2](); eq(watched, false)
+    eq(labels(V.MenuEntries(row)):find('Track,', 1, true) ~= nil, true)
+    for _, e in ipairs(V.MenuEntries(row)) do if e[1] == 'Share with party' then e[2]() end; if e[1] == 'Link in chat' then e[2]() end end
+    eq(pushed, true); eq(linked, '|Hquest:8|h[Quest]|h')
+    -- in combat, alone, or a quest not in this log: no share, no track
+    _G.InCombatLockdown = function() return true end
+    eq(labels(V.MenuEntries(row)):find('Share', 1, true), nil)
+    _G.InCombatLockdown = function() return false end
+    local done = { questID = 7, status = 'completed', giver = 197 }
+    eq(labels(V.MenuEntries(done)), 'Show quest giver on map, Link in chat, Wowhead link')
+    eq(V.ShowAddress(7, 'Wolves'), 'https://www.wowhead.com/classic/quest=7')
+    _G.GetQuestLogIndexByID, _G.QuestLogPushQuest, _G.IsInGroup, _G.InCombatLockdown, _G.GetQuestLink, _G.ChatEdit_InsertLink = nil, nil, nil, nil, nil, nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if ok then print('PASS ' .. entry[1]) else failed = failed + 1; print('FAIL ' .. entry[1] .. ': ' .. tostring(err)) end
