@@ -95,6 +95,7 @@ function ns.ScheduleRefresh()
         if ns.MaterialsView then ns.MaterialsView.Refresh() end
         ns.Reports.Refresh()
         if ns.VendorReady then ns.VendorReady.Changed() end
+        if ns.SellMarks and ns.SellMarks.open then pcall(ns.SellMarks.Refresh) end
     end)
 end
 
@@ -303,6 +304,7 @@ local function start()
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
     if ns.RecipeRows then ns.RecipeRows.Initialize() end
+    if ns.SellMarks then ns.SellMarks.Initialize() end
     ns.ProfessionStats.Initialize()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.
@@ -491,6 +493,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'MERCHANT_SHOW' or event == 'MERCHANT_UPDATE' or event == 'MERCHANT_CLOSED'
         or event == 'PLAYER_MONEY' or event == 'PLAYER_LEAVING_WORLD' then
         ns.VendorSales.Handle(event)
+        if ns.SellMarks then
+            if event == 'MERCHANT_SHOW' then pcall(ns.SellMarks.MerchantShown)
+            elseif event == 'MERCHANT_CLOSED' then pcall(ns.SellMarks.MerchantClosed) end
+        end
         if event == 'PLAYER_MONEY' then return end
     end
     if event=='TRADE_SKILL_DATA_SOURCE_CHANGING'or event=='TRADE_SKILL_CLOSE'or event=='PLAYER_LEAVING_WORLD'then ns.Crafting.Select(nil)end

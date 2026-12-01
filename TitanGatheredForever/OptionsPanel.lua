@@ -127,6 +127,7 @@ end
 local DOCK_ICONS = { { value = 'game', label = 'Game icons (boat, airship)' }, { value = 'anchor', label = 'Anchor' } }
 local LINE_STYLES = { { value = 'thin', label = 'Thin' }, { value = 'clear', label = 'Clear' } }
 local PATTERNS = { { value = 'dashed', label = 'Dashed' }, { value = 'dotted', label = 'Dotted' }, { value = 'solid', label = 'Solid' } }
+local SELL_MARGINS = { { value = 0, label = '0 %' }, { value = 2, label = '2 %' }, { value = 5, label = '5 %' }, { value = 10, label = '10 %' } }
 local UNDERCUTS = { { value = 2, label = '2 %' }, { value = 5, label = '5 %' }, { value = 10, label = '10 %' }, { value = 15, label = '15 %' } }
 
 local function sortOptions()
@@ -222,6 +223,14 @@ Options.PAGES = {
                 if ns.RecipeRows then ns.RecipeRows.Refresh() end
             end),
             onUnlessOff('Show where to learn the next profession rank (from 90 % of the cap)', 'rankHints'),
+            onUnlessOff('Mark bag items that sell better to a vendor while a merchant is open', 'sellMarks', function()
+                if ns.SellMarks then ns.SellMarks.Refresh() end
+            end),
+            choice('Margin: the auction house must leave more than this above the vendor price', function() return SELL_MARGINS end,
+                function() return ns.SellMarks and ns.SellMarks.Margin() or 5 end, function(value)
+                    ns.settings.sellMargin = value
+                    if ns.SellMarks then ns.SellMarks.Refresh() end
+                end),
             onUnlessOff('Show the Vendor-ready button', 'vendorReadyButton', function()
                 if ns.RecipeRows then ns.RecipeRows.SyncButton() end
             end),

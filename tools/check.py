@@ -72,6 +72,7 @@ commands = [
     [runtime, 'tests/vendor_ready.lua'],
     [runtime, 'tests/recipe_rows.lua'],
     [runtime, 'tests/rank_hint.lua'],
+    [runtime, 'tests/sell_marks.lua'],
     [runtime, 'tests/gather_tooltip.lua'],
     [runtime, 'tests/profit_browser.lua'],
     [runtime, 'tests/trainer_browser.lua'],

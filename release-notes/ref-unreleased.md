@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Sell to vendor marks in the bags, 0.6.61
+
+### Added
+
+- While a merchant window is open, a green border marks every bag item that sells better to the vendor than on the auction house: the lowest buyout of the last scan after the 5 % fee is no more than the vendor price plus a margin (0, 2, 5 or 10 %, default 5 %). Bound items, items without a vendor price and items missing from the scan are not marked. A line under the merchant window gives the count, the margin and the scan age, or asks for an auction scan when there is none (also once per session in the chat). SellMarks.lua; the bag frames found are logged in sellMarksLog for the live check.
+
 ## Book vendors and quest givers in the Trainers tab, 0.6.60
 
 ### Changed

@@ -1,0 +1,173 @@
+local _, ns = ...
+-- While a merchant window is open, a green border marks every bag item that sells better to the vendor: the auction
+-- house would leave no more after its fee than the vendor pays plus a margin (ns.settings.sellMargin, 5 % by default).
+-- An item without a vendor price, bound, or missing from the last auction scan is not marked: no data, no offer. A line
+-- under the merchant window says what the border means, or asks for an auction scan when there is none. Display only:
+-- the option sellMarks hides it. The marks are drawn on the game's own bag buttons; the frames found are logged in
+-- ns.db.sellMarksLog for the live check.
+local Marks = { open = false, marked = 0, painted = {} }
+ns.SellMarks = Marks
+
+Marks.OLD = 7 * 86400
+
+local function enabled() return not (ns.settings and ns.settings.sellMarks == false) end
+
+function Marks.Margin()
+    local margin = ns.settings and ns.settings.sellMargin
+    return type(margin) == 'number' and margin >= 0 and margin or 5
+end
+
+-- { mark, vendor, net } for an item, or nil when there is nothing to compare.
+function Marks.Decide(itemID, bound)
+    if not ns.IsPublic(itemID) or type(itemID) ~= 'number' or bound == true then return nil end
+    local vendor = ns.Economy and ns.Economy.VendorSell(itemID)
+    local auction = vendor and ns.Economy.Auction(itemID)
+    if not auction or type(auction.net) ~= 'number' then return nil end
+    return { mark = auction.net <= vendor * (1 + Marks.Margin() / 100), vendor = vendor, net = auction.net }
+end
+
+local function scannedAt()
+    local saved = ns.AuctionScan and ns.db and ns.db.auction
+    return type(saved) == 'table' and type(saved.at) == 'number' and saved.at or nil
+end
+
+-- The line under the merchant window. count: the items marked now.
+function Marks.Note(count)
+    local Style = ns.Style
+    local at = scannedAt()
+    if not at then
+        return Style.Label('Sell marks: no auction prices yet. Open the auction house and press ') .. Style.Value('Scan')
+            .. Style.Label(' to see what sells better to a vendor.')
+    end
+    count = count or 0
+    local age = math.max(0, (time and time() or at) - at)
+    local text = Style.Text(Style.green, 'Green border') .. Style.Label(': ') .. Style.Value(count)
+        .. Style.Label(count == 1 and ' item sells' or ' items sell') .. Style.Label(' better to a vendor than on the auction house (margin ')
+        .. Style.Value(Marks.Margin() .. ' %') .. Style.Label(', auction scan ') .. Style.Date(ns.AuctionScan.Age(age))
+    if age > Marks.OLD then text = text .. Style.Label(', scan again for current prices') end
+    return text .. Style.Label(').')
+end
+
+-- The shown bag frames of the game and their item buttons: { { button, bag, slot } }, and the frame names for the log.
+local function buttons()
+    local frames, names, result = {}, {}, {}
+    if _G.ContainerFrameCombinedBags then frames[#frames + 1] = _G.ContainerFrameCombinedBags end
+    for index = 1, 13 do
+        local frame = _G['ContainerFrame' .. index]
+        if frame then frames[#frames + 1] = frame end
+    end
+    for _, frame in ipairs(frames) do
+        if frame.IsShown and frame:IsShown() then
+            local name = frame.GetName and frame:GetName() or '?'
+            names[#names + 1] = name
+            local function add(button)
+                if type(button) ~= 'table' then return end
+                local bag = button.GetBagID and button:GetBagID() or (frame.GetID and frame:GetID())
+                local slot = button.GetID and button:GetID()
+                if ns.IsPublic(bag) and ns.IsPublic(slot) and type(bag) == 'number' and type(slot) == 'number' then
+                    result[#result + 1] = { button = button, bag = bag, slot = slot }
+                end
+            end
+            if frame.EnumerateValidItems then
+                for _, button in frame:EnumerateValidItems() do add(button) end
+            else
+                for index = 1, 36 do add(_G[name .. 'Item' .. index]) end
+            end
+        end
+    end
+    return result, table.concat(names, ',')
+end
+
+local function paint(button, on)
+    local border = button.tgfSell
+    if not border then
+        if not on then return end
+        border = button:CreateTexture(nil, 'OVERLAY', nil, 7)
+        border:SetTexture('Interface\\Buttons\\UI-ActionButton-Border')
+        border:SetBlendMode('ADD')
+        border:SetVertexColor(0.2, 1, 0.2)
+        local width = button.GetWidth and button:GetWidth()
+        width = ns.IsPublic(width) and type(width) == 'number' and width > 0 and width or 37
+        border:SetSize(width * 1.8, width * 1.8)
+        border:SetPoint('CENTER', button, 'CENTER', 0, 0)
+        button.tgfSell = border
+    end
+    Marks.painted[button] = true
+    if on then border:Show() else border:Hide() end
+end
+
+local function clear()
+    for button in pairs(Marks.painted) do paint(button, false) end
+    Marks.marked = 0
+end
+
+local function log(names, count, marked)
+    if type(ns.db) ~= 'table' then return end
+    ns.db.sellMarksLog = ns.db.sellMarksLog or {}
+    local list = ns.db.sellMarksLog
+    local last = list[#list]
+    if last and last.frames == names and last.buttons == count and last.marked == marked then return end
+    list[#list + 1] = { at = time and time() or 0, frames = names, buttons = count, marked = marked }
+    while #list > 10 do table.remove(list, 1) end
+end
+
+local function note(text)
+    local frame = _G.MerchantFrame
+    if not frame or not frame.CreateFontString then return end
+    if not Marks.noteText then
+        Marks.noteText = frame:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
+        Marks.noteText:SetPoint('TOP', frame, 'BOTTOM', 0, -4)
+        Marks.noteText:SetWidth(frame.GetWidth and frame:GetWidth() or 340)
+        if Marks.noteText.SetJustifyH then Marks.noteText:SetJustifyH('LEFT') end
+    end
+    if text then Marks.noteText:SetText(text); Marks.noteText:Show() else Marks.noteText:Hide() end
+end
+
+function Marks.Refresh()
+    if not Marks.open or not enabled() then clear(); note(nil); return end
+    local list, names = buttons()
+    local marked = 0
+    local api = C_Container and C_Container.GetContainerItemInfo
+    for _, entry in ipairs(list) do
+        local info = api and api(entry.bag, entry.slot)
+        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound) or nil
+        local on = decision ~= nil and decision.mark
+        if on then marked = marked + 1 end
+        if on or entry.button.tgfSell then paint(entry.button, on) end
+    end
+    Marks.marked = marked
+    log(names, #list, marked)
+    note(Marks.Note(marked))
+end
+
+function Marks.MerchantShown()
+    Marks.open = true
+    if enabled() and not scannedAt() and not Marks.told then
+        Marks.told = true
+        ns.Print(Marks.Note())
+    end
+    Marks.Refresh()
+end
+
+function Marks.MerchantClosed()
+    Marks.open = false
+    Marks.Refresh()
+end
+
+-- The bag frames open with the merchant window and redraw their buttons on their own: the marks follow them.
+function Marks.Initialize()
+    if Marks.hooked then return end
+    Marks.hooked = true
+    local function hook(frame)
+        if not frame or not frame.HookScript then return end
+        frame:HookScript('OnShow', function() if Marks.open then Marks.Refresh() end end)
+        if frame.UpdateItems and hooksecurefunc then
+            hooksecurefunc(frame, 'UpdateItems', function() if Marks.open then Marks.Refresh() end end)
+        end
+    end
+    hook(_G.ContainerFrameCombinedBags)
+    for index = 1, 13 do hook(_G['ContainerFrame' .. index]) end
+    if hooksecurefunc and _G.ContainerFrame_Update then
+        hooksecurefunc('ContainerFrame_Update', function() if Marks.open then Marks.Refresh() end end)
+    end
+end
