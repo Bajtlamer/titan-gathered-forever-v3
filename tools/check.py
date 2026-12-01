@@ -18,6 +18,7 @@ commands = [
     [sys.executable, 'tools/generate_discovery_seed.py', '--check'],
     [sys.executable, 'tools/generate_lock_seed.py', '--check'],
     [sys.executable, 'tools/generate_vendor_seed.py', '--check'],
+    [sys.executable, 'tools/generate_gather_seed.py', '--check'],
     [sys.executable, 'tools/generate_brand_icons.py', '--check'],
     [runtime, 'tests/run.lua'],
     [runtime, 'tests/column_sort.lua'],

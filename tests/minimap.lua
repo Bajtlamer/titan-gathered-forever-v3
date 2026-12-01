@@ -101,6 +101,11 @@ test('hovering a mapped material shows observed history without losing native to
     local countFound=false
     for _,line in ipairs(lines)do if line:find('Observed '..pin.node.count..' times',1,true)then countFound=true end end
     assert(countFound,'Minimap hover omitted the saved gathering count')
+    local skillLines=ns.PinStyle.SkillLines;ns.PinStyle.SkillLines=function(node)return{'Requires for '..node.itemID}end
+    lines={};pin.scripts.OnEnter(pin)
+    local skill=false;for _,line in ipairs(lines)do if line=='Requires for '..pin.node.itemID then skill=true end end
+    assert(skill,'Minimap hover omitted the required gathering skill')
+    ns.PinStyle.SkillLines=skillLines
 end)
 test('minimap appearance applies independently and large icons remain within its edge',function()
     ns.settings.iconAppearance={minimap={size=30,shape='square',border=false}}

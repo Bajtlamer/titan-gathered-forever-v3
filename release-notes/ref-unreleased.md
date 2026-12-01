@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Required gathering skill in spot tooltips, 0.6.48
+
+### Added
+
+- The tooltip of an ore or herb spot on the minimap and the world map names the Mining or Herbalism skill it needs, for each node that always yields that item (Thorium Ore: Small Thorium Vein 245, Rich Thorium Vein 275), green when the character has the skill, red when not, with the character's own skill (PinStyle.SkillLines). From the new Classic gathering seed (Data/GatherSeed.lua, tools/generate_gather_seed.py: 37 ores and herbs from the pinned CMaNGOS dump, its gathering nodes, their certain loot and the Lock table of the Classic Era client 1.15.9.70576); marked Classic data.
+
 ## Vendor-ready recipes, 0.6.47
 
 ### Added

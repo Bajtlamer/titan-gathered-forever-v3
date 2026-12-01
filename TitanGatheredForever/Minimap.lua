@@ -48,6 +48,7 @@ function Mini:CreatePin()
             GameTooltip:AddLine(ns.Style.ItemName(button.node.itemID))
             GameTooltip:AddLine(ns.PinStyle.Label(button.node.kind))
             GameTooltip:AddLine(string.format('Observed %d times', button.node.count or 0))
+            for _, line in ipairs(ns.PinStyle.SkillLines(button.node)) do GameTooltip:AddLine(line) end
             local history, note = ns.PinStyle.HistoryLines(button.node)
             for _, line in ipairs(history) do GameTooltip:AddLine(line) end
             ns.Style.Separator(GameTooltip)
