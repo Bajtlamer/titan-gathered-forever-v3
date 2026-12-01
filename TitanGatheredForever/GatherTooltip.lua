@@ -34,19 +34,40 @@ function Tip.Split(text)
 end
 
 -- The last ten different minimap tooltips, for the live check of the names (the minimap sets its text often).
-local function log(first, matched)
+local function log(first, matched, owner, added)
     if type(ns.db) ~= 'table' then return end
     ns.db.gatherTooltipLog = ns.db.gatherTooltipLog or {}
     local list = ns.db.gatherTooltipLog
-    if list[#list] and list[#list].text == first then return end
-    list[#list + 1] = { at = time and time() or 0, text = first, matched = matched }
+    if list[#list] and list[#list].text == first and list[#list].owner == owner then return end
+    list[#list + 1] = { at = time and time() or 0, text = first, matched = matched, owner = owner, added = added }
     while #list > 10 do table.remove(list, 1) end
 end
 
--- Adds the lines to a tooltip that the minimap owns, once per text the game set.
+local function nameOf(frame)
+    local ok, name = pcall(function() return frame.GetName and frame:GetName() end)
+    return ok and type(name) == 'string' and name or nil
+end
+
+-- The minimap itself, a frame named Minimap..., or a frame inside the minimap.
+function Tip.IsMinimap(owner)
+    for _ = 1, 6 do
+        if type(owner) ~= 'table' then return false end
+        if owner == _G.Minimap or owner == _G.MinimapCluster then return true end
+        local name = nameOf(owner)
+        if name and name:find('^Minimap') then return true end
+        local ok, parent = pcall(function() return owner.GetParent and owner:GetParent() end)
+        owner = ok and parent or nil
+    end
+    return false
+end
+
+-- Adds the lines to a tooltip that the minimap owns, once per text the game set. Any tooltip that names a known
+-- node is logged with its owner, so a minimap that shows its tooltip from another frame can be found.
 function Tip.Update(tooltip)
-    if not tooltip or not tooltip.GetOwner or tooltip:GetOwner() ~= _G.Minimap then return end
+    if not tooltip or not tooltip.GetOwner or not tooltip.NumLines then return end
     if tooltip.tgfGatherCount and tooltip:NumLines() == tooltip.tgfGatherCount then return end
+    local owner = tooltip:GetOwner()
+    local minimap = Tip.IsMinimap(owner)
     local prefix = tooltip.GetName and tooltip:GetName()
     local found = {}
     for i = 1, tooltip:NumLines() do
@@ -57,8 +78,11 @@ function Tip.Update(tooltip)
         end
     end
     local first = _G[(prefix or '') .. 'TextLeft1']
-    log(first and first.GetText and first:GetText() or nil, #found)
-    if #found == 0 then return end
+    if minimap or #found > 0 then
+        log(first and first.GetText and first:GetText() or nil, #found, owner and (nameOf(owner) or 'unnamed') or 'none',
+            minimap and #found > 0)
+    end
+    if #found == 0 or not minimap then return end
     local Style = ns.Style
     local skills = ns.NpcSources and ns.NpcSources.Skills and ns.NpcSources.Skills() or nil
     for _, node in ipairs(found) do
@@ -83,4 +107,5 @@ function Tip.Initialize()
     hooksecurefunc(GameTooltip, 'SetText', function(self) self.tgfGatherCount = nil; Tip.Update(self) end)
     GameTooltip:HookScript('OnShow', Tip.Update)
     GameTooltip:HookScript('OnHide', function(self) self.tgfGatherCount = nil end)
+    if type(ns.db) == 'table' then ns.db.gatherTooltipHooked = time and time() or 0 end
 end

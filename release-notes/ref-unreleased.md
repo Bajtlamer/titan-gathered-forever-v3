@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Minimap tooltip from any minimap frame, 0.6.51
+
+### Fixed
+
+- The skill line of a tracked herb or ore was added only when the tooltip belonged to the frame named Minimap; on WoW Forever the minimap tooltip may come from another minimap frame. Any frame named Minimap..., the minimap cluster or a frame inside the minimap now counts. Every tooltip that names a known herb or ore node is logged with its owner (ns.db.gatherTooltipLog), and ns.db.gatherTooltipHooked records that the hooks were set, for the live check.
+
 ## A /reload before the restart keeps the core running, 0.6.50
 
 ### Fixed

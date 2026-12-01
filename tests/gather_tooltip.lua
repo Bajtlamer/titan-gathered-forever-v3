@@ -22,7 +22,7 @@ local function fresh(skills)
     ns.GatherSeed = { items = {
         [2450] = { { 70, 'Briarthorn', 'Herbs' } },
         [10620] = { { 245, 'Small Thorium Vein', 'Mining' }, { 275, 'Rich Thorium Vein', 'Mining' } },
-        [2447] = { { 0, 'Peacebloom', 'Herbs' } } } }
+        [2447] = { { 0, 'Peacebloom', 'Herbs' } }, [785] = { { 50, 'Mageroyal', 'Herbs' } } } }
     ns.NpcSources = { Skills = function() return skills end }
     assert(loadfile('TitanGatheredForever/GatherTooltip.lua'))('TitanGatheredForever', ns)
     Minimap = {}
@@ -57,6 +57,22 @@ test('the lines are added once, and only to the minimap tooltip', function()
     G.Update(none); eq(#none.lines, 1)
 end)
 
+test('a tooltip owned by another minimap frame gets the line too, and an unknown owner is logged', function()
+    local ns, G = fresh({ Herbs = 50 })
+    local cluster = { GetName = function() return 'MinimapCluster' end }
+    local tip = tooltip(cluster, { 'Mageroyal' })
+    G.Update(tip)
+    eq(#tip.lines, 2)
+    local child = { GetName = function() return nil end, GetParent = function() return Minimap end }
+    tip = tooltip(child, { 'Briarthorn' })
+    G.Update(tip); eq(#tip.lines, 2)
+    local bag = { GetName = function() return 'ContainerFrame1Item1' end }
+    tip = tooltip(bag, { 'Briarthorn' })
+    G.Update(tip); eq(#tip.lines, 1)                                  -- the herb in a bag: not a minimap node
+    local last = ns.db.gatherTooltipLog[#ns.db.gatherTooltipLog]
+    eq(last.owner, 'ContainerFrame1Item1'); eq(last.matched, 1); eq(last.added, false)
+end)
+
 test('unreadable skills give the number in white without the character skill', function()
     local _, G = fresh(nil)
     local tip = tooltip(Minimap, { 'Briarthorn' })
@@ -70,6 +86,16 @@ test('the first minimap tooltips are logged for the live check', function()
     G.Update(tooltip(Minimap, { 'Briarthorn' }))
     eq(#ns.db.gatherTooltipLog, 10)
     eq(ns.db.gatherTooltipLog[10].matched, 1)
+end)
+
+test('the hooks are set once and the time is kept for the live check', function()
+    local ns, G = fresh({})
+    local hooked = {}
+    GameTooltip = { HookScript = function(_, name) hooked[#hooked + 1] = name end }
+    hooksecurefunc = function(_, name) hooked[#hooked + 1] = name end
+    time = function() return 77 end
+    G.Initialize(); G.Initialize()
+    eq(#hooked, 3); eq(ns.db.gatherTooltipHooked, 77)
 end)
 
 for _, entry in ipairs(tests) do
