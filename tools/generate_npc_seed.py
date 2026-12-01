@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Generate TitanGatheredForever/Data/NpcSeed.lua from a pinned CMaNGOS classic-db dump.
 
-The dump is never committed. catalogue/npc-seed-source.json pins its commit and SHA-256.
-Usage: generate_npc_seed.py --dump ClassicDB.sql.gz [--check]
+The dump is never committed. catalogue/npc-seed-source.json pins its commit and SHA-256. The side of each NPC
+(s: 1 Alliance, 2 Horde, 3 both, 0 neither) comes from its faction template in the FactionTemplate table of the
+Classic Era client (catalogue/vendor-faction-table.json pins the build and the SHA-256 of the CSV).
+Usage: generate_npc_seed.py --dump ClassicDB.sql.gz --tables DIR [--check]   (DIR holds FactionTemplate.csv)
        generate_npc_seed.py --check        (header-only check against the provenance file)
 """
 import argparse
 import collections
+import csv
 import gzip
 import hashlib
 import json
@@ -16,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVENANCE = ROOT / 'catalogue/npc-seed-source.json'
+FACTION_PROVENANCE = ROOT / 'catalogue/vendor-faction-table.json'
+PLAYER, ALLIANCE, HORDE = 1, 2, 4
 OUTPUT = ROOT / 'TitanGatheredForever/Data/NpcSeed.lua'
 CONTINENTS = {0, 1}
 SKILL_KINDS = {171: 'Alchemy', 164: 'Blacksmithing', 333: 'Enchanting', 202: 'Engineering', 182: 'Herbs',
@@ -24,8 +29,12 @@ SKILL_KINDS = {171: 'Alchemy', 164: 'Blacksmithing', 333: 'Enchanting', 202: 'En
 RECIPE_SUBCLASS_KINDS = {1: 'Leatherworking', 2: 'Tailoring', 3: 'Engineering', 4: 'Blacksmithing',
                          5: 'Cooking', 6: 'Alchemy', 7: 'FirstAid', 8: 'Enchanting', 9: 'Fishing'}
 TABLES = ('creature_template', 'creature', 'npc_vendor', 'npc_vendor_template', 'npc_trainer',
-          'item_template', 'spell_template')
-KEY_ORDER = ('n', 'm', 'x', 'y', 'p', 't', 'v')
+          'item_template', 'spell_template', 'quest_template', 'creature_questrelation')
+# Ranks a quest teaches instead of a trainer: Artisan Cooking, First Aid and Fishing in Classic. Other professions are
+# left out: Armorsmith and Weaponsmith quests teach an Artisan-named specialisation, not a rank.
+RANK_QUEST_SKILLS = {185, 129, 356}
+RANK_TIERS = ('Apprentice', 'Journeyman', 'Expert', 'Artisan')
+KEY_ORDER = ('n', 'm', 'x', 'y', 's', 'p', 't', 'v')
 
 
 def to_int(value, default=0):
@@ -113,6 +122,30 @@ def load_tables(path, tables=TABLES):
     return {name: [dict(zip(columns.get(name, []), row)) for row in rows[name]] for name in tables}
 
 
+def side_mask(faction_group, friend_group, enemy_group):
+    """1 when an Alliance player can deal with the template, 2 for a Horde player, 3 for both, 0 for neither."""
+    if enemy_group & PLAYER:
+        return 0
+    mask = 0
+    if not enemy_group & ALLIANCE and not faction_group & HORDE:
+        mask |= 1
+    if not enemy_group & HORDE and not faction_group & ALLIANCE:
+        mask |= 2
+    return mask
+
+
+def read_factions(directory, pinned):
+    """Faction template ID -> (FactionGroup, FriendGroup, EnemyGroup). The CSV must match the pinned SHA-256."""
+    path = Path(directory) / 'FactionTemplate.csv'
+    digest = pinned['tables']['FactionTemplate']
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != digest:
+        raise ValueError(f'FactionTemplate.csv SHA-256 {actual} does not match the pinned {digest}')
+    with path.open(newline='', encoding='utf8') as handle:
+        return {to_int(r['ID']): (to_int(r['FactionGroup']), to_int(r['FriendGroup']), to_int(r['EnemyGroup']))
+                for r in csv.DictReader(handle)}
+
+
 def trainer(template, rows, spells):
     if to_int(template.get('TrainerType')) != 2:
         return None, []
@@ -148,7 +181,26 @@ def vendor(template, entry, stock, items):
     return sorted(result)
 
 
-def build(tables):
+def rank_quests(tables):
+    """[[quest, title, kind, tier, required skill, minimum level, [giver npc ids]], ...] of the quests that teach a rank."""
+    spells = {to_int(r['Id']): r.get('SpellName', '') for r in tables.get('spell_template', [])}
+    givers = collections.defaultdict(list)
+    for row in tables.get('creature_questrelation', []):
+        givers[to_int(row['quest'])].append(to_int(row['id']))
+    result = []
+    for quest in tables.get('quest_template', []):
+        skill = to_int(quest.get('RequiredSkill'))
+        name = spells.get(to_int(quest.get('RewSpellCast'))) or spells.get(to_int(quest.get('RewSpell'))) or ''
+        tier = name.split(' ')[0]
+        if skill not in RANK_QUEST_SKILLS or tier not in RANK_TIERS or ' ' not in name:
+            continue
+        entry = to_int(quest['entry'])
+        result.append([entry, quest['Title'], SKILL_KINDS[skill], tier, to_int(quest.get('RequiredSkillValue')),
+                       to_int(quest.get('MinLevel')), sorted(givers.get(entry, []))])
+    return sorted(result)
+
+
+def build(tables, factions=None):
     items = {to_int(r['entry']): r for r in tables['item_template']}
     spells = {to_int(r['Id']): r for r in tables['spell_template']}
     stock = collections.defaultdict(list)
@@ -162,6 +214,7 @@ def build(tables):
     for row in sorted(tables['creature'], key=lambda r: to_int(r['guid'])):
         if to_int(row['map']) in CONTINENTS:
             spawns.setdefault(to_int(row['id']), row)
+    quest_givers = {giver for quest in rank_quests(tables) for giver in quest[6]}
     npcs = {}
     for template in tables['creature_template']:
         entry = to_int(template['Entry'])
@@ -170,13 +223,15 @@ def build(tables):
             continue
         record = {'n': template['Name'], 'm': to_int(spawn['map']),
                   'x': round(float(spawn['position_x']), 2), 'y': round(float(spawn['position_y']), 2)}
+        if factions is not None:
+            record['s'] = side_mask(*factions.get(to_int(template.get('Faction')), (0, 0, PLAYER)))
         kind, rows = trainer(template, trainer_rows.get(entry, []), spells)
         if rows:
             record['p'], record['t'] = kind, rows
         recipes = vendor(template, entry, stock, items)
         if recipes:
             record['v'] = recipes
-        if 'p' in record or 'v' in record:
+        if 'p' in record or 'v' in record or entry in quest_givers:
             npcs[entry] = record
     return npcs
 
@@ -196,7 +251,7 @@ def lua_value(value):
     return '{' + ','.join(lua_value(item) for item in value) + '}'
 
 
-def render(npcs, source):
+def render(npcs, source, quests=()):
     lines = ['-- Generated by tools/generate_npc_seed.py. Do not edit.',
              f'-- Source: {source["repository"]} commit {source["commit"]}, file {source["file"]}',
              f'-- Dump SHA-256: {source["sha256"]}',
@@ -207,7 +262,13 @@ def render(npcs, source):
              '    npcs = {']
     for npc_id in sorted(npcs):
         lines.append(f'        [{npc_id}] = {lua_value(npcs[npc_id])},')
-    lines += ['    },', '}']
+    lines.append('    },')
+    if quests:
+        lines.append('    -- Quests that teach a rank: { quest, title, profession, rank, skill, level, { givers } }.')
+        lines.append('    rankQuests = {')
+        lines += [f'        {lua_value(quest)},' for quest in quests]
+        lines.append('    },')
+    lines.append('}')
     return '\n'.join(lines) + '\n'
 
 
@@ -216,11 +277,13 @@ def header_matches(text, source):
     return source['commit'] in head and source['sha256'] in head
 
 
-def generate(dump, source, output, check=False):
+def generate(dump, source, output, check=False, tables_dir=None):
     digest = hashlib.sha256(Path(dump).read_bytes()).hexdigest()
     if digest != source['sha256']:
         raise ValueError(f'Dump SHA-256 {digest} does not match the pinned {source["sha256"]}')
-    text = render(build(load_tables(dump)), source)
+    factions = read_factions(tables_dir, json.loads(FACTION_PROVENANCE.read_text())) if tables_dir else None
+    tables = load_tables(dump)
+    text = render(build(tables, factions), source, rank_quests(tables))
     output = Path(output)
     if check:
         return output.is_file() and output.read_text() == text
@@ -231,11 +294,14 @@ def generate(dump, source, output, check=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dump', type=Path)
+    parser.add_argument('--tables', type=Path, help='directory with FactionTemplate.csv of the pinned build')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args(argv)
     source = json.loads(PROVENANCE.read_text())
     if args.dump:
-        ok = generate(args.dump, source, OUTPUT, check=args.check)
+        if not args.tables:
+            parser.error('--tables is required with --dump')
+        ok = generate(args.dump, source, OUTPUT, check=args.check, tables_dir=args.tables)
         if args.check and not ok:
             print('NpcSeed.lua is stale or missing relative to the pinned dump', file=sys.stderr)
             return 1

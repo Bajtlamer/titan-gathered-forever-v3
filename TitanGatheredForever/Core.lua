@@ -94,6 +94,8 @@ function ns.ScheduleRefresh()
         ns.Titan.Refresh()
         if ns.MaterialsView then ns.MaterialsView.Refresh() end
         ns.Reports.Refresh()
+        if ns.VendorReady then ns.VendorReady.Changed() end
+        if ns.SellMarks and ns.SellMarks.open then pcall(ns.SellMarks.Refresh) end
     end)
 end
 
@@ -296,8 +298,13 @@ local function start()
     ns.FlightPaths.Attach()
     ns.Transport.Attach()
     ns.Tooltips.Initialize()
+    -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
+    if ns.GatherTooltip then ns.GatherTooltip.Initialize() end
+    -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
+    if ns.RecipeRows then ns.RecipeRows.Initialize() end
+    if ns.SellMarks then ns.SellMarks.Initialize() end
     ns.ProfessionStats.Initialize()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.
@@ -486,6 +493,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'MERCHANT_SHOW' or event == 'MERCHANT_UPDATE' or event == 'MERCHANT_CLOSED'
         or event == 'PLAYER_MONEY' or event == 'PLAYER_LEAVING_WORLD' then
         ns.VendorSales.Handle(event)
+        if ns.SellMarks then
+            if event == 'MERCHANT_SHOW' then pcall(ns.SellMarks.MerchantShown)
+            elseif event == 'MERCHANT_CLOSED' then pcall(ns.SellMarks.MerchantClosed) end
+        end
         if event == 'PLAYER_MONEY' then return end
     end
     if event=='TRADE_SKILL_DATA_SOURCE_CHANGING'or event=='TRADE_SKILL_CLOSE'or event=='PLAYER_LEAVING_WORLD'then ns.Crafting.Select(nil)end
@@ -537,6 +548,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
         if ns.Chests then ns.Chests.Error(message) end; return
     elseif event == 'SKILL_LINES_CHANGED' then
         if ns.Chests then pcall(ns.Chests.SkillChanged) end
+        if ns.RankHint then pcall(ns.RankHint.Check) end
     end
     if event:match('^UNIT_SPELLCAST_') then
         local unit, castGUID, spellID = ...

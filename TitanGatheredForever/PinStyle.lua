@@ -24,6 +24,30 @@ function PinStyle.Icon(itemID, kind)
     return icons[kind] or 'Interface\\Icons\\INV_Misc_Bag_10'
 end
 
+-- The Mining or Herbalism skill an ore or herb spot needs (Classic gathering seed: every node that always yields the
+-- item, with its skill), each number green when the character has the skill and red when not, white when the skill
+-- cannot be read. No line for an item the seed does not know.
+local gatherSkills = { Mining = 'Mining', Herbs = 'Herbalism' }
+function PinStyle.SkillLines(node)
+    local lines, skill = {}, node and gatherSkills[node.kind]
+    local nodes = skill and ns.GatherSeed and ns.GatherSeed.items and ns.GatherSeed.items[node.itemID]
+    if type(nodes) ~= 'table' or #nodes == 0 then return lines end
+    local Style = ns.Style
+    local skills = ns.NpcSources and ns.NpcSources.Skills and ns.NpcSources.Skills() or nil
+    local have = skills and (skills[node.kind] or 0) or nil
+    local parts = {}
+    for _, entry in ipairs(nodes) do
+        local required = math.max(1, entry[1])
+        local number = have == nil and Style.Value(required)
+            or Style.Text(have >= required and Style.green or Style.red, required)
+        parts[#parts + 1] = number .. Style.Label(' (' .. entry[2] .. ')' .. (next(nodes, _) and ', ' or ''))
+    end
+    lines[1] = Style.Label('Requires ' .. skill .. ' ') .. table.concat(parts)
+    lines[2] = have == nil and Style.Label('Classic data.')
+        or (Style.Label('Your ' .. skill .. ': ') .. Style.Value(have) .. Style.Label('. Classic data.'))
+    return lines
+end
+
 function PinStyle.HistoryLines(node)
     local lines={}
     if node.kind == 'PvP' or not node.itemID then return lines end

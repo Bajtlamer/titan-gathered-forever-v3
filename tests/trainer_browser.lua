@@ -70,6 +70,93 @@ test('trainers are listed by status and profession, with zone and coordinates', 
     eq(#ns.NpcSources.Trainers('unvisited'), 2)           -- its trainer window was never recorded
 end)
 
+test('only trainers of the character side are listed: seed side, then the side seen at a visit', function()
+    local ns = newNs()
+    ns.NpcSeed.npcs[1].s, ns.NpcSeed.npcs[3].s, ns.NpcSeed.npcs[2].s = 2, 3, 1   -- Horde, both, Alliance
+    UnitFactionGroup = function() return 'Alliance' end
+    local function names(rows) local out = {} for i, r in ipairs(rows) do out[i] = r.name end return table.concat(out, ',') end
+    eq(names(ns.NpcSources.Trainers('all')), 'Another Alchemist,Mining Trainer')
+    ns.db.npcs[3] = { name = 'Another Alchemist', side = 'Horde', lastSeen = 1, trainer = {} }
+    ns.db.npcs[1] = { name = 'Alchemy Trainer', side = 'Neutral', lastSeen = 1, trainer = {} }
+    eq(names(ns.NpcSources.Trainers('all')), 'Alchemy Trainer,Mining Trainer')   -- what the visit saw wins
+    UnitFactionGroup = nil
+    eq(#ns.NpcSources.Trainers('all'), 3)                                          -- side unknown: nothing hidden
+end)
+
+test('my professions lists the trainers of the professions the character has now', function()
+    local ns = newNs()
+    ns.Professions = { Rows = function() return { { kind = 'Mining', rank = 10, maxRank = 75 } } end }
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 1); eq(ns.NpcSources.Trainers('all', 'mine')[1].kind, 'Mining')
+    ns.Professions = { Rows = function() return {} end }
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 3)                                  -- professions not reported yet
+end)
+
+test('each trainer row says the highest rank it teaches and whether it is the character next rank', function()
+    local ns = newNs()
+    installFrames()
+    ns.NpcSeed.npcs[1].t[2] = { 3464, 'Journeyman Alchemist', 500, 50, 0 }
+    ns.NpcSeed.npcs[3].t[2] = { 3465, 'Expert Alchemist', 5000, 125, 0 }
+    ns.NpcSeed.npcs[3].t[3] = { 3464, 'Journeyman Alchemist', 500, 50, 0 }
+    ns.Professions = { Rows = function() return { { kind = 'Alchemy', rank = 140, maxRank = 150 } } end }
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
+    assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
+    local B = ns.TrainerBrowser
+    local byName = {}
+    for _, row in ipairs(ns.NpcSources.Trainers('all')) do byName[row.name] = row end
+    eq(byName['Another Alchemist'].top.tier, 'Expert'); eq(byName['Another Alchemist'].top.cap, 225)
+    eq(byName['Another Alchemist'].next, true)                    -- 150 now: Expert is next
+    eq(byName['Alchemy Trainer'].top.tier, 'Journeyman'); eq(byName['Alchemy Trainer'].next, false)
+    eq(byName['Mining Trainer'].top, nil)                         -- 'Mining' alone is the profession, not a rank
+    eq(B.Cells(byName['Another Alchemist'])[6], '<green>Expert (225)</>')
+    eq(B.Cells(byName['Alchemy Trainer'])[6], 'Journeyman (150)')
+    eq(B.Cells(byName['Mining Trainer'])[6], '<gray>Recipes only</>')
+    eq(B.SortValue(byName['Another Alchemist'], 6), 225); eq(B.SortValue(byName['Mining Trainer'], 6), nil)
+    -- a visit lists only what the character has not learned: the ranks of the Classic data still count
+    ns.db.npcs[1] = { name = 'Alchemy Trainer', profession = 'Alchemy', lastSeen = 1,
+        trainer = { { name = 'Lesser Healing Potion', skill = 50, cost = 500 } } }
+    for _, row in ipairs(ns.NpcSources.Trainers('all')) do byName[row.name] = row end
+    eq(byName['Alchemy Trainer'].top.tier, 'Journeyman'); eq(byName['Alchemy Trainer'].visited, true)
+end)
+
+test('book vendors and quest givers of the ranks no trainer teaches are rows of the list', function()
+    local ns = newNs()
+    local tip = installFrames()
+    ns.NpcSeed.npcs[5] = { n = 'Dirge', m = 1, x = 5, y = 6, s = 3 }
+    ns.NpcSeed.npcs[6] = { n = 'Book Seller', m = 1, x = 5, y = 6, s = 3, v = { { 16072, 'Cooking', 10000, 125 } } }
+    ns.NpcSeed.npcs[7] = { n = 'Cook', m = 0, x = 5, y = 6, s = 3, p = 'Cooking', t = { { 2551, 'Journeyman Cook', 500, 50, 0 } } }
+    ns.NpcSeed.npcs[8] = { n = 'Horde Doctor', m = 0, x = 5, y = 6, s = 2 }
+    ns.NpcSeed.rankQuests = { { 6610, 'Clamlette Surprise', 'Cooking', 'Artisan', 225, 35, { 5 } },
+        { 6622, 'Triage', 'FirstAid', 'Artisan', 225, 35, { 8 } } }
+    ns.Professions = { Rows = function() return { { kind = 'Cooking', rank = 140, maxRank = 150 } } end }
+    UnitFactionGroup = function() return 'Alliance' end
+    dofile('tests/style_stub.lua')(ns.Style)
+    assert(loadfile('TitanGatheredForever/RankHint.lua'))('TitanGatheredForever', ns)
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
+    assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
+    local B = ns.TrainerBrowser
+    local byName = {}
+    for _, row in ipairs(ns.NpcSources.Trainers('all', 'Cooking')) do byName[row.name] = row end
+    local book, quest = byName['Book Seller'], byName['Dirge']
+    eq(book.via, 'book'); eq(book.top.tier, 'Expert'); eq(book.next, true); eq(book.itemID, 16072)
+    eq(book.skill, 125); eq(book.level, 20); eq(book.kind, 'Cooking')
+    eq(quest.via, 'quest'); eq(quest.top.tier, 'Artisan'); eq(quest.next, false); eq(quest.title, 'Clamlette Surprise')
+    eq(quest.skill, 225); eq(quest.level, 35)
+    eq(byName['Cook'].via, nil)
+    eq(B.Cells(book)[6], '<green>Expert (225), book</>'); eq(B.Cells(quest)[6], 'Artisan (300), quest')
+    eq(B.SortValue(quest, 6), 300)
+    eq(#ns.NpcSources.Trainers('all', 'FirstAid'), 0)               -- the Horde giver is not listed
+    eq(#ns.NpcSources.Trainers('all', 'Alchemy'), 2)                -- no book, no quest: trainers only
+    eq(#ns.NpcSources.Trainers('unvisited', 'Cooking'), 3)
+    ns.db.npcs[6] = { name = 'Book Seller', lastSeen = 9, vendor = { { itemID = 16072, kind = 'Cooking', price = 10000, skill = 125 } } }
+    eq(#ns.NpcSources.Trainers('visited', 'Cooking'), 1)            -- visiting the vendor makes it visited
+    B.Show(); B.kind = 'Cooking'; B.Refresh()
+    local line
+    for i = 1, B.total do if B.window.lines[i].row.name == 'Dirge' then line = B.window.lines[i] end end
+    tip.lines = {}
+    scriptsOf(line).OnEnter(line)
+    eq(strip(table.concat(tip.lines, '|')), 'Dirge|Quest: Clamlette Surprise|Teaches Artisan Cooking (300)|Needs Cooking 225 and character level 35')
+end)
+
 test('the list shows status, search and the profession filter', function()
     local ns = newNs()
     installFrames()

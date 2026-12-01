@@ -17,9 +17,10 @@ CREATE TABLE `creature_template` (
   `Name` char(100) NOT NULL DEFAULT '',
   `TrainerType` tinyint NOT NULL DEFAULT '0',
   `VendorTemplateId` mediumint unsigned NOT NULL DEFAULT '0',
+  `Faction` smallint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`Entry`)
 ) ENGINE=MyISAM;
-INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0),(2,'Recipe Vendor',0,50),(3,'O\\'Brien the Smith',2,0),(4,'Instance Vendor',0,50),(5,'Class Trainer',0,0);
+INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0,1),(2,'Recipe Vendor',0,50,120),(3,'O\\'Brien the Smith',2,0,2),(4,'Instance Vendor',0,50,1),(5,'Class Trainer',0,0,1),(6,'Quest Giver',0,0,120),(7,'Smith Quest Giver',0,0,1);
 CREATE TABLE `creature` (
   `guid` int unsigned NOT NULL AUTO_INCREMENT,
   `id` mediumint unsigned NOT NULL DEFAULT '0',
@@ -28,7 +29,7 @@ CREATE TABLE `creature` (
   `position_y` float NOT NULL DEFAULT '0',
   PRIMARY KEY (`guid`)
 ) ENGINE=MyISAM;
-INSERT INTO `creature` VALUES (10,1,0,-8914.256,-132.1),(11,2,0,100.5,200.25),(12,3,1,50,60),(13,4,389,1,2),(14,1,1,9,9),(15,5,0,3,4);
+INSERT INTO `creature` VALUES (10,1,0,-8914.256,-132.1),(11,2,0,100.5,200.25),(12,3,1,50,60),(13,4,389,1,2),(14,1,1,9,9),(15,5,0,3,4),(16,6,1,5,6),(17,7,0,7,8);
 CREATE TABLE `npc_vendor` (
   `entry` mediumint unsigned NOT NULL DEFAULT '0',
   `item` mediumint unsigned NOT NULL DEFAULT '0',
@@ -62,7 +63,22 @@ CREATE TABLE `spell_template` (
   `EffectItemType1` int unsigned NOT NULL DEFAULT '0',
   `SpellName` text NOT NULL
 ) ENGINE=MyISAM;
-INSERT INTO `spell_template` VALUES (2259,0,'Alchemy Spell'),(3101,555,'Second Spell'),(2018,0,'Smith Spell');
+INSERT INTO `spell_template` VALUES (2259,0,'Alchemy Spell'),(3101,555,'Second Spell'),(2018,0,'Smith Spell'),(4000,0,'Artisan Cook'),(4001,0,'Artisan Armorsmith');
+CREATE TABLE `quest_template` (
+  `entry` mediumint unsigned NOT NULL DEFAULT '0',
+  `Title` text,
+  `RequiredSkill` smallint unsigned NOT NULL DEFAULT '0',
+  `RequiredSkillValue` smallint unsigned NOT NULL DEFAULT '0',
+  `MinLevel` tinyint unsigned NOT NULL DEFAULT '0',
+  `RewSpell` int unsigned NOT NULL DEFAULT '0',
+  `RewSpellCast` int unsigned NOT NULL DEFAULT '0'
+) ENGINE=MyISAM;
+INSERT INTO `quest_template` VALUES (900,'Clam Quest',185,225,35,0,4000),(901,'Armor Quest',164,200,40,0,4001),(902,'Other',0,0,1,0,0);
+CREATE TABLE `creature_questrelation` (
+  `id` mediumint unsigned NOT NULL DEFAULT '0',
+  `quest` mediumint unsigned NOT NULL DEFAULT '0'
+) ENGINE=MyISAM;
+INSERT INTO `creature_questrelation` VALUES (6,900),(7,901),(5,902);
 """
 
 
@@ -85,8 +101,8 @@ class BuildTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.npcs = gen.build(gen.load_tables(write_dump(self.directory.name)))
 
-    def test_only_profession_trainers_and_recipe_vendors_on_continents_remain(self):
-        self.assertEqual(sorted(self.npcs), [1, 2, 3])
+    def test_only_profession_trainers_recipe_vendors_and_rank_quest_givers_on_continents_remain(self):
+        self.assertEqual(sorted(self.npcs), [1, 2, 3, 6])
 
     def test_trainer_uses_lowest_guid_spawn_and_dominant_profession(self):
         npc = self.npcs[1]
@@ -98,6 +114,22 @@ class BuildTests(unittest.TestCase):
     def test_vendor_keeps_only_profession_recipes_and_unknown_skill_is_zero(self):
         # Book (101) and non-recipe (102) items are dropped; recipe 103 has no price or skill, so both are 0.
         self.assertEqual(self.npcs[2]['v'], [[100, 'Alchemy', 12000, 225], [103, 'Cooking', 0, 0]])
+
+    def test_side_of_each_npc_comes_from_its_faction_template_when_the_table_is_given(self):
+        factions = {1: (3, 2, 12), 2: (5, 4, 10), 120: (0, 0, 0)}
+        npcs = gen.build(gen.load_tables(write_dump(self.directory.name)), factions)
+        self.assertEqual((npcs[1]['s'], npcs[2]['s'], npcs[3]['s']), (1, 3, 2))
+        self.assertNotIn('s', self.npcs[1])                          # without the table no side is written
+        self.assertEqual(gen.side_mask(8, 0, 1), 0)                   # hostile to every player
+
+    def test_rank_quests_of_secondary_professions_and_their_givers(self):
+        tables = gen.load_tables(write_dump(self.directory.name))
+        self.assertEqual(gen.rank_quests(tables), [[900, 'Clam Quest', 'Cooking', 'Artisan', 225, 35, [6]]])
+        self.assertEqual(self.npcs[6], {'n': 'Quest Giver', 'm': 1, 'x': 5.0, 'y': 6.0})   # placed, no trainer data
+        self.assertNotIn(7, self.npcs)            # a blacksmith specialisation quest is no rank
+        text = gen.render(self.npcs, {'repository': 'r', 'commit': 'c', 'file': 'f', 'sha256': 's', 'license': 'l'},
+                          gen.rank_quests(tables))
+        self.assertIn('    rankQuests = {\n        {900,"Clam Quest","Cooking","Artisan",225,35,{6}},\n    },', text)
 
     def test_class_trainers_are_excluded(self):
         self.assertNotIn(5, self.npcs)

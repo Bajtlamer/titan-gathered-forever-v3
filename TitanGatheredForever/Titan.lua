@@ -61,6 +61,7 @@ function Titan.Show(owner)
         tooltip:AddLine(ns.Style.Text(ns.Style.gold, 'Learned professions'))
         for _, skill in ipairs(skills) do
             tooltip:AddDoubleLine(ns.Style.ProfessionIcon(skill.kind) .. ns.Style.Text(ns.Style.SkillColor(skill.rank, skill.maxRank), skill.name), ns.Style.Skill(skill.rank, skill.maxRank))
+            if ns.RankHint then ns.RankHint.AddTooltipLine(tooltip, skill.kind) end
         end
         ns.Style.Separator(tooltip)
     end

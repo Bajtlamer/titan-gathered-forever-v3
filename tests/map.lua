@@ -134,6 +134,11 @@ map:Refresh(true)
 assert(map.visibleCount==2 and map.pins[2].shown,'PvP kill node was not rendered on the world map')
 assert(map.pins[2].icon=='Interface\\Icons\\INV_Sword_04','PvP marker did not use a distinct weapon icon')
 local lines={};GameTooltip.AddLine=function(_,line)lines[#lines+1]=line end
+local skillLines=ns.PinStyle.SkillLines;ns.PinStyle.SkillLines=function(node)return{'Requires for '..tostring(node.itemID)}end
+map.pins[1].scripts.OnEnter(map.pins[1])
+local skill=false;for _,line in ipairs(lines)do if line=='Requires for '..tostring(map.pins[1].node.itemID) then skill=true end end
+assert(skill,'World map hover omitted the required gathering skill')
+ns.PinStyle.SkillLines=skillLines;lines={}
 map.pins[2].scripts.OnEnter(map.pins[2])
 local found=false;for _,line in ipairs(lines)do if line:find('3 honorable kills',1,true)then found=true end end
 assert(found,'PvP marker tooltip omitted its count')

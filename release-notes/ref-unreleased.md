@@ -1,8 +1,145 @@
 # Unreleased development updates
 
-Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6.46.md (0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6.65.md (0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
 
+
+## The junk coin on the right as the sell mark, 0.6.65
+
+### Changed
+
+- The sell to vendor mark is the small gold coin of the game's junk mark (the same picture and size, copied from the slot), in the top right corner instead of the top left, so the side tells the reason. Poor quality items are never marked, so the junk coin and the sell coin never share a slot. The coin stack, the vendor bag and the addon icon stay as choices.
+
+## Gold coins as the sell mark, 0.6.64
+
+### Changed
+
+- The sell to vendor mark is a bright stack of gold coins (a little larger) instead of the addon icon, which was too quiet to see at a glance. Options > Sell mark icon chooses Gold coins, Vendor bag or Addon icon.
+
+## Sell marks as an icon, also in Bagnon, 0.6.63
+
+### Changed
+
+- The sell to vendor mark is the addon icon in the top right corner of the bag slot instead of a green border, which ran together with the green quality border of uncommon items. The note under the merchant window shows the same icon.
+
+### Fixed
+
+- The sell marks did not show with Bagnon: they were drawn on the game's own bag frames, which Bagnon replaces. Bagnon's item buttons now get the mark when Bagnon updates them (Bagnon.Item.Update), and are repainted when the merchant window opens or closes.
+
+## Vendor-ready recipes count the bank, 0.6.62
+
+### Changed
+
+- Vendor-ready recipes (the +n in the profession window, the Craft column and filter of Crafting profit, the Vendor-ready button) count the materials in the bank as well as in the bags: a recipe is ready when bags and bank hold every material no vendor sells and the rest can be bought from a vendor, or nothing at all is missing. The tooltip lists what to take from the bank, then what to buy (the bank amounts are no longer bought). The game's own count stays the bags only.
+
+## Sell to vendor marks in the bags, 0.6.61
+
+### Added
+
+- While a merchant window is open, a green border marks every bag item that sells better to the vendor than on the auction house: the lowest buyout of the last scan after the 5 % fee is no more than the vendor price plus a margin (0, 2, 5 or 10 %, default 5 %). Bound items, items without a vendor price and items missing from the scan are not marked. A line under the merchant window gives the count, the margin and the scan age, or asks for an auction scan when there is none (also once per session in the chat). SellMarks.lua; the bag frames found are logged in sellMarksLog for the live check.
+
+## Book vendors and quest givers in the Trainers tab, 0.6.60
+
+### Changed
+
+- The ranks that no trainer teaches are rows of the Trainers tab instead of a footer line: the vendors of the Expert Cooking, First Aid and Fishing books (Expert (225), book) and the givers of the Artisan quests (Artisan (300), quest), of the character's side, green when it is the next rank. Hovering names the book or the quest and the skill and character level it needs; a click marks the NPC on the map. They are visited once any window of the NPC was recorded.
+
+## Rank quests and ranks of visited trainers, 0.6.59
+
+### Added
+
+- Artisan Cooking, First Aid and Fishing are taught by a quest in Classic (Clamlette Surprise from Dirge Quikcleave, Triage from Doctor Gustaf VanHowzen or Doctor Gregory Victor, Nat Pagle, Angler Extreme). The NPC seed lists these quests with their givers (rankQuests, from quest_template and creature_questrelation of the pinned dump), and the next rank hint names the quest and its giver. With one profession chosen, the Trainers tab footer says how each rank that no trainer teaches is learned (a book or a quest).
+
+### Fixed
+
+- A visited trainer showed Recipes only in Teaches up to: the trainer window lists only what the character has not learned, so a learned Journeyman rank was missing from the visit. The ranks of the Classic seed now count as well.
+
+## Where to learn the next profession rank, 0.6.58
+
+### Added
+
+- Trainers tab: a Teaches up to column (the highest rank a trainer teaches with its cap, green when it is the character's next rank, gray Recipes only otherwise), sortable; My professions in the profession filter lists the trainers of every profession the character has now.
+- Next rank hint: from 90 % of the cap the summary tooltip shows under the profession where the next rank is learned (the nearest trainer of the character's side, or for Expert Cooking, First Aid and Fishing the book and a vendor selling it, or the character level it needs). The first time per character, profession and rank a chat line and an on-screen message say it. Option: Show where to learn the next profession rank (RankHint.lua).
+- The Classic NPC seed carries the side of every NPC (s: 1 Alliance, 2 Horde, 3 both, 0 neither) from the FactionTemplate table of the Classic Era client 1.15.9.70576 (tools/generate_npc_seed.py --tables); a visited trainer records the side it shows, like a merchant.
+
+### Fixed
+
+- The Trainers tab listed trainers of the other faction (Orgrimmar and Thunder Bluff trainers for an Alliance character).
+
+## Craftable rows marked in the profession window, 0.6.57
+
+### Changed
+
+- The recipe rows of the game's profession window get the same soft background bands as Crafting profit: green when the bags allow a craft now, gold when only a vendor trip is missing. The band lies under the text, so the recipe name keeps the game's difficulty colour; a row frame the list reuses while scrolling drops its band. The option Show vendor-ready numbers and craftable rows in the profession window hides both the +n and the bands.
+
+## Craftable recipes stand out in Crafting profit, 0.6.56
+
+### Changed
+
+- The recipe name in Crafting profit no longer takes the colour of its profit, so a craftable Cooking or First Aid recipe sold at a loss no longer reads red; the name is white and the Profit per craft column keeps green, red or gray. A row the bags allow now has a soft green background and its Craft number is green; a row that needs only a vendor trip has a soft gold background. The window note says so.
+
+## Unlearned professions no longer count as known, 0.6.55
+
+### Fixed
+
+- My recipes in Crafting profit, the vendor-ready numbers and the Vendor-ready filter listed the recipes of a profession the character had unlearned (Leatherworking after switching to Herbalism), because the recipes read from its window stay saved. A recipe now counts as learned for the logged-in character only while the character has the profession (Profit.Learned against the professions of the skill lines); the old records stay saved and count again if the profession is learned again. Right after login, before the game reports the professions, the records decide as before. Such a profession is no longer named in the footer as not read yet.
+
+## Vendor-ready rows show the added crafts, 0.6.54
+
+### Changed
+
+- The number on a vendor-ready recipe row is now the crafts the vendor trip adds, with a plus (Linen Bandage [1] +4, Minor Healing Potion +28), instead of the total in parentheses, which looked like the game's own count. The row tooltip and the Craft column of Crafting profit keep the total.
+
+## Required skill in the tooltip of an herb or ore in the world, 0.6.53
+
+### Added
+
+- Pointing at an herb or an ore vein in the world shows its tooltip with the name in the colour of its difficulty only; the skill it needs is said only when gathering fails. The tooltip now gets a line Requires Herbalism 70, you have 50 (or Mining), green when the character has the skill and red when not, from the Classic gathering seed (GatherTooltip.lua: the game's callback for world object tooltips, and tooltips in the default place as a fallback). The name is read only when it is a public value, so the secret minimap tracking tooltip is left alone. The last ten different tooltips are kept in ns.db.gatherTooltipLog for the live check.
+
+Seen in game before this version (0.6.51 log): the world tooltip of Peacebloom and Earthroot had a public name and the owner UIParent.
+
+## Minimap tracking tooltip hook removed, 0.6.52
+
+### Fixed
+
+- Hovering a tracked herb or ore on the minimap raised a Lua error in GatherTooltip.lua ("attempt to index local 'text' (a secret string value, while execution tainted by 'TitanGatheredForever')"). WoW Forever fills the minimap tooltip through a protected path (GameTooltip:SetMinimapMouseover) and the node name is a secret value that an addon may not read, so the skill line of 0.6.49 to 0.6.51 could never work there. The hook and GatherTooltip.lua are removed; the required skill stays in the tooltips of the addon's own ore and herb spots (0.6.48).
+- The vendor-ready label on the profession window rows (0.6.47) no longer computes with the width of the recipe name, and the row tooltip no longer reads the name text, unless they are public values: both can be secret.
+
+## Minimap tooltip from any minimap frame, 0.6.51
+
+### Fixed
+
+- The skill line of a tracked herb or ore was added only when the tooltip belonged to the frame named Minimap; on WoW Forever the minimap tooltip may come from another minimap frame. Any frame named Minimap..., the minimap cluster or a frame inside the minimap now counts. Every tooltip that names a known herb or ore node is logged with its owner (ns.db.gatherTooltipLog), and ns.db.gatherTooltipHooked records that the hooks were set, for the live check.
+
+## A /reload before the restart keeps the core running, 0.6.50
+
+### Fixed
+
+- After installing 0.6.47 to 0.6.49 a /reload (instead of a full restart, which new files need) stopped the core's start where it set up the new parts (GatherTooltip, RecipeRows), so the minimap tracking tooltip got no skill line and later parts of the core did not start. The core now skips a part whose file is not loaded yet.
+
+## Required gathering skill in the minimap tracking tooltip, 0.6.49
+
+### Added
+
+- The game's own minimap tooltip of a tracked herb or ore (the golden dots of Find Herbs and Find Minerals) gets a line with the Herbalism or Mining skill the node needs, green when the character has it, red when not, with the character's skill (GatherTooltip.lua). Matched by the node name the tooltip shows; several nodes under the cursor each get a line with the name. The gathering seed now records whether a node is an herb or an ore. The last ten different minimap tooltips are kept in ns.db.gatherTooltipLog for the live check.
+
+Not yet seen in game: how the WoW Forever minimap writes the names (icons, colors, several names), and whether its node names match the Classic ones.
+
+## Required gathering skill in spot tooltips, 0.6.48
+
+### Added
+
+- The tooltip of an ore or herb spot on the minimap and the world map names the Mining or Herbalism skill it needs, for each node that always yields that item (Thorium Ore: Small Thorium Vein 245, Rich Thorium Vein 275), green when the character has the skill, red when not, with the character's own skill (PinStyle.SkillLines). From the new Classic gathering seed (Data/GatherSeed.lua, tools/generate_gather_seed.py: 37 ores and herbs from the pinned CMaNGOS dump, its gathering nodes, their certain loot and the Lock table of the Classic Era client 1.15.9.70576); marked Classic data.
+
+## Vendor-ready recipes, 0.6.47
+
+### Added
+
+- Recipes ready after a vendor trip (VendorReady.lua): for every learned recipe whose other materials are in the bags and which lacks only goods a vendor sells, the crafts possible after buying them. Shown as a gold (n) on the recipe rows of the profession window with what to buy in the row tooltip (RecipeRows.lua), a Vendor-ready: n header button that opens them in Crafting profit, a Craft column and a Craft filter (All recipes, Craftable, Vendor-ready) in Crafting profit, and a Buy from vendor line in the reagent window. Two display switches on the Options page.
+- Merchants record their side (Alliance, Horde or Neutral) with their goods; a good counts only for the character's side. A merchant recorded before 0.6.47 counts again after the next visit.
+- Classic vendor seed (Data/VendorSeed.lua, tools/generate_vendor_seed.py, catalogue/vendor-faction-table.json): 56 profession goods sold by Classic vendors in unlimited stock, with the side and the buy price, from the pinned CMaNGOS dump and the FactionTemplate table of the Classic Era client 1.15.9.70576. Used when no merchant of the side was seen selling a good; marked Classic data and without a price, because WoW Forever vendors ask other prices (Coarse Thread 100c, Classic 10c).
+
+Not yet seen in game: the rows and the button of the profession window (DebugLog stages rows-attached, rows-no-data in ns.db.professionLog).
 
 ## Game quest tracker hidden in combat, 0.6.46
 

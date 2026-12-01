@@ -43,6 +43,13 @@ function Obs.GoodsInfo(info)
     return price, stack, available, extended
 end
 
+-- The side of a merchant: its faction group, or neutral when it has none but exists and is friendly (goblins of
+-- Booty Bay). Anything else is unknown and not guessed.
+function Obs.SideOf(group, exists, friendly)
+    if group == 'Alliance' or group == 'Horde' or group == 'Neutral' then return group end
+    if group == nil and exists == true and friendly == true then return 'Neutral' end
+end
+
 function Obs.New(api) return setmetatable({ api = api }, Obs) end
 
 function Obs:Save(npc, fields)
@@ -168,7 +175,10 @@ function Obs:ReadTrainerNow(event)
             rows[#rows + 1] = { name = service.name, skill = service.skill, cost = service.cost, level = service.level }
         end
     end
-    self:Save(npc, { profession = profession, trainer = rows })
+    local fields = { profession = profession, trainer = rows }
+    local side = self.api.MerchantSide and self.api.MerchantSide()   -- the unit is the trainer here
+    if side then fields.side = side end
+    self:Save(npc, fields)
     self:Log(event, 'saved', { npc = npc.id, profession = profession, services = #rows })
     -- Filters switched on for this read go back at once: the player's window shows what it normally shows.
     if self.api.RestoreFilters then self.api.RestoreFilters() end
@@ -201,7 +211,11 @@ function Obs:ReadMerchant(event)
     end
     local fields = {}
     if #rows > 0 then fields.vendor = rows end
-    if #goods > 0 then fields.goods = goods end
+    if #goods > 0 then
+        fields.goods = goods
+        local side = self.api.MerchantSide and self.api.MerchantSide()
+        if side then fields.side = side end
+    end
     self:Save(npc, fields)
     self:Log(event, 'saved', { npc = npc.id, recipes = #rows, goods = #goods })
 end
@@ -232,7 +246,8 @@ function Obs.DefaultAPI()
     api.Changed = function()
         if ns.RecipeBrowser and ns.RecipeBrowser.Refresh then ns.RecipeBrowser.Refresh() end
         if ns.TrainerBrowser and ns.TrainerBrowser.Refresh then ns.TrainerBrowser.Refresh() end
-        if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
+        if ns.VendorReady then ns.VendorReady.Changed()
+        elseif ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
     end
     api.Npc = function()
         local inside, kind = IsInInstance()
@@ -386,6 +401,12 @@ function Obs.DefaultAPI()
     end
     -- Goods that belong to the professions of the catalogue (reagents and the like). Everything else a merchant sells
     -- is left alone, and a merchant without such goods is not recorded for them.
+    api.MerchantSide = function()
+        local group = call(UnitFactionGroup, 'npc')
+        if group ~= nil and not public(group, 'string') then return end
+        local exists, friendly = call(UnitExists, 'npc'), call(UnitIsFriend, 'player', 'npc')
+        return Obs.SideOf(group, public(exists, 'boolean') and exists or nil, public(friendly, 'boolean') and friendly or nil)
+    end
     api.MerchantGoods = function()
         local result = {}
         local count = call(GetMerchantNumItems)

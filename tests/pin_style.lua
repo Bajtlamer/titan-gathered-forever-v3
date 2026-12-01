@@ -115,3 +115,24 @@ assert(not lines:find('1206',1,true) and not lines:find('818',1,true),'Unrelated
 local unknown=table.concat(ns.PinStyle.HistoryLines({kind='Mining',itemID=999,mapID=1,count=1}),'\n')
 assert(unknown:find('n/a',1,true),'Unobserved drop rates need explicit unknown evidence')
 print('PASS mining pin drop lists, complete counts, partial exclusion and source isolation')
+
+-- The skill a gathering spot needs, from the Classic gathering seed, against the character's skill.
+ns.Style = {}
+dofile('tests/style_stub.lua')(ns.Style)
+ns.Style.red = 'red'
+ns.GatherSeed = { items = { [10620] = { { 245, 'Small Thorium Vein' }, { 275, 'Rich Thorium Vein' } }, [2447] = { { 0, 'Peacebloom' } } } }
+local skills = { Mining = 250 }
+ns.NpcSources = { Skills = function() return skills end }
+local need = ns.PinStyle.SkillLines({ kind = 'Mining', itemID = 10620 })
+assert(need[1] == '|cgoldRequires Mining |r|cgreen245|r|cgold (Small Thorium Vein), |r|cred275|r|cgold (Rich Thorium Vein)|r', need[1])
+assert(need[2] == '|cgoldYour Mining: |r|cwhite250|r|cgold. Classic data.|r', need[2])
+need = ns.PinStyle.SkillLines({ kind = 'Herbs', itemID = 2447 })
+assert(need[1] == '|cgoldRequires Herbalism |r|cred1|r|cgold (Peacebloom)|r', need[1])        -- no minimum is 1; without Herbalism: red
+assert(need[2] == '|cgoldYour Herbalism: |r|cwhite0|r|cgold. Classic data.|r', need[2])
+skills = nil                                                                                   -- skills unreadable: no colors
+need = ns.PinStyle.SkillLines({ kind = 'Mining', itemID = 10620 })
+assert(need[1]:find('|cwhite245|r', 1, true) and #need == 2 and need[2] == '|cgoldClassic data.|r', table.concat(need, ' / '))
+assert(#ns.PinStyle.SkillLines({ kind = 'Mining', itemID = 999 }) == 0)                       -- not in the seed: nothing
+assert(#ns.PinStyle.SkillLines({ kind = 'Skinning', itemID = 10620 }) == 0)
+assert(#ns.PinStyle.SkillLines({ kind = 'PvP' }) == 0)
+print('PASS gathering spot skill lines')

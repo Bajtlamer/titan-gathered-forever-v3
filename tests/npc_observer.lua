@@ -47,6 +47,13 @@ test('trainer window stores the dominant profession and its services', function(
     eq(ns.invalidated, 1)
 end)
 
+test('the trainer side is saved with its services, as for a merchant', function()
+    local ns, observer = fresh({ MerchantSide = function() return 'Alliance' end, TrainerServices = function() return {
+        { name = 'Journeyman Cook', cost = 500, skillName = 'Cooking', skillRank = 50 } } end })
+    observer:TrainerShown()
+    eq(ns.db.npcs[3167].side, 'Alliance')
+end)
+
 test('class trainers and disabled recording store nothing', function()
     local ns, observer = fresh({ TrainerServices = function() return { { name = 'Heal', cost = 10 } } end })
     observer:TrainerShown()
@@ -104,6 +111,24 @@ test('merchant goods are read per stack, money only, and recorded without any re
     price, stack, available, extended = ns.NpcObserver.GoodsInfo({ price = 100, stackCount = 0, numAvailable = -1, hasExtendedCost = true })
     eq(price, nil); eq(stack, 1); eq(available, nil); eq(extended, true)   -- unlimited stock, no usable money price
     eq(ns.NpcObserver.GoodsInfo(nil), nil)
+end)
+
+test('the merchant side is saved with the goods and an unreadable side is not guessed', function()
+    local side = 'Horde'
+    local ns, observer = fresh({ MerchantSide = function() return side end,
+        MerchantGoods = function() return { { itemID = 2320, price = 10, stack = 1 } } end })
+    observer:MerchantShown()
+    eq(ns.db.npcs[3167].side, 'Horde')
+    ns.db.npcs = {}; side = nil
+    observer:MerchantShown()
+    eq(ns.db.npcs[3167].side, nil)
+end)
+
+test('the side of a merchant unit: its faction group, or neutral when it has none and is friendly', function()
+    local ns = fresh()
+    local S = ns.NpcObserver.SideOf
+    eq(S('Alliance', true, true), 'Alliance'); eq(S('Horde', true, false), 'Horde'); eq(S('Neutral', true, true), 'Neutral')
+    eq(S(nil, true, true), 'Neutral'); eq(S(nil, true, false), nil); eq(S(nil, false, true), nil)
 end)
 
 test('a merchant with neither recipes nor goods of the professions is not recorded', function()

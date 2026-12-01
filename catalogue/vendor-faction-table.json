@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source": "https://wago.tools/db2/FactionTemplate/csv?build=1.15.9.70576",
+  "product": "wow_classic_era",
+  "build": "1.15.9.70576",
+  "retrieved": "2026-12-01",
+  "tables": {
+    "FactionTemplate": "9dfeedd9b266ff0fd900af7e2974b48cbec545b55a3692d317aeba3511c81151"
+  },
+  "note": "FactionTemplate table of the Classic Era client: which side can trade with a vendor (FactionGroup and EnemyGroup bits: 1 player, 2 Alliance, 4 Horde). The CSV file is not committed."
+}
