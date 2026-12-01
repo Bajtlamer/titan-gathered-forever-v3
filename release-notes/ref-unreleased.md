@@ -4,6 +4,13 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Minimap tracking tooltip hook removed, 0.6.52
+
+### Fixed
+
+- Hovering a tracked herb or ore on the minimap raised a Lua error in GatherTooltip.lua ("attempt to index local 'text' (a secret string value, while execution tainted by 'TitanGatheredForever')"). WoW Forever fills the minimap tooltip through a protected path (GameTooltip:SetMinimapMouseover) and the node name is a secret value that an addon may not read, so the skill line of 0.6.49 to 0.6.51 could never work there. The hook and GatherTooltip.lua are removed; the required skill stays in the tooltips of the addon's own ore and herb spots (0.6.48).
+- The vendor-ready label on the profession window rows (0.6.47) no longer computes with the width of the recipe name, and the row tooltip no longer reads the name text, unless they are public values: both can be secret.
+
 ## Minimap tooltip from any minimap frame, 0.6.51
 
 ### Fixed

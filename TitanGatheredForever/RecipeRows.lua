@@ -43,11 +43,13 @@ function Rows.Decorate(frame)
     end
     if ready and ready.after then
         label:ClearAllPoints()
+        -- the game's text and its width can be secret values: never computed with unless public
         local count, name = frame.Count, frame.Label
+        local width = name and name.GetStringWidth and name:GetStringWidth()
         if count and count.IsShown and count:IsShown() then
             label:SetPoint('LEFT', count, 'RIGHT', 3, 0)
-        elseif name and name.GetStringWidth then
-            label:SetPoint('LEFT', name, 'LEFT', name:GetStringWidth() + 4, 0)
+        elseif ns.IsPublic(width) and type(width) == 'number' then
+            label:SetPoint('LEFT', name, 'LEFT', width + 4, 0)
         else
             label:SetPoint('RIGHT', frame, 'RIGHT', -4, 0)
         end
@@ -67,7 +69,7 @@ function Rows.OnEnter(frame)
         if GameTooltip:IsShown() and GameTooltip:GetOwner() then return end   -- another frame's tooltip: left alone
         GameTooltip:SetOwner(frame, 'ANCHOR_RIGHT')
         local name = frame.Label and frame.Label.GetText and frame.Label:GetText()
-        if name then GameTooltip:AddLine(name) end
+        if ns.IsPublic(name) and type(name) == 'string' then GameTooltip:AddLine(name) end
         Rows.ownTooltip = frame
     end
     ns.VendorReady.TooltipSection(GameTooltip, ready)

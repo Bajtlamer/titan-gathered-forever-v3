@@ -133,6 +133,28 @@ test('the vendor section gets a tooltip of its own when the game shows none for 
     a.hooked.OnEnter(a); a.hooked.OnLeave(a); eq(tip.shown, true)
 end)
 
+test('a secret name width or name text is never used: the label goes to the row edge, the tooltip has no title', function()
+    local SECRET = setmetatable({}, { __tostring = function() return 'secret' end })
+    local ns, R = fresh({ [11] = { now = 0, after = 4 } })
+    ns.IsPublic = function(value) return value ~= SECRET end
+    local a = row(11)
+    a.Count.shown = false
+    a.Label.GetStringWidth = function() return SECRET end
+    a.Label.GetText = function() return SECRET end
+    R.Decorate(a)
+    eq(a.tgfVendor.point[1], 'RIGHT')
+    local tip = { lines = {} }
+    function tip:IsOwned() return false end
+    function tip:GetOwner() return nil end
+    function tip:IsShown() return false end
+    function tip:SetOwner(o) self.owner = o end
+    function tip:AddLine(t) self.lines[#self.lines + 1] = t end
+    function tip:Show() end
+    GameTooltip = tip
+    a.hooked.OnEnter(a)
+    eq(#tip.lines, 0); eq(tip.section, 4)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
