@@ -87,10 +87,26 @@ test('a missing reagent that no vendor sells blocks the number', function()
     eq(V.Recipe({ { CLOTH, 2 }, { THREAD, 1 }, { DYE, 1 } }, bags({ [CLOTH] = 10 }), 'Alliance', false).after, nil)
 end)
 
-test('the bank counts when asked, and a missing price leaves the cost unknown', function()
+test('the bank always counts: what to take from it and what is left to buy; a missing price leaves the cost unknown', function()
     local _, V = fresh({ [1] = { name = 'T', side = 'Alliance', goods = { { itemID = THREAD, stack = 1 } } } })
-    local r = V.Recipe(reagents, bags({ [CLOTH] = 2 }, nil, { [CLOTH] = 4, [THREAD] = 1 }), 'Alliance', true)
-    eq(r.now, 1); eq(r.after, 3); eq(r.buy[1].have, 1); eq(r.buy[1].need, 2); eq(r.cost, nil)
+    local r = V.Recipe(reagents, bags({ [CLOTH] = 2 }, nil, { [CLOTH] = 4, [THREAD] = 1 }), 'Alliance')
+    eq(r.now, 0)                                                     -- the game's own count: the bags only
+    eq(r.after, 3)                                                   -- six cloth in bags and bank
+    eq(#r.take, 2); eq(r.take[1].itemID, CLOTH); eq(r.take[1].take, 4); eq(r.take[2].itemID, THREAD); eq(r.take[2].take, 1)
+    eq(#r.buy, 1); eq(r.buy[1].itemID, THREAD); eq(r.buy[1].need, 2); eq(r.cost, nil)
+end)
+
+test('everything in bags and bank: craftable after a bank trip, nothing to buy', function()
+    local _, V = fresh(alliance)
+    local r = V.Recipe(reagents, bags({}, nil, { [CLOTH] = 4, [THREAD] = 5 }), 'Alliance')
+    eq(r.now, 0); eq(r.after, 2); eq(#r.buy, 0); eq(#r.take, 2); eq(r.take[1].take, 4); eq(r.take[2].take, 2)
+    eq(r.cost, 0)
+end)
+
+test('a reagent no vendor sells, missing from bags and bank, still blocks the number', function()
+    local _, V = fresh(alliance)
+    eq(V.Recipe({ { CLOTH, 2 }, { THREAD, 1 }, { DYE, 1 } }, bags({ [CLOTH] = 10 }, nil, { [CLOTH] = 4 }), 'Alliance').after, nil)
+    eq(V.Recipe({ { CLOTH, 2 }, { THREAD, 1 }, { DYE, 1 } }, bags({ [CLOTH] = 10 }, nil, { [DYE] = 3 }), 'Alliance').after, 3)
 end)
 
 test('the index counts learned recipes ready after a vendor trip and is dropped on invalidate', function()
@@ -120,11 +136,13 @@ test('the tooltip section lists what to buy with prices, the source and the tota
         AddDoubleLine = function(_, left, right) lines[#lines + 1] = left .. ' | ' .. right end }
     V.TooltipSection(tip, V.Recipe(reagents, bags({ [CLOTH] = 10 }, nil, { [THREAD] = 2 }), 'Alliance', false))
     local text = table.concat(lines, '\n')
-    assert(text:find('Buy from a vendor', 1, true), text)
+    assert(text:find('buy from a vendor', 1, true), text)
     assert(text:find('Item 2320', 1, true) and text:find('5', 1, true), text)
     assert(text:find('price unknown', 1, true) and not text:find('12c', 1, true), text)   -- no Classic price
     assert(text:find('Classic data', 1, true), text)
-    assert(text:find('|cwhite2|r|cgold in the bank|r', 1, true), text)    -- the number is data, the words a label
+    assert(text:find('Take from the bank', 1, true), text)
+    assert(text:find('Item 2320 | |cgold x|r|cwhite2|r', 1, true) or text:find('Item 2320|cgold x|r|cwhite2|r', 1, true), text)
+    assert(text:find('|cgold x|r|cwhite3|r', 1, true), text)              -- five crafts: two from the bank, three to buy
     lines = {}
     _, V = fresh(alliance)
     V.TooltipSection(tip, V.Recipe(reagents, bags({ [CLOTH] = 10 }), 'Alliance', false))

@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Vendor-ready recipes count the bank, 0.6.62
+
+### Changed
+
+- Vendor-ready recipes (the +n in the profession window, the Craft column and filter of Crafting profit, the Vendor-ready button) count the materials in the bank as well as in the bags: a recipe is ready when bags and bank hold every material no vendor sells and the rest can be bought from a vendor, or nothing at all is missing. The tooltip lists what to take from the bank, then what to buy (the bank amounts are no longer bought). The game's own count stays the bags only.
+
 ## Sell to vendor marks in the bags, 0.6.61
 
 ### Added

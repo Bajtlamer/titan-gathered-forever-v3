@@ -54,10 +54,12 @@ function VendorReady.ReadSold(itemID, side)
     end
 end
 
--- reagents: { { itemID, perCraft }, ... }. Returns { now, after, buy, cost, estimated }; now is nil when the bags are
--- unknown, after is nil unless more crafts become possible by buying only vendor goods.
-function VendorReady.Recipe(reagents, inventory, side, useBank)
-    local result = { buy = {} }
+-- reagents: { { itemID, perCraft }, ... }. Returns { now, after, take, buy, cost, estimated }. now is the game's own
+-- count (the bags; nil when they are unknown). after is set when more crafts become possible with what is in the bags
+-- and the bank plus goods a vendor sells: take lists what to fetch from the bank ({ itemID, perCraft, take }), buy what
+-- to buy ({ itemID, perCraft, have, need, unit, source, vendor }). A bank never seen counts as empty.
+function VendorReady.Recipe(reagents, inventory, side)
+    local result = { buy = {}, take = {} }
     if type(reagents) ~= 'table' or #reagents == 0 or not inventory then return result end
     local rows, now, limit, anyOther = {}, math.huge, math.huge, false
     for _, reagent in ipairs(reagents) do
@@ -68,27 +70,27 @@ function VendorReady.Recipe(reagents, inventory, side, useBank)
             return result
         end
         local bank = type(count.bank) == 'number' and count.bank or 0
-        local have = count.bags + (useBank and bank or 0)
-        local crafts = math.floor(have / perCraft)
-        now = math.min(now, crafts)
+        now = math.min(now, math.floor(count.bags / perCraft))
         local sold = VendorReady.Sold(itemID, side)
-        rows[#rows + 1] = { itemID = itemID, perCraft = perCraft, have = have, bank = not useBank and bank or 0,
-            crafts = crafts, sold = sold }
-        if not sold then anyOther = true; limit = math.min(limit, crafts) end
+        rows[#rows + 1] = { itemID = itemID, perCraft = perCraft, bags = count.bags, bank = bank, sold = sold }
+        if not sold then anyOther = true; limit = math.min(limit, math.floor((count.bags + bank) / perCraft)) end
     end
     result.now = now
     if not anyOther or limit <= now then return result end
-    -- Every reagent short for `limit` crafts must be vendor-sold; the others were the limit, so they are not short.
+    -- The reagents no vendor sells set the limit from bags and bank; the vendor goods fill the rest.
     local cost, estimated = 0, false
     for _, row in ipairs(rows) do
-        local need = math.max(0, limit * row.perCraft - row.have)
+        local needed = limit * row.perCraft
+        local take = math.min(row.bank, math.max(0, needed - row.bags))
+        if take > 0 then result.take[#result.take + 1] = { itemID = row.itemID, perCraft = row.perCraft, take = take } end
+        local need = math.max(0, needed - row.bags - row.bank)
         if need > 0 then
-            if not row.sold then return result end
+            if not row.sold then return { buy = {}, take = {}, now = now } end
             local unit = row.sold.unit
             if cost and unit then cost = cost + need * unit else cost = nil end
             if row.sold.source == 'classic' then estimated = true end
-            result.buy[#result.buy + 1] = { itemID = row.itemID, perCraft = row.perCraft, have = row.have, need = need,
-                bank = row.bank, unit = unit, source = row.sold.source, vendor = row.sold.vendor }
+            result.buy[#result.buy + 1] = { itemID = row.itemID, perCraft = row.perCraft, have = row.bags + row.bank,
+                need = need, unit = unit, source = row.sold.source, vendor = row.sold.vendor }
         end
     end
     result.after, result.estimated = limit, estimated
@@ -125,7 +127,7 @@ function VendorReady.Index(character, kind)
         local function consider(recipeID, recipe)
             if kind and recipe[2] ~= kind then return end
             if ns.Profit.Learned(character, recipe[2], recipeID, ns.Profit.Name(recipeID, recipe[1]), skills or false) ~= true then return end
-            index[recipeID] = VendorReady.Recipe(recipe[3], inventory, side, false)
+            index[recipeID] = VendorReady.Recipe(recipe[3], inventory, side)
         end
         for recipeID, recipe in pairs(ns.Catalog.Book()) do consider(recipeID, recipe) end
         for recipeID, recipe in pairs(ns.Catalog.ExtraRecipes()) do consider(recipeID, recipe) end
@@ -144,27 +146,34 @@ function VendorReady.Count(character, kind)
     return count
 end
 
--- The tooltip section of a recipe ready after a vendor trip.
+-- The tooltip section of a recipe ready after a bank and vendor trip: what to take from the bank, then what to buy.
 function VendorReady.TooltipSection(tooltip, result)
     if not tooltip or not result or not result.after then return end
     local Style = ns.Style
+    local crafts = Style.Label(' for ') .. Style.Value(result.after) .. Style.Label(result.after == 1 and ' craft' or ' crafts')
     tooltip:AddLine(' ')
-    tooltip:AddLine(Style.Label('Buy from a vendor') .. Style.Label(' for ') .. Style.Value(result.after)
-        .. Style.Label(result.after == 1 and ' craft' or ' crafts'))
+    if #(result.take or {}) > 0 then
+        tooltip:AddLine(Style.Label('Take from the bank') .. crafts)
+        for _, row in ipairs(result.take) do
+            tooltip:AddLine(Style.ItemLabel(row.itemID) .. Style.Label(' x') .. Style.Value(row.take))
+        end
+        if #result.buy > 0 then tooltip:AddLine(Style.Label('Then buy from a vendor')) end
+    elseif #result.buy > 0 then
+        tooltip:AddLine(Style.Label('Buy from a vendor') .. crafts)
+    end
     for _, row in ipairs(result.buy) do
         local price = row.unit and (ns.Economy.Coin(math.max(1, math.floor(row.unit + 0.5))) .. Style.Label(' each'))
             or Style.Label('price unknown')
         tooltip:AddDoubleLine(Style.ItemLabel(row.itemID) .. Style.Label(' x') .. Style.Value(row.need), price)
-        -- the vendor, the zone and the bank amount are data (white), the rest a label (gold)
+        -- the vendor and the zone are data (white), the rest a label (gold)
         local notes = {}
         if row.vendor then
             notes[#notes + 1] = Style.Value(row.vendor.name .. (row.vendor.zone and (', ' .. row.vendor.zone) or ''))
         end
         if row.source == 'classic' then notes[#notes + 1] = Style.Label('Classic data') end
-        if row.bank and row.bank > 0 then notes[#notes + 1] = Style.Value(row.bank) .. Style.Label(' in the bank') end
         if #notes > 0 then tooltip:AddLine('   ' .. table.concat(notes, Style.Label(' / '))) end
     end
-    if result.cost then
+    if #result.buy > 0 and result.cost then
         tooltip:AddDoubleLine(Style.Label('Total'), ns.Economy.Coin(result.cost)
             .. (result.estimated and Style.Label(' (estimate)') or ''))
     end
