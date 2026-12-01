@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Release 0.6.46 (2026-12-01; Discovery 0.1.10): the game's quest tracker (ObjectiveTrackerFrame) no longer shows over the Quests tracker in combat: hiding it is blocked there, so it is made invisible (alpha 0) at once and hidden after the fight. Not yet seen in game. Versioned notes: [release-notes/ref-0.6.46.md](release-notes/ref-0.6.46.md).
+
 Release 0.6.45 (2026-11-30; Discovery 0.1.10): chests and locks picked (Chests.lua, ns.db.chests): place, object, spell, Lockpicking before and gained, loot and money, the Journal view Chests and chest map pins; lock requirements from a Classic lock seed (Data/LockSeed.lua). Seen in game: 20 openings, Pick Lock 1804 on chests, the object named by UNIT_SPELLCAST_SENT, skill gains 95 to 110; the object tooltip has no lock line on WoW Forever. Not yet seen: a lockbox picked in the bags. Versioned notes: [release-notes/ref-0.6.45.md](release-notes/ref-0.6.45.md).
 
 Release 0.6.44 (2026-11-30; Discovery 0.1.10; GitHub, CurseForge 9932778 to 9932791, website 1.4.11 committed, deployment pending; Quests CurseForge file waits for project approval): Discovery compares its observations with a Classic baseline generated from the pinned CMaNGOS dump and the Classic Era client tables (creatures with rank, objects, items with prices, vendor goods, maps and areas), compares automatically when its window opens, and tools/read_discovery.py applies the same rules offline. The Quests module got its minimap icon.

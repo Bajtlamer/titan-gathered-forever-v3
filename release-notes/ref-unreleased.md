@@ -1,8 +1,14 @@
 # Unreleased development updates
 
-Updated 2026-11-30. Versions up to 0.6.45 are published in release-notes/ref-0.6.45.md (0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6.46.md (0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
 
+
+## Game quest tracker hidden in combat, 0.6.46
+
+### Fixed
+
+- The game's own quest tracker (ObjectiveTrackerFrame) appeared over the Quests tracker partway through a fight, when a kill updated a quest objective: hiding it waited for the end of combat because Hide is blocked there. In combat it is now made invisible at once (alpha 0, allowed in combat) and hidden after the fight, its alpha restored; turning off Replace the game's quest tracker restores it. Until the fight ends its quest item buttons can still take clicks where they sit.
 
 ## Chests and locks picked, 0.6.45
 

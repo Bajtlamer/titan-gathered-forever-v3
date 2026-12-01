@@ -421,10 +421,18 @@ function Tracker.ToggleZones()
     Tracker.Draw()
 end
 
--- The game's tracker: hidden while this one replaces it, shown again when it no longer does. Hiding waits for the
--- end of combat.
-local hooked, hidden = {}, {}
+-- The game's tracker: hidden while this one replaces it, shown again when it no longer does. Hide and Show of a frame
+-- with secure children are blocked in combat, so there it only turns invisible (alpha 0, allowed in combat) and is
+-- hidden at the end of combat.
+local hooked, hidden, faded = {}, {}, {}
 function Tracker.Replacing() return Tracker.Enabled() and ns.settings.questTrackerReplace ~= false end
+local function fade(name, frame)
+    if frame.SetAlpha and not faded[name] then faded[name] = true; frame:SetAlpha(0) end
+    Tracker.deferred = true
+end
+local function unfade(name, frame)
+    if faded[name] then faded[name] = nil; if frame.SetAlpha then frame:SetAlpha(1) end end
+end
 function Tracker.ApplyReplace()
     local combat = type(InCombatLockdown) == 'function' and InCombatLockdown()
     for _, name in ipairs(Tracker.GAME_FRAMES) do
@@ -434,20 +442,27 @@ function Tracker.ApplyReplace()
                 hooked[name] = true
                 frame:HookScript('OnShow', function(self)
                     if not Tracker.Replacing() then return end
-                    if type(InCombatLockdown) == 'function' and InCombatLockdown() then Tracker.deferred = true
-                    else self:Hide(); hidden[name] = true end
+                    if type(InCombatLockdown) == 'function' and InCombatLockdown() then fade(name, self)
+                    else self:Hide(); hidden[name] = true; unfade(name, self) end
                 end)
             end
             if Tracker.Replacing() then
-                if combat then Tracker.deferred = true
-                elseif not frame.IsShown or frame:IsShown() then frame:Hide(); hidden[name] = true end
-            elseif hidden[name] then
-                if combat then Tracker.deferred = true
+                if combat then
+                    if not frame.IsShown or frame:IsShown() then fade(name, frame) end
+                elseif not frame.IsShown or frame:IsShown() then frame:Hide(); hidden[name] = true; unfade(name, frame)
+                else unfade(name, frame) end
+            elseif hidden[name] or faded[name] then
+                if combat then
+                    unfade(name, frame)
+                    if hidden[name] then Tracker.deferred = true end
                 else
-                    hidden[name] = nil
-                    frame:Show()
-                    for _, update in ipairs({ 'QuestWatch_Update', 'ObjectiveTracker_Update', 'WatchFrame_Update' }) do
-                        if type(_G[update]) == 'function' then pcall(_G[update]) end
+                    unfade(name, frame)
+                    if hidden[name] then
+                        hidden[name] = nil
+                        frame:Show()
+                        for _, update in ipairs({ 'QuestWatch_Update', 'ObjectiveTracker_Update', 'WatchFrame_Update' }) do
+                            if type(_G[update]) == 'function' then pcall(_G[update]) end
+                        end
                     end
                 end
             end
