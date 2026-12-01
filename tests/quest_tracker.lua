@@ -116,17 +116,25 @@ test("the game's tracker is hidden while replaced, after combat, and shown again
     _G.QuestWatchFrame = frame
     local updated = 0
     _G.QuestWatch_Update = function() updated = updated + 1 end
+    frame.alpha = 1
+    function frame:SetAlpha(a) self.alpha = a end
     combat = true
     T.ApplyReplace()
-    eq(frame.shown, true); eq(T.deferred, true)                      -- not in combat
+    eq(frame.shown, true); eq(T.deferred, true); eq(frame.alpha, 0)  -- in combat only invisible
     combat = false; T.deferred = nil
     T.ApplyReplace()
-    eq(frame.shown, false)
+    eq(frame.shown, false); eq(frame.alpha, 1)
+    combat = true                                                    -- the game shows it mid-fight: invisible at once
+    frame:Show()
+    eq(frame.shown, true); eq(frame.alpha, 0); eq(T.deferred, true)
+    combat = false; T.deferred = nil
+    T.ApplyReplace()
+    eq(frame.shown, false); eq(frame.alpha, 1)
     frame.shown = true; frame.scripts.OnShow(frame)                  -- the game shows it again: hidden again
     eq(frame.shown, false)
     ns.settings.questTrackerReplace = false
     T.ApplyReplace()
-    eq(frame.shown, true); eq(updated, 1)
+    eq(frame.shown, true); eq(updated, 1); eq(frame.alpha, 1)
     _G.QuestWatchFrame, _G.QuestWatch_Update = nil, nil
 end)
 
