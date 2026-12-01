@@ -46,9 +46,9 @@ test('the merchant note asks for a scan without one, and gives the margin and th
     local ns, M = fresh({}, {}, nil)
     eq(strip(M.Note()), 'Sell marks: no auction prices yet. Open the auction house and press Scan to see what sells better to a vendor.')
     ns.db.auction = { at = 8 * 86400 }
-    eq(strip(M.Note(3)), 'Green border: 3 items sell better to a vendor than on the auction house (margin 5 %, auction scan 2 d ago).')
+    eq(strip(M.Note(3)), ' marks 3 items that sell better to a vendor than on the auction house (margin 5 %, auction scan 2 d ago).')
     ns.db.auction = { at = 1 * 86400 }
-    eq(strip(M.Note(1)), 'Green border: 1 item sells better to a vendor than on the auction house (margin 5 %, auction scan 9 d ago, scan again for current prices).')
+    eq(strip(M.Note(1)), ' marks 1 item that sells better to a vendor than on the auction house (margin 5 %, auction scan 9 d ago, scan again for current prices).')
     ns.AuctionScan = nil
     eq(strip(M.Note()), 'Sell marks: no auction prices yet. Open the auction house and press Scan to see what sells better to a vendor.')
 end)
@@ -60,6 +60,7 @@ local function texture()
     function t:SetVertexColor() end
     function t:SetPoint() end
     function t:SetSize() end
+    function t:ClearAllPoints() end
     function t:Show() self.shown = true end
     function t:Hide() self.shown = false end
     return t
@@ -94,6 +95,36 @@ test('while a merchant is open the bag buttons are marked, and closing clears th
     ns.settings.sellMarks = false
     M.MerchantShown(); eq(a.tgfSell.shown, false)
     ContainerFrameCombinedBags, C_Container = nil, nil
+end)
+
+test('Bagnon item buttons get the mark when Bagnon updates them, and lose it when the merchant closes', function()
+    local ns, M = fresh({ [1] = 110, [2] = 120 }, { [1] = 100, [2] = 100 }, 9 * 86400)
+    local function hookTable(target, name, fn)
+        local original = target[name]
+        target[name] = function(...) local a, b, c = original(...); fn(...); return a, b, c end
+    end
+    hooksecurefunc = function(target, name, fn) if type(target) == 'table' then hookTable(target, name, fn) end end
+    Bagnon = { Item = { Update = function() end } }
+    M.Initialize()
+    local function item(itemID, bound)
+        local b = button(0, 1)
+        b.GetBagID = nil
+        function b:GetBag() return 0 end
+        function b:IsVisible() return true end
+        b.info = { itemID = itemID, isBound = bound }
+        return b
+    end
+    local good, other, bound = item(1), item(2), item(1, true)
+    Bagnon.Item.Update(good); eq(good.tgfSell, nil)                    -- no merchant open: nothing
+    M.MerchantShown()
+    eq(good.tgfSell.shown, true); eq(other.tgfSell, nil); eq(bound.tgfSell, nil)   -- known buttons are repainted
+    Bagnon.Item.Update(other); Bagnon.Item.Update(bound)
+    eq(other.tgfSell, nil); eq(bound.tgfSell, nil)
+    good.info = { itemID = 2 }; Bagnon.Item.Update(good); eq(good.tgfSell.shown, false)   -- the slot changed
+    good.info = { itemID = 1 }; Bagnon.Item.Update(good); eq(good.tgfSell.shown, true)
+    eq(M.marked, 1)
+    M.MerchantClosed(); eq(good.tgfSell.shown, false)
+    Bagnon, hooksecurefunc = nil, nil
 end)
 
 test('without a scan nothing is marked and the chat says it once per session', function()

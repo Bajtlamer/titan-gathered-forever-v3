@@ -4,6 +4,16 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Sell marks as an icon, also in Bagnon, 0.6.63
+
+### Changed
+
+- The sell to vendor mark is the addon icon in the top right corner of the bag slot instead of a green border, which ran together with the green quality border of uncommon items. The note under the merchant window shows the same icon.
+
+### Fixed
+
+- The sell marks did not show with Bagnon: they were drawn on the game's own bag frames, which Bagnon replaces. Bagnon's item buttons now get the mark when Bagnon updates them (Bagnon.Item.Update), and are repainted when the merchant window opens or closes.
+
 ## Vendor-ready recipes count the bank, 0.6.62
 
 ### Changed

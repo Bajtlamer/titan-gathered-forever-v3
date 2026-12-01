@@ -1,14 +1,16 @@
 local _, ns = ...
--- While a merchant window is open, a green border marks every bag item that sells better to the vendor: the auction
+-- While a merchant window is open, the addon icon in the top right corner marks every bag item that sells better to
+-- the vendor (the top left corner holds the game's junk coin and upgrade arrow): the auction
 -- house would leave no more after its fee than the vendor pays plus a margin (ns.settings.sellMargin, 5 % by default).
 -- An item without a vendor price, bound, or missing from the last auction scan is not marked: no data, no offer. A line
 -- under the merchant window says what the border means, or asks for an auction scan when there is none. Display only:
--- the option sellMarks hides it. The marks are drawn on the game's own bag buttons; the frames found are logged in
--- ns.db.sellMarksLog for the live check.
-local Marks = { open = false, marked = 0, painted = {} }
+-- the option sellMarks hides it. The marks are drawn on the game's own bag buttons and on Bagnon's (Bagnon.Item.Update);
+-- the frames found are logged in ns.db.sellMarksLog for the live check.
+local Marks = { open = false, marked = 0, painted = {}, lit = {}, bagnon = setmetatable({}, { __mode = 'k' }) }
 ns.SellMarks = Marks
 
 Marks.OLD = 7 * 86400
+Marks.ICON = 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon'
 
 local function enabled() return not (ns.settings and ns.settings.sellMarks == false) end
 
@@ -41,8 +43,8 @@ function Marks.Note(count)
     end
     count = count or 0
     local age = math.max(0, (time and time() or at) - at)
-    local text = Style.Text(Style.green, 'Green border') .. Style.Label(': ') .. Style.Value(count)
-        .. Style.Label(count == 1 and ' item sells' or ' items sell') .. Style.Label(' better to a vendor than on the auction house (margin ')
+    local text = Style.Icon(Marks.ICON) .. Style.Label(' marks ') .. Style.Value(count)
+        .. Style.Label(count == 1 and ' item that sells' or ' items that sell') .. Style.Label(' better to a vendor than on the auction house (margin ')
         .. Style.Value(Marks.Margin() .. ' %') .. Style.Label(', auction scan ') .. Style.Date(ns.AuctionScan.Age(age))
     if age > Marks.OLD then text = text .. Style.Label(', scan again for current prices') end
     return text .. Style.Label(').')
@@ -83,17 +85,23 @@ local function paint(button, on)
     if not border then
         if not on then return end
         border = button:CreateTexture(nil, 'OVERLAY', nil, 7)
-        border:SetTexture('Interface\\Buttons\\UI-ActionButton-Border')
-        border:SetBlendMode('ADD')
-        border:SetVertexColor(0.2, 1, 0.2)
+        border:SetTexture(Marks.ICON)
         local width = button.GetWidth and button:GetWidth()
         width = ns.IsPublic(width) and type(width) == 'number' and width > 0 and width or 37
-        border:SetSize(width * 1.8, width * 1.8)
-        border:SetPoint('CENTER', button, 'CENTER', 0, 0)
+        local size = math.max(12, math.floor(width * 0.4 + 0.5))
+        border:SetSize(size, size)
+        border:SetPoint('TOPRIGHT', button, 'TOPRIGHT', -2, -2)
         button.tgfSell = border
     end
     Marks.painted[button] = true
+    Marks.lit[button] = on or nil
     if on then border:Show() else border:Hide() end
+end
+
+local function count()
+    local n = 0
+    for _ in pairs(Marks.lit) do n = n + 1 end
+    return n
 end
 
 local function clear()
@@ -123,24 +131,55 @@ local function note(text)
     if text then Marks.noteText:SetText(text); Marks.noteText:Show() else Marks.noteText:Hide() end
 end
 
+-- One Bagnon item button: Bagnon keeps what the slot holds in button.info.
+function Marks.Decorate(button)
+    if type(button) ~= 'table' then return end
+    Marks.bagnon[button] = true
+    local on = false
+    if Marks.open and enabled() then
+        local info = button.info
+        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound) or nil
+        on = decision ~= nil and decision.mark
+    end
+    if on or button.tgfSell then paint(button, on) end
+    if Marks.open and enabled() then
+        Marks.marked = count()
+        if not Marks.refreshing then note(Marks.Note(Marks.marked)) end
+    end
+end
+
 function Marks.Refresh()
     if not Marks.open or not enabled() then clear(); note(nil); return end
     local list, names = buttons()
-    local marked = 0
     local api = C_Container and C_Container.GetContainerItemInfo
     for _, entry in ipairs(list) do
         local info = api and api(entry.bag, entry.slot)
         local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound) or nil
         local on = decision ~= nil and decision.mark
-        if on then marked = marked + 1 end
         if on or entry.button.tgfSell then paint(entry.button, on) end
     end
-    Marks.marked = marked
-    log(names, #list, marked)
-    note(Marks.Note(marked))
+    Marks.refreshing = true
+    local bagnon = 0
+    for button in pairs(Marks.bagnon) do
+        if not button.IsVisible or button:IsVisible() then bagnon = bagnon + 1; Marks.Decorate(button)
+        elseif button.tgfSell then paint(button, false) end
+    end
+    Marks.refreshing = nil
+    Marks.marked = count()
+    if bagnon > 0 then names = (names ~= '' and (names .. ',') or '') .. 'Bagnon' end
+    log(names, #list + bagnon, Marks.marked)
+    note(Marks.Note(Marks.marked))
+end
+
+local function hookBagnon()
+    local item = _G.Bagnon and _G.Bagnon.Item
+    if Marks.bagnonHooked or type(item) ~= 'table' or type(item.Update) ~= 'function' or not hooksecurefunc then return end
+    Marks.bagnonHooked = true
+    hooksecurefunc(item, 'Update', function(button) pcall(Marks.Decorate, button) end)
 end
 
 function Marks.MerchantShown()
+    hookBagnon()
     Marks.open = true
     if enabled() and not scannedAt() and not Marks.told then
         Marks.told = true
@@ -167,6 +206,7 @@ function Marks.Initialize()
     end
     hook(_G.ContainerFrameCombinedBags)
     for index = 1, 13 do hook(_G['ContainerFrame' .. index]) end
+    hookBagnon()
     if hooksecurefunc and _G.ContainerFrame_Update then
         hooksecurefunc('ContainerFrame_Update', function() if Marks.open then Marks.Refresh() end end)
     end
