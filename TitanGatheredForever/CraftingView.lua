@@ -120,6 +120,43 @@ function View.CountsLine(plan)
         line = line .. '   ' .. Style.Label('Missing at auction: ') .. ns.Economy.Coin(total)
             .. (priced < missing and Style.Text(Style.gray, string.format(' (%d of %d priced)', priced, missing)) or '')
     end
+    local vendor = View.VendorLine(plan)
+    if vendor then line = line .. '   ' .. vendor end
+    return line
+end
+
+-- What to buy from a vendor for the planned crafts, when the goods a vendor sells are what is missing: the crafts are
+-- capped by the other materials (counted as the window counts them), and every short reagent must be vendor-sold.
+function View.VendorLine(plan)
+    local V = ns.VendorReady
+    if not V or not plan or plan.error or not plan.rows or #plan.rows == 0 then return nil end
+    local side = V.Side()
+    local limit, sold = math.huge, {}
+    for _, row in ipairs(plan.rows) do
+        sold[row.itemID] = V.Sold(row.itemID, side)
+        if not sold[row.itemID] then limit = math.min(limit, math.floor(row.available / row.perOperation)) end
+    end
+    local crafts = math.min(plan.operations, limit)
+    if crafts < 1 then return nil end
+    local Style, parts, total, estimated = ns.Style, {}, 0, false
+    for _, row in ipairs(plan.rows) do
+        local need = math.max(0, crafts * row.perOperation - row.available)
+        if need > 0 then
+            local item = sold[row.itemID]
+            if not item then return nil end
+            if total and item.unit then total = total + need * item.unit else total = nil end
+            if item.source == 'classic' then estimated = true end
+            parts[#parts + 1] = Style.Value((ns.ItemName and ns.ItemName(row.itemID) or ('Item ' .. row.itemID)) .. ' x' .. need)
+        end
+    end
+    if #parts == 0 then return nil end
+    local line = Style.Label('Buy from vendor: ') .. table.concat(parts, Style.Label(', '))
+    if total then
+        line = line .. Style.Label(' for ') .. ns.Economy.Coin(math.floor(total + 0.5)) .. (estimated and Style.Label(' (estimate)') or '')
+    end
+    if crafts < plan.operations then
+        line = line .. Style.Label(string.format(' (only %d crafts possible with your other materials)', crafts))
+    end
     return line
 end
 
