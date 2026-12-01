@@ -137,6 +137,19 @@ test('without a recipe book or prices the list is empty or unpriced, never inven
     eq(ns.Profit.Name(7, 0), 'Recipe 7')
 end)
 
+test('the craft filter keeps craftable or vendor-ready recipes and the rows carry both numbers', function()
+    local ns = fresh()
+    ns.VendorReady = { Index = function() return { [101] = { now = 0, after = 14 }, [102] = { now = 3 }, [103] = { now = 0 } } end }
+    local function ids(rows) local list = {} for _, r in ipairs(rows) do list[#list + 1] = r.recipeID end table.sort(list) return table.concat(list, ',') end
+    eq(ids(ns.Profit.Rows('C1', {})), '101,102,103')
+    eq(ids(ns.Profit.Rows('C1', { craft = 'craftable' })), '101,102')
+    eq(ids(ns.Profit.Rows('C1', { craft = 'vendor' })), '101')
+    local rows = ns.Profit.Rows('C1', { craft = 'vendor' })
+    eq(rows[1].now, 0); eq(rows[1].after, 14); eq(rows[1].vendor.after, 14)
+    ns.VendorReady = nil
+    eq(ids(ns.Profit.Rows('C1', { craft = 'craftable' })), '')        -- without the calculation nothing is claimed
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

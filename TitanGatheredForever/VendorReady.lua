@@ -140,6 +140,7 @@ if CreateFrame then
     end
     events:SetScript('OnEvent', function()
         VendorReady.Invalidate()
-        if VendorReady.OnChange then VendorReady.OnChange() end
+        if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
+        if ns.RecipeRows and ns.RecipeRows.Refresh then ns.RecipeRows.Refresh() end
     end)
 end

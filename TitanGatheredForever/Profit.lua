@@ -60,7 +60,8 @@ function Profit.Thin(product, minAuctions)
     return product.best == 'auction' and product.auction ~= nil and (product.auction.n or 0) < minAuctions
 end
 
--- Rows for the profit list. options: mine (only recipes the character has learned), kind (one profession),
+-- Rows for the profit list. options: mine (only recipes the character has learned), kind (one profession), craft
+-- ('craftable': the bags allow a craft now or after a vendor trip; 'vendor': only after a vendor trip),
 -- search (text in the name or the profession), minAuctions (hide the thin markets). Returns the rows, best first, and
 -- a table with the professions that were never read for the character (their recipes cannot be told apart), the number
 -- of recipes looked at and the number of rows hidden as thin markets.
@@ -69,6 +70,8 @@ function Profit.Rows(character, options)
     local rows, unread, unreadSet, looked, thinHidden = {}, {}, {}, 0, 0
     if not ns.Catalog then return rows, { unread = unread, looked = 0, thinHidden = 0 } end
     local needle = options.search and options.search ~= '' and options.search:lower() or nil
+    -- How many crafts the bags allow now and after a vendor trip, for the learned recipes (VendorReady).
+    local craft = ns.VendorReady and ns.VendorReady.Index(character) or {}
     -- recipe: { product, kind, { { item, quantity }, ... }, label }; the kind is the module id of the profession.
     local function consider(recipeID, recipe, fromWindow)
         local productID, kind, pairsList, profession = recipe[1], recipe[2], recipe[3], recipe[4]
@@ -82,6 +85,9 @@ function Profit.Rows(character, options)
             if learned ~= true then return end
         end
         if needle and not (name:lower():find(needle, 1, true) or profession:lower():find(needle, 1, true)) then return end
+        local ready = craft[recipeID]
+        if options.craft == 'craftable' and not (ready and ((ready.now or 0) > 0 or ready.after)) then return end
+        if options.craft == 'vendor' and not (ready and ready.after) then return end
         local reagents = {}
         for index, reagent in ipairs(pairsList) do reagents[index] = { itemID = reagent[1], perOperation = reagent[2] } end
         local low, high, assumed = Profit.Makes(recipeID)
@@ -92,7 +98,7 @@ function Profit.Rows(character, options)
         else
             rows[#rows + 1] = { recipeID = recipeID, name = name, profession = profession, kind = kind, productID = productID,
                 product = product, profit = product and product.profit, assumed = assumed, learned = learned,
-                fromWindow = fromWindow or nil }
+                fromWindow = fromWindow or nil, now = ready and ready.now, after = ready and ready.after, vendor = ready }
         end
     end
     for recipeID, recipe in pairs(ns.Catalog.Book()) do consider(recipeID, recipe, false) end

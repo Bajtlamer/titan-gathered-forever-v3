@@ -207,6 +207,26 @@ test('the tab strip has the profit tab and opens this window', function()
     ns.Nav.Open('profit'); assert(ns.ProfitBrowser.window)
 end)
 
+test('the craft cell shows the crafts now and, in gold, the crafts after a vendor trip; it sorts by the higher', function()
+    local ns = newNs()
+    local B = ns.ProfitBrowser
+    local rows = ns.Profit.Rows('C1', {})
+    local row = rows[1]
+    eq(B.Cells(row)[9], '<gray>-</>'); eq(B.SortValue(row, 9), nil)
+    row.now = 3; eq(B.Cells(row)[9], '3'); eq(B.SortValue(row, 9), 3)
+    row.now, row.after = 0, 14; eq(B.Cells(row)[9], '0 <gold>(14)</>'); eq(B.SortValue(row, 9), 14)
+end)
+
+test('the vendor-ready list opens on one profession, learned recipes, vendor-ready only', function()
+    local ns = newNs()
+    installFrames()
+    ns.VendorReady = { Index = function() return { [101] = { now = 0, after = 4 }, [103] = { now = 0, after = 2 } } end }
+    local B = ns.ProfitBrowser
+    B.searchText = 'zzz'
+    B.ShowVendorReady('Alchemy')
+    eq(B.mine, true); eq(B.kind, 'Alchemy'); eq(B.craft, 'vendor'); eq(B.searchText, nil)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
