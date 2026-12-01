@@ -2,7 +2,8 @@ local _, ns = ...
 -- The vendor-ready numbers in the game's profession window: a gold +n on each recipe row whose crafts become possible
 -- by buying only goods a vendor sells (n is the number of crafts the purchase adds to the game's count), the vendor section in the row's
 -- tooltip, and a "Vendor-ready: n" button in the window header that opens those recipes in the Crafting profit tab.
--- Only our own label is added to a row; the game's text and list are never changed. Display only: the switches
+-- A soft green or gold band marks the rows craftable now or after a vendor trip (Rows.Band).
+-- Only our own label and band are added to a row; the game's text and list are never changed. Display only: the switches
 -- vendorReadyRows and vendorReadyButton hide it.
 local Rows = {}
 ns.RecipeRows = Rows
@@ -31,6 +32,7 @@ function Rows.Decorate(frame)
     local recipeID = ns.ProfessionButton and ns.ProfessionButton.RecipeOf(frame)
     frame.tgfRecipeID = recipeID
     local ready = ns.settings and ns.settings.vendorReadyRows ~= false and result(recipeID)
+    Rows.Band(frame, ready)
     local label = frame.tgfVendor
     if not label then
         if not (ready and ready.after) then return end
@@ -60,6 +62,21 @@ function Rows.Decorate(frame)
     else
         label:Hide()
     end
+end
+
+-- A soft band under the row: green when the bags allow a craft now, gold when a vendor trip would, as in Crafting
+-- profit. It lies in the background layer, so the name keeps the game's difficulty colour. The frame is reused while
+-- scrolling, so a row without a band clears the one it had.
+function Rows.Band(frame, ready)
+    local Browser = ns.ProfitBrowser
+    if not (Browser and Browser.Band and Browser.PaintBand) then return end
+    local kind = ready and Browser.Band(ready) or nil
+    if not frame.band then
+        if not kind or not frame.CreateTexture then return end
+        frame.band = frame:CreateTexture(nil, 'BACKGROUND', nil, -8)
+        frame.band:SetAllPoints(frame)
+    end
+    Browser.PaintBand(frame, kind)
 end
 
 -- After the game's own tooltip of the row: what to buy. The game shows a row tooltip only for some rows (a name cut

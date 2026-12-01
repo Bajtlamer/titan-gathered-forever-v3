@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Craftable rows marked in the profession window, 0.6.57
+
+### Changed
+
+- The recipe rows of the game's profession window get the same soft background bands as Crafting profit: green when the bags allow a craft now, gold when only a vendor trip is missing. The band lies under the text, so the recipe name keeps the game's difficulty colour; a row frame the list reuses while scrolling drops its band. The option Show vendor-ready numbers and craftable rows in the profession window hides both the +n and the bands.
+
 ## Craftable recipes stand out in Crafting profit, 0.6.56
 
 ### Changed

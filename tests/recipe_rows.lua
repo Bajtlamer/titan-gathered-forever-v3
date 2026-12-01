@@ -20,6 +20,10 @@ local function row(recipeID)
     local f = { hooked = {} }
     f.Label, f.Count = fontString(), fontString()
     function f:CreateFontString() local s = fontString(); self.created = (self.created or 0) + 1; return s end
+    function f:CreateTexture() local t = fontString(); self.textures = (self.textures or 0) + 1
+        function t:SetAllPoints() end
+        function t:SetDrawLayer() end
+        return t end
     function f:HookScript(name, fn) self.hooked[name] = fn end
     if recipeID then
         function f:GetElementData() return { GetData = function() return { recipeInfo = { recipeID = recipeID } } end } end
@@ -36,7 +40,9 @@ local function fresh(index)
     ns.VendorReady = { Index = function() return index end,
         Count = function(_, kind) local n = 0 for _, r in pairs(index) do if r.after then n = n + 1 end end return n end,
         TooltipSection = function(tip, result) tip.section = result.after end }
-    ns.ProfitBrowser = { ShowVendorReady = function(kind) ns.opened = kind end }
+    ns.ProfitBrowser = { ShowVendorReady = function(kind) ns.opened = kind end,
+        Band = function(r) return r and (r.now or 0) > 0 and 'craftable' or (r and r.after and 'vendor') or nil end,
+        PaintBand = function(holder, kind) holder.bandKind = kind; if holder.band then holder.band.shown = kind ~= nil end end }
     assert(loadfile('TitanGatheredForever/ProfessionButton.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeRows.lua'))('TitanGatheredForever', ns)
     return ns, ns.RecipeRows
@@ -51,6 +57,19 @@ test('a vendor-ready recipe row gets a gold number of crafts after the vendor tr
     R.Decorate(a); eq(a.created, 1)                                   -- the label is made once per row frame
     index[11] = { now = 1, after = 5 }; R.Decorate(a); eq(a.tgfVendor.text, '<gold>+4</>')   -- the crafts the vendor trip adds
     ns.settings.vendorReadyRows = false; R.Decorate(a); eq(a.tgfVendor.shown, false)
+end)
+
+test('a craftable row gets a green band, a vendor-ready row a gold one, others and header rows none', function()
+    local index = { [11] = { now = 0, after = 14 }, [12] = { now = 2 }, [13] = { now = 0 } }
+    local ns, R = fresh(index)
+    local a, b, c, header = row(11), row(12), row(13), row(nil)
+    function header:GetElementData() return { GetData = function() return { categoryInfo = {} } end } end
+    R.Decorate(a); R.Decorate(b); R.Decorate(c); R.Decorate(header)
+    eq(a.bandKind, 'vendor'); eq(a.band.shown, true); eq(b.bandKind, 'craftable'); eq(b.band.shown, true)
+    eq(c.band, nil); eq(header.band, nil)                             -- the texture is made only when needed
+    R.Decorate(b); eq(b.textures, 1)                                  -- once per row frame
+    index[12] = { now = 0 }; R.Decorate(b); eq(b.bandKind, nil); eq(b.band.shown, false)   -- a reused frame is cleared
+    ns.settings.vendorReadyRows = false; R.Decorate(a); eq(a.band.shown, false)
 end)
 
 test('a row without element data is skipped without error and logged once', function()

@@ -218,7 +218,7 @@ Options.PAGES = {
             onUnlessOff('Show minimap button', 'showMinimapButton', function() ns.MinimapButton.Update() end),
             Options.ButtonNote(),
             onUnlessOff('Let me move the profession and auction house windows', 'moveBlizzard'),
-            onUnlessOff('Show vendor-ready numbers in the profession window', 'vendorReadyRows', function()
+            onUnlessOff('Show vendor-ready numbers and craftable rows in the profession window', 'vendorReadyRows', function()
                 if ns.RecipeRows then ns.RecipeRows.Refresh() end
             end),
             onUnlessOff('Show the Vendor-ready button', 'vendorReadyButton', function()

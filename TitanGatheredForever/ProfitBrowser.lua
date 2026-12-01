@@ -72,7 +72,8 @@ function Browser.Band(row)
     if row.after and row.after > 0 then return 'vendor' end
 end
 
-local function paintBand(line, kind)
+-- Paints the band texture of a row (holder.band), also on the rows of the game's profession window (RecipeRows).
+function Browser.PaintBand(line, kind)
     line.bandKind = kind
     local band = line.band
     if not band then return end
@@ -210,9 +211,9 @@ function Browser.Draw()
         line.row = row
         if row then
             for i, value in ipairs(Browser.Cells(row)) do line.cells[i]:SetText(value) end
-            paintBand(line, Browser.Band(row))
+            Browser.PaintBand(line, Browser.Band(row))
             line:Show()
-        else paintBand(line, nil); line:Hide() end
+        else Browser.PaintBand(line, nil); line:Hide() end
     end
     ns.Nav.SyncScrollbar(w.slider, Browser.offset, math.max(0, Browser.total - ROWS))
 end
