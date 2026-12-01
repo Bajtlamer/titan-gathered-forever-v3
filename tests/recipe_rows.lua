@@ -47,9 +47,9 @@ test('a vendor-ready recipe row gets a gold number of crafts after the vendor tr
     local ns, R = fresh(index)
     local a, b = row(11), row(12)
     R.Decorate(a); R.Decorate(b)
-    eq(a.tgfVendor.shown, true); eq(a.tgfVendor.text, '<gold>(14)</>'); eq(b.tgfVendor, nil)   -- made only when needed
+    eq(a.tgfVendor.shown, true); eq(a.tgfVendor.text, '<gold>+14</>'); eq(b.tgfVendor, nil)   -- made only when needed
     R.Decorate(a); eq(a.created, 1)                                   -- the label is made once per row frame
-    index[11] = { now = 0, after = 13 }; R.Decorate(a); eq(a.tgfVendor.text, '<gold>(13)</>')
+    index[11] = { now = 1, after = 5 }; R.Decorate(a); eq(a.tgfVendor.text, '<gold>+4</>')   -- the crafts the vendor trip adds
     ns.settings.vendorReadyRows = false; R.Decorate(a); eq(a.tgfVendor.shown, false)
 end)
 
@@ -80,7 +80,7 @@ test('every visible row is refreshed through the scroll box', function()
     local a = row(11)
     ProfessionsFrame = { CraftingPage = { RecipeList = { ScrollBox = { ForEachFrame = function(_, fn) fn(a) end } } } }
     R.Refresh()
-    eq(a.tgfVendor.text, '<gold>(5)</>')
+    eq(a.tgfVendor.text, '<gold>+5</>')
     ProfessionsFrame = nil
     R.Refresh()                                                       -- the window is not loaded: nothing happens
 end)

@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Vendor-ready rows show the added crafts, 0.6.54
+
+### Changed
+
+- The number on a vendor-ready recipe row is now the crafts the vendor trip adds, with a plus (Linen Bandage [1] +4, Minor Healing Potion +28), instead of the total in parentheses, which looked like the game's own count. The row tooltip and the Craft column of Crafting profit keep the total.
+
 ## Required skill in the tooltip of an herb or ore in the world, 0.6.53
 
 ### Added

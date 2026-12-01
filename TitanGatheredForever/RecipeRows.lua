@@ -1,6 +1,6 @@
 local _, ns = ...
--- The vendor-ready numbers in the game's profession window: a gold (n) on each recipe row whose crafts become possible
--- by buying only goods a vendor sells (n is the number of crafts after the purchase), the vendor section in the row's
+-- The vendor-ready numbers in the game's profession window: a gold +n on each recipe row whose crafts become possible
+-- by buying only goods a vendor sells (n is the number of crafts the purchase adds to the game's count), the vendor section in the row's
 -- tooltip, and a "Vendor-ready: n" button in the window header that opens those recipes in the Crafting profit tab.
 -- Only our own label is added to a row; the game's text and list are never changed. Display only: the switches
 -- vendorReadyRows and vendorReadyButton hide it.
@@ -53,7 +53,9 @@ function Rows.Decorate(frame)
         else
             label:SetPoint('RIGHT', frame, 'RIGHT', -4, 0)
         end
-        label:SetText(ns.Style.Text(ns.Style.gold, '(' .. ready.after .. ')'))
+        -- the crafts the vendor trip adds to the game's own count ([1] +4 is five after buying); the game writes its
+        -- count in brackets, so the plus marks the number as the addon's
+        label:SetText(ns.Style.Text(ns.Style.gold, '+' .. (ready.after - (ready.now or 0))))
         label:Show()
     else
         label:Hide()
