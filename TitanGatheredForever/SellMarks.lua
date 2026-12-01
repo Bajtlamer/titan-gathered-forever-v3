@@ -10,7 +10,13 @@ local Marks = { open = false, marked = 0, painted = {}, lit = {}, bagnon = setme
 ns.SellMarks = Marks
 
 Marks.OLD = 7 * 86400
-Marks.ICON = 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon'
+-- The mark: a bright stack of gold coins by default (the addon icon was too quiet to see at a glance); the option
+-- sellIcon chooses another.
+Marks.ICONS = { coins = 'Interface\\Icons\\INV_Misc_Coin_02', bag = 'Interface\\GossipFrame\\VendorGossipIcon',
+    addon = 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon' }
+function Marks.Icon()
+    return Marks.ICONS[ns.settings and ns.settings.sellIcon] or Marks.ICONS.coins
+end
 
 local function enabled() return not (ns.settings and ns.settings.sellMarks == false) end
 
@@ -43,7 +49,7 @@ function Marks.Note(count)
     end
     count = count or 0
     local age = math.max(0, (time and time() or at) - at)
-    local text = Style.Icon(Marks.ICON) .. Style.Label(' marks ') .. Style.Value(count)
+    local text = Style.Icon(Marks.Icon()) .. Style.Label(' marks ') .. Style.Value(count)
         .. Style.Label(count == 1 and ' item that sells' or ' items that sell') .. Style.Label(' better to a vendor than on the auction house (margin ')
         .. Style.Value(Marks.Margin() .. ' %') .. Style.Label(', auction scan ') .. Style.Date(ns.AuctionScan.Age(age))
     if age > Marks.OLD then text = text .. Style.Label(', scan again for current prices') end
@@ -85,14 +91,14 @@ local function paint(button, on)
     if not border then
         if not on then return end
         border = button:CreateTexture(nil, 'OVERLAY', nil, 7)
-        border:SetTexture(Marks.ICON)
         local width = button.GetWidth and button:GetWidth()
         width = ns.IsPublic(width) and type(width) == 'number' and width > 0 and width or 37
-        local size = math.max(12, math.floor(width * 0.4 + 0.5))
+        local size = math.max(12, math.floor(width * 0.45 + 0.5))
         border:SetSize(size, size)
         border:SetPoint('TOPRIGHT', button, 'TOPRIGHT', -2, -2)
         button.tgfSell = border
     end
+    if on then border:SetTexture(Marks.Icon()) end
     Marks.painted[button] = true
     Marks.lit[button] = on or nil
     if on then border:Show() else border:Hide() end

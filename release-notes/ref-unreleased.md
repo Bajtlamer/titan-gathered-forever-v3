@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Gold coins as the sell mark, 0.6.64
+
+### Changed
+
+- The sell to vendor mark is a bright stack of gold coins (a little larger) instead of the addon icon, which was too quiet to see at a glance. Options > Sell mark icon chooses Gold coins, Vendor bag or Addon icon.
+
 ## Sell marks as an icon, also in Bagnon, 0.6.63
 
 ### Changed

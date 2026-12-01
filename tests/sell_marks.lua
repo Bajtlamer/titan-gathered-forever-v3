@@ -55,7 +55,7 @@ end)
 
 local function texture()
     local t = { shown = false }
-    function t:SetTexture() end
+    function t:SetTexture(path) self.texture = path end
     function t:SetBlendMode() end
     function t:SetVertexColor() end
     function t:SetPoint() end
@@ -125,6 +125,21 @@ test('Bagnon item buttons get the mark when Bagnon updates them, and lose it whe
     eq(M.marked, 1)
     M.MerchantClosed(); eq(good.tgfSell.shown, false)
     Bagnon, hooksecurefunc = nil, nil
+end)
+
+test('the mark icon is the gold coins unless another is chosen, and a change repaints the marks', function()
+    local ns, M = fresh({ [1] = 110 }, { [1] = 100 }, 9 * 86400)
+    eq(M.Icon(), 'Interface\\Icons\\INV_Misc_Coin_02')
+    C_Container = { GetContainerItemInfo = function() return { itemID = 1 } end }
+    local slot = button(0, 1)
+    ContainerFrameCombinedBags = { IsShown = function() return true end, GetName = function() return 'Combined' end,
+        EnumerateValidItems = function() local done return function() if not done then done = true return 1, slot end end end }
+    M.MerchantShown(); eq(slot.tgfSell.texture, 'Interface\\Icons\\INV_Misc_Coin_02')
+    ns.settings.sellIcon = 'bag'; M.Refresh(); eq(slot.tgfSell.texture, 'Interface\\GossipFrame\\VendorGossipIcon')
+    ns.settings.sellIcon = 'addon'; eq(M.Icon(), 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon')
+    ns.settings.sellIcon = 'nonsense'; eq(M.Icon(), 'Interface\\Icons\\INV_Misc_Coin_02')
+    M.MerchantClosed()
+    ContainerFrameCombinedBags, C_Container = nil, nil
 end)
 
 test('without a scan nothing is marked and the chat says it once per session', function()
