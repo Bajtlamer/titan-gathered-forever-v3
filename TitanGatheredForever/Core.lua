@@ -297,10 +297,11 @@ local function start()
     ns.FlightPaths.Attach()
     ns.Transport.Attach()
     ns.Tooltips.Initialize()
-    ns.GatherTooltip.Initialize()
+    -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
+    if ns.GatherTooltip then ns.GatherTooltip.Initialize() end
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
-    ns.RecipeRows.Initialize()
+    if ns.RecipeRows then ns.RecipeRows.Initialize() end
     ns.ProfessionStats.Initialize()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.

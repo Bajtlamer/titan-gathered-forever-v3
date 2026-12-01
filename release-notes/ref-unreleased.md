@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## A /reload before the restart keeps the core running, 0.6.50
+
+### Fixed
+
+- After installing 0.6.47 to 0.6.49 a /reload (instead of a full restart, which new files need) stopped the core's start where it set up the new parts (GatherTooltip, RecipeRows), so the minimap tracking tooltip got no skill line and later parts of the core did not start. The core now skips a part whose file is not loaded yet.
+
 ## Required gathering skill in the minimap tracking tooltip, 0.6.49
 
 ### Added

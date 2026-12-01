@@ -155,7 +155,9 @@ local function fixture(interface, saved, noBroker, noModules, noAuction)
     for _, path in ipairs({ 'Localization/enUS.lua', 'Style.lua', 'Data/Metadata.lua', 'Data/NpcSeed.lua', 'Catalog.lua',
                             'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
                             'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
-        assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
+        if not (_G.TGF_TEST_SKIP and _G.TGF_TEST_SKIP[path]) then
+            assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
+        end
     end
     -- The Auction house module loads after the core and attaches to its global namespace, as in the game.
     if not noAuction then
@@ -308,6 +310,17 @@ test('without Titan Panel or another broker display the addon starts alone and s
     eq(s.broker, nil)
     assert(ns.inventory, 'the addon did not start without a broker')
     eq(ns.Titan.broker, nil)
+end)
+
+test('a /reload before the restart that new files need still starts the core without them', function()
+    _G.TGF_TEST_SKIP = { ['GatherTooltip.lua'] = true, ['RecipeRows.lua'] = true, ['VendorReady.lua'] = true }
+    local ok, err = pcall(function()
+        local s, ns = fixture(); s:Start()
+        assert(ns.inventory, 'the core stopped before the inventory')
+        assert(ns.Movable == nil or ns.Movable.initialized ~= false)
+    end)
+    _G.TGF_TEST_SKIP = nil
+    assert(ok, err)
 end)
 
 test('inventory events coalesce and bank closure preserves snapshots', function()
