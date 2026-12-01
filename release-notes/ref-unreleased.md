@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Craftable recipes stand out in Crafting profit, 0.6.56
+
+### Changed
+
+- The recipe name in Crafting profit no longer takes the colour of its profit, so a craftable Cooking or First Aid recipe sold at a loss no longer reads red; the name is white and the Profit per craft column keeps green, red or gray. A row the bags allow now has a soft green background and its Craft number is green; a row that needs only a vendor trip has a soft gold background. The window note says so.
+
 ## Unlearned professions no longer count as known, 0.6.55
 
 ### Fixed

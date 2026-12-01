@@ -66,18 +66,18 @@ test('rows show the materials, the auction after the fee, the vendor, where to s
     B.mine = false
     local rows = ns.Profit.Rows('C1', {})
     local cells = B.Cells(rows[1])                                   -- Potion A: profit 700, one per craft assumed
-    eq(cells[1], '<green>Potion A</>'); eq(cells[2], 'Alchemy'); eq(cells[3], '250c'); eq(cells[4], '950c')
+    eq(cells[1], 'Potion A'); eq(cells[2], 'Alchemy'); eq(cells[3], '250c'); eq(cells[4], '950c')
     eq(cells[5], '3'); eq(cells[6], '<gray>-</>'); eq(cells[7], 'Auction'); eq(cells[8], '<green>+700c</>*')
     cells = B.Cells(rows[2])                                         -- Potion B: a loss
-    eq(cells[1], '<red>Potion B</>'); eq(cells[8], '<red>-24c</>*')
+    eq(cells[1], 'Potion B'); eq(cells[8], '<red>-24c</>*')
     cells = B.Cells(rows[3])                                         -- Bandage: a material has no price
-    eq(cells[1], '<gray>Bandage</>'); eq(cells[3], '<gray>-</>'); eq(cells[4], '<gray>-</>'); eq(cells[5], '<gray>-</>')
+    eq(cells[1], 'Bandage'); eq(cells[3], '<gray>-</>'); eq(cells[4], '<gray>-</>'); eq(cells[5], '<gray>-</>')
     eq(cells[6], '200c'); eq(cells[7], 'Vendor'); eq(cells[8], '<gray>n/a</>')
     ns.db.recipeMakes[101] = { 1, 1 }                                -- seen in the reagent window: no star any more
     rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[8], '<green>+700c</>')
     ns.db.recipeMakes[101] = { 2, 4 }                                -- a craft makes three on average: the name says so
-    rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[1], '<green>Potion A</><gray> x3</>')
-    ns.db.recipeMakes[101] = { 1, 2 }; rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[1], '<green>Potion A</><gray> x1.5</>')
+    rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[1], 'Potion A<gray> x3</>')
+    ns.db.recipeMakes[101] = { 1, 2 }; rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[1], 'Potion A<gray> x1.5</>')
 end)
 
 test('a few auctions behind a price are marked, and thin markets are hidden unless all markets are asked for', function()
@@ -120,6 +120,8 @@ test('the window lists recipes, filters, searches and scrolls', function()
     B.searchText = nil
     ns.KnownRecipes.Record('C1', 'Alchemy', {}, 1, { 101 })
     B.mine = true; B.Refresh(); eq(B.total, 1); eq(B.window.lines[1].row.recipeID, 101)
+    B.rows[1].now = 2; B.Draw(); eq(B.window.lines[1].bandKind, 'craftable')   -- the row band follows the crafts
+    B.rows[1].now = 0; B.Draw(); eq(rawget(B.window.lines[1], 'bandKind'), nil)
     eq(B.RangeText(0, 0), 'No recipes'); eq(strip(B.RangeText(16, 40)), 'Showing 17-32 of 40'); eq(B.Clamp(99, 20), 4)
 end)
 
@@ -213,8 +215,11 @@ test('the craft cell shows the crafts now and, in gold, the crafts after a vendo
     local rows = ns.Profit.Rows('C1', {})
     local row = rows[1]
     eq(B.Cells(row)[9], '<gray>-</>'); eq(B.SortValue(row, 9), nil)
-    row.now = 3; eq(B.Cells(row)[9], '3'); eq(B.SortValue(row, 9), 3)
-    row.now, row.after = 0, 14; eq(B.Cells(row)[9], '0 <gold>(14)</>'); eq(B.SortValue(row, 9), 14)
+    eq(B.Band(row), nil)
+    row.now = 3; eq(B.Cells(row)[9], '<green>3</>'); eq(B.SortValue(row, 9), 3); eq(B.Band(row), 'craftable')
+    row.now, row.after = 0, 14; eq(B.Cells(row)[9], '0 <gold>(14)</>'); eq(B.SortValue(row, 9), 14); eq(B.Band(row), 'vendor')
+    row.now, row.after = 2, 5; eq(B.Cells(row)[9], '<green>2</> <gold>(5)</>'); eq(B.Band(row), 'craftable')
+    row.now, row.after = 0, nil; eq(B.Cells(row)[9], '0'); eq(B.Band(row), nil)
 end)
 
 test('the vendor-ready list opens on one profession, learned recipes, vendor-ready only', function()

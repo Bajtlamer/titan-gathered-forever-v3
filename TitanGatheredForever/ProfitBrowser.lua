@@ -39,8 +39,9 @@ function Browser.Cells(row)
         local label = n >= 999 and '999+' or tostring(n)
         count = n < Browser.THIN and Style.Text(Style.orange, label) or label
     end
-    -- How many one craft makes, when it is not one: the profit is for the whole craft.
-    local name = Style.ItemIcon(row.productID) .. Style.Text(paint, row.name)
+    -- How many one craft makes, when it is not one: the profit is for the whole craft. The name is plain white: the
+    -- profit column carries the gain or loss, and the row band says whether the bags allow a craft.
+    local name = Style.ItemIcon(row.productID) .. row.name
     if product and product.quantity ~= 1 then
         name = name .. Style.Text(Style.gray, string.format(' x%s', product.quantity == math.floor(product.quantity)
             and product.quantity or string.format('%.1f', product.quantity)))
@@ -52,12 +53,31 @@ function Browser.Cells(row)
         Browser.CraftCell(row) }
 end
 
--- The crafts the bags allow now and, in gold, after buying the vendor goods; '-' when it is not known.
+-- The crafts the bags allow now (green when one is possible) and, in gold, after buying the vendor goods; '-' when it
+-- is not known.
 function Browser.CraftCell(row)
     local Style = ns.Style
     if row.now == nil then return Style.Text(Style.gray, '-') end
-    if row.after then return tostring(row.now) .. ' ' .. Style.Text(Style.gold, '(' .. row.after .. ')') end
-    return tostring(row.now)
+    local now = row.now > 0 and Style.Text(Style.green, row.now) or tostring(row.now)
+    if row.after then return now .. ' ' .. Style.Text(Style.gold, '(' .. row.after .. ')') end
+    return now
+end
+
+-- The background band of a row: 'craftable' (green) when the bags allow a craft now, 'vendor' (gold) when a vendor
+-- trip would, nil otherwise.
+local BANDS = { craftable = { 0.13, 0.8, 0.13, 0.16 }, vendor = { 1, 0.82, 0, 0.12 } }
+function Browser.Band(row)
+    if not row or row.now == nil then return nil end
+    if row.now > 0 then return 'craftable' end
+    if row.after and row.after > 0 then return 'vendor' end
+end
+
+local function paintBand(line, kind)
+    line.bandKind = kind
+    local band = line.band
+    if not band then return end
+    local color = BANDS[kind]
+    if color then band:SetColorTexture(color[1], color[2], color[3], color[4]); band:Show() else band:Hide() end
 end
 
 -- Sorting by a header. The value of a row in a column: lower-case text, a number, or nil when the price is unknown (last).
@@ -190,8 +210,9 @@ function Browser.Draw()
         line.row = row
         if row then
             for i, value in ipairs(Browser.Cells(row)) do line.cells[i]:SetText(value) end
+            paintBand(line, Browser.Band(row))
             line:Show()
-        else line:Hide() end
+        else paintBand(line, nil); line:Hide() end
     end
     ns.Nav.SyncScrollbar(w.slider, Browser.offset, math.max(0, Browser.total - ROWS))
 end
@@ -215,7 +236,7 @@ function Browser.Show()
         w:SetScript('OnHide', function() GameTooltip:Hide() end)
         w.TitleText:SetText('Titan Gathered Forever Crafting profit')
         local note = text(w, 'GameFontNormalSmall', 15, -33, 930)
-        note:SetText('What each recipe earns: the product sells to the vendor or on the auction house (lowest buyout after the fee), minus the materials at the cheapest known price. Green is a profit, red a loss, gray is unknown because a price is missing; an orange number of auctions is a thin market. Craft: how many the bags allow now and, in gold, after buying the goods a vendor sells. Click a recipe for its reagents.')
+        note:SetText('What each recipe earns: the product sells to the vendor or on the auction house (lowest buyout after the fee), minus the materials at the cheapest known price. The profit is green for a gain, red for a loss, gray when a price is missing; an orange number of auctions is a thin market. Craft: how many the bags allow now and, in gold, after buying the goods a vendor sells. A green row can be crafted now, a gold row after a vendor trip. Click a recipe for its reagents.')
         w.filter = ns.Nav.Dropdown(w, 15, -65, 150, function() return scopes end,
             function() return Browser.mine == true end, function(value)
                 Browser.mine, Browser.offset = value, 0; Browser.Refresh()
@@ -266,6 +287,9 @@ function Browser.Show()
             local line = CreateFrame('Button', nil, w)
             line:SetSize(ROW_WIDTH, ROW_HEIGHT)
             line:SetPoint('TOPLEFT', w, 'TOPLEFT', 15, -140 - (index - 1) * ROW_HEIGHT)
+            line.band = line:CreateTexture(nil, 'BACKGROUND')
+            line.band:SetAllPoints(line)
+            line.band:Hide()
             line.cells = {}
             for i, column in ipairs(columns) do line.cells[i] = text(line, 'GameFontHighlightSmall', column[2], 0, column[3]) end
             line:SetScript('OnClick', function(self) if self.row then ns.CraftingView.Show(self.row.recipeID, 1) end end)
