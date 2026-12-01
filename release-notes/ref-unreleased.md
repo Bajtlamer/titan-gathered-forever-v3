@@ -4,6 +4,14 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Required gathering skill in the minimap tracking tooltip, 0.6.49
+
+### Added
+
+- The game's own minimap tooltip of a tracked herb or ore (the golden dots of Find Herbs and Find Minerals) gets a line with the Herbalism or Mining skill the node needs, green when the character has it, red when not, with the character's skill (GatherTooltip.lua). Matched by the node name the tooltip shows; several nodes under the cursor each get a line with the name. The gathering seed now records whether a node is an herb or an ore. The last ten different minimap tooltips are kept in ns.db.gatherTooltipLog for the live check.
+
+Not yet seen in game: how the WoW Forever minimap writes the names (icons, colors, several names), and whether its node names match the Classic ones.
+
 ## Required gathering skill in spot tooltips, 0.6.48
 
 ### Added

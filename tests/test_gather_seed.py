@@ -30,7 +30,7 @@ class GatherSeedTest(unittest.TestCase):
                                    (3, 3, 'Small Thorium Vein', 10, 100)],
                                   [(100, 10620, 100), (100, 7910, 0.8), (101, 10620, 100)]),
                            LOCKS, {10620, 7910})
-        self.assertEqual(built, {10620: [[245, 'Small Thorium Vein'], [275, 'Rich Thorium Vein']]})
+        self.assertEqual(built, {10620: [[245, 'Small Thorium Vein', 'Mining'], [275, 'Rich Thorium Vein', 'Mining']]})
 
     def test_herbs_chance_drops_other_locks_unspawned_and_foreign_items_are_left_out(self):
         built = seed.build(tables([(4, 3, 'Peacebloom', 12, 200), (5, 3, 'Mageroyal', 13, 201), (6, 3, 'Chest', 99, 202),
@@ -39,13 +39,13 @@ class GatherSeedTest(unittest.TestCase):
                                    (203, 9999, 100)],
                                   spawns=[(4, 1), (5, 0), (6, 0), (7, 33), (8, 0)]),
                            LOCKS, {2447, 785, 2452, 2771})
-        self.assertEqual(built, {2447: [[0, 'Peacebloom']], 785: [[50, 'Mageroyal']]})
+        self.assertEqual(built, {2447: [[0, 'Peacebloom', 'Herbs']], 785: [[50, 'Mageroyal', 'Herbs']]})
 
     def test_an_item_reached_through_a_reference_that_always_drops_counts(self):
         built = seed.build(tables([(9, 3, 'Purple Lotus', 13, 300)], [(300, 8153, 10), (300, 12009, 100, -12009)],
                                   references=[(12009, 8831, 100), (12009, 8153, 5)]),
                            LOCKS, {8831, 8153})
-        self.assertEqual(built, {8831: [[50, 'Purple Lotus']]})
+        self.assertEqual(built, {8831: [[50, 'Purple Lotus', 'Herbs']]})
 
 
 if __name__ == '__main__':

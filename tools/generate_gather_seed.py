@@ -7,7 +7,7 @@ gameobject_loot_template, and reference_loot_template where a loot row points to
 (catalogue/lock-client-table.json pins the build and the SHA-256 of the CSV): a slot of type 2 (lock skill) with
 index 2 (herbalism) or 3 (mining). An item is linked to a node only when the node always yields it (chance 100), and
 only gathering items of the catalogue (catalogue/module-membership.json) are written:
-  items[itemID] = { { skill, node name }, ... }   (lowest skill first, one entry per node name)
+  items[itemID] = { { skill, node name, 'Herbs' or 'Mining' }, ... }   (lowest skill first, one entry per node name)
 Usage: generate_gather_seed.py --dump ClassicDB.sql.gz --tables DIR [--check]   (DIR holds Lock.csv)
        generate_gather_seed.py --check        (header-only check against the provenance files)
 """
@@ -31,6 +31,7 @@ OUTPUT = ROOT / 'TitanGatheredForever/Data/GatherSeed.lua'
 TABLES = ('gameobject_template', 'gameobject', 'gameobject_loot_template', 'reference_loot_template')
 CONTINENTS = {0, 1}
 SKILL_TYPE, GATHER_INDEXES = 2, {2, 3}
+KINDS = {2: 'Herbs', 3: 'Mining'}
 to_int = npc_seed.to_int
 
 
@@ -74,8 +75,9 @@ def build(tables, locks, catalogue):
         for item in always.get(to_int(o['data1']), ()):
             if item in catalogue:
                 names = nodes.setdefault(item, {})
-                names[o['name']] = min(names.get(o['name'], lock[1]), lock[1])
-    return {item: sorted([[skill, name] for name, skill in names.items()]) for item, names in nodes.items()}
+                skill = min(names[o['name']][0], lock[1]) if o['name'] in names else lock[1]
+                names[o['name']] = (skill, KINDS[lock[0]])
+    return {item: sorted([[skill, name, kind] for name, (skill, kind) in names.items()]) for item, names in nodes.items()}
 
 
 def lua_string(text):
@@ -89,10 +91,11 @@ def render(seed, source):
              '-- License: ' + source['license'] + '; see NOTICE. Classic data, not yet confirmed on WoW Forever.',
              f'-- Gathering skills: Lock table of the Classic Era client, build {source["clientBuild"]}.',
              'local _, ns = ...',
-             '-- The Mining or Herbalism skill each ore and herb needs: { { skill, node name }, ... }, lowest first.',
+             '-- The Mining or Herbalism skill each ore and herb needs: { { skill, node name, kind }, ... }, lowest first.',
              'ns.GatherSeed = { items = {']
     for item, nodes in sorted(seed.items()):
-        lines.append(f'[{item}]={{' + ','.join(f'{{{skill},{lua_string(name)}}}' for skill, name in nodes) + '},')
+        lines.append(f'[{item}]={{' + ','.join(f'{{{skill},{lua_string(name)},{lua_string(kind)}}}'
+                                               for skill, name, kind in nodes) + '},')
     lines.append('} }')
     return '\n'.join(lines) + '\n'
 
