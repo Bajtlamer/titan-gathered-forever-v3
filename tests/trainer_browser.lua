@@ -118,26 +118,43 @@ test('each trainer row says the highest rank it teaches and whether it is the ch
     eq(byName['Alchemy Trainer'].top.tier, 'Journeyman'); eq(byName['Alchemy Trainer'].visited, true)
 end)
 
-test('with one profession chosen, the footer says how the ranks no trainer teaches are learned', function()
+test('book vendors and quest givers of the ranks no trainer teaches are rows of the list', function()
     local ns = newNs()
-    installFrames()
-    ns.NpcSeed.npcs[2].s = 3
+    local tip = installFrames()
     ns.NpcSeed.npcs[5] = { n = 'Dirge', m = 1, x = 5, y = 6, s = 3 }
     ns.NpcSeed.npcs[6] = { n = 'Book Seller', m = 1, x = 5, y = 6, s = 3, v = { { 16072, 'Cooking', 10000, 125 } } }
     ns.NpcSeed.npcs[7] = { n = 'Cook', m = 0, x = 5, y = 6, s = 3, p = 'Cooking', t = { { 2551, 'Journeyman Cook', 500, 50, 0 } } }
-    ns.NpcSeed.rankQuests = { { 6610, 'Clamlette Surprise', 'Cooking', 'Artisan', 225, 35, { 5 } } }
+    ns.NpcSeed.npcs[8] = { n = 'Horde Doctor', m = 0, x = 5, y = 6, s = 2 }
+    ns.NpcSeed.rankQuests = { { 6610, 'Clamlette Surprise', 'Cooking', 'Artisan', 225, 35, { 5 } },
+        { 6622, 'Triage', 'FirstAid', 'Artisan', 225, 35, { 8 } } }
+    ns.Professions = { Rows = function() return { { kind = 'Cooking', rank = 140, maxRank = 150 } } end }
+    UnitFactionGroup = function() return 'Alliance' end
     dofile('tests/style_stub.lua')(ns.Style)
     assert(loadfile('TitanGatheredForever/RankHint.lua'))('TitanGatheredForever', ns)
-    local paths = ns.NpcSources.RankPaths('Cooking')
-    eq(#paths, 2); eq(paths[1].tier, 'Expert'); eq(paths[1].sources[1].role, 'Vendor')
-    eq(paths[2].tier, 'Artisan'); eq(paths[2].sources[1].role, 'Quest'); eq(paths[2].sources[1].title, 'Clamlette Surprise')
-    eq(#ns.NpcSources.RankPaths('Alchemy'), 0)                      -- every rank has a trainer or none is known
     assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.TrainerBrowser
-    eq(strip(B.PathsText('Cooking')),
-        'Expert (225): the book Expert Cookbook from Book Seller, Zone 1411 5.0, 6.0. Artisan (300): the quest Clamlette Surprise from Dirge, Zone 1411 5.0, 6.0.')
-    eq(B.PathsText(nil), nil); eq(B.PathsText('Alchemy'), nil)
+    local byName = {}
+    for _, row in ipairs(ns.NpcSources.Trainers('all', 'Cooking')) do byName[row.name] = row end
+    local book, quest = byName['Book Seller'], byName['Dirge']
+    eq(book.via, 'book'); eq(book.top.tier, 'Expert'); eq(book.next, true); eq(book.itemID, 16072)
+    eq(book.skill, 125); eq(book.level, 20); eq(book.kind, 'Cooking')
+    eq(quest.via, 'quest'); eq(quest.top.tier, 'Artisan'); eq(quest.next, false); eq(quest.title, 'Clamlette Surprise')
+    eq(quest.skill, 225); eq(quest.level, 35)
+    eq(byName['Cook'].via, nil)
+    eq(B.Cells(book)[6], '<green>Expert (225), book</>'); eq(B.Cells(quest)[6], 'Artisan (300), quest')
+    eq(B.SortValue(quest, 6), 300)
+    eq(#ns.NpcSources.Trainers('all', 'FirstAid'), 0)               -- the Horde giver is not listed
+    eq(#ns.NpcSources.Trainers('all', 'Alchemy'), 2)                -- no book, no quest: trainers only
+    eq(#ns.NpcSources.Trainers('unvisited', 'Cooking'), 3)
+    ns.db.npcs[6] = { name = 'Book Seller', lastSeen = 9, vendor = { { itemID = 16072, kind = 'Cooking', price = 10000, skill = 125 } } }
+    eq(#ns.NpcSources.Trainers('visited', 'Cooking'), 1)            -- visiting the vendor makes it visited
+    B.Show(); B.kind = 'Cooking'; B.Refresh()
+    local line
+    for i = 1, B.total do if B.window.lines[i].row.name == 'Dirge' then line = B.window.lines[i] end end
+    tip.lines = {}
+    scriptsOf(line).OnEnter(line)
+    eq(strip(table.concat(tip.lines, '|')), 'Dirge|Quest: Clamlette Surprise|Teaches Artisan Cooking (300)|Needs Cooking 225 and character level 35')
 end)
 
 test('the list shows status, search and the profession filter', function()

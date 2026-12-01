@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Book vendors and quest givers in the Trainers tab, 0.6.60
+
+### Changed
+
+- The ranks that no trainer teaches are rows of the Trainers tab instead of a footer line: the vendors of the Expert Cooking, First Aid and Fishing books (Expert (225), book) and the givers of the Artisan quests (Artisan (300), quest), of the character's side, green when it is the next rank. Hovering names the book or the quest and the skill and character level it needs; a click marks the NPC on the map. They are visited once any window of the NPC was recorded.
+
 ## Rank quests and ranks of visited trainers, 0.6.59
 
 ### Added

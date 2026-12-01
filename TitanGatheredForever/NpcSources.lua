@@ -354,6 +354,8 @@ end
 
 -- The ranks that come from a book sold by a vendor, not from a trainer (Classic secondary professions).
 Npc.RANK_BOOKS = { Cooking = { Expert = 16072 }, FirstAid = { Expert = 16084 }, Fishing = { Expert = 16083 } }
+Npc.RANK_BOOK_NAMES = { [16072] = 'Expert Cookbook', [16084] = 'Expert First Aid - Under Wraps',
+    [16083] = 'Expert Fishing - The Bass and You' }
 
 -- The continent map of the character, or nil.
 local function playerContinent()
@@ -385,16 +387,21 @@ function Npc.RankSources(kind, tier)
     local sources = {}
     for _, id in ipairs(ids) do
         local record = Npc.Record(id)
-        local role, itemID, quest
+        local role, itemID, quest, skill, level
         if record and record.profession == kind and teaches(record, tier) then role = 'Trainer' end
         if record and not role and book then
-            for _, row in ipairs(record.vendor or {}) do if row.itemID == book then role, itemID = 'Vendor', book end end
+            for _, row in ipairs(record.vendor or {}) do
+                if row.itemID == book then role, itemID, skill, level = 'Vendor', book, row.skill, rankLevels[tier] end
+            end
         end
-        if record and not role and quests[id] then role, quest = 'Quest', quests[id] end
+        if record and not role and quests[id] then
+            role, quest = 'Quest', quests[id]
+            skill, level = quest[5] ~= 0 and quest[5] or nil, quest[6] ~= 0 and quest[6] or nil
+        end
         if role and Npc.SideOK(id) then
             local where = Npc.Location(id)
             sources[#sources + 1] = { npcID = id, name = record.name, role = role, itemID = itemID,
-                questID = quest and quest[1], title = quest and quest[2],
+                questID = quest and quest[1], title = quest and quest[2], skill = skill, level = level,
                 visited = record.confirmed, continent = Npc.ContinentMap(id), mapID = where and where.mapID,
                 zone = where and where.zone, x = where and where.x, y = where and where.y }
         end
@@ -422,9 +429,14 @@ end
 -- The ranks of a profession that no trainer of the character's side teaches but a book or a quest does:
 -- { { tier, cap, sources } } in rank order.
 function Npc.RankPaths(kind)
-    local paths = {}
+    local paths, quested = {}, {}
+    for _, quest in ipairs(ns.NpcSeed and ns.NpcSeed.rankQuests or {}) do
+        if quest[3] == kind then quested[quest[4]] = true end
+    end
     for _, tier in ipairs(TIERS) do
-        local sources, trainer = Npc.RankSources(kind, tier), false
+        -- only a rank with a book or a quest can have such a path: the others need no walk over every NPC
+        local alternative = quested[tier] or (Npc.RANK_BOOKS[kind] and Npc.RANK_BOOKS[kind][tier])
+        local sources, trainer = alternative and Npc.RankSources(kind, tier) or {}, false
         for _, source in ipairs(sources) do if source.role == 'Trainer' then trainer = true end end
         if #sources > 0 and not trainer then paths[#paths + 1] = { tier = tier, cap = rankCaps[tier], sources = sources } end
     end
@@ -654,6 +666,26 @@ function Npc.Trainers(status, kind)
                     top = top, next = nextRank and teaches(record, nextRank.tier) or false,
                     lastSeen = visited and saw.lastSeen or nil, mapID = where and where.mapID, zone = where and where.zone,
                     x = where and where.x, y = where and where.y }
+            end
+        end
+    end
+    -- The vendors of a rank book and the givers of a rank quest, for the ranks no trainer teaches (via 'book' or
+    -- 'quest'): visited once the NPC's window was recorded at all.
+    for _, profession in ipairs(Npc.InstalledKinds(Npc.Kinds)) do
+        if wanted(profession) then
+            local nextRank = nextRanks[profession]
+            for _, path in ipairs(Npc.RankPaths(profession)) do
+                for _, source in ipairs(path.sources) do
+                    local saw = observed()[source.npcID]
+                    local visited = saw ~= nil
+                    if status == 'all' or (status == 'visited') == visited then
+                        rows[#rows + 1] = { npcID = source.npcID, name = source.name, kind = profession, visited = visited,
+                            top = { tier = path.tier, cap = path.cap }, next = nextRank and nextRank.tier == path.tier or false,
+                            via = source.role == 'Quest' and 'quest' or 'book', itemID = source.itemID, title = source.title,
+                            skill = source.skill, level = source.level, lastSeen = visited and saw.lastSeen or nil,
+                            mapID = source.mapID, zone = source.zone, x = source.x, y = source.y }
+                    end
+                end
             end
         end
     end

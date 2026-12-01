@@ -22,23 +22,28 @@ function Browser.Cells(row)
         row.x and string.format('%.1f, %.1f', row.x, row.y) or 'n/a', status, Browser.RankCell(row) }
 end
 
--- For one profession: how the ranks that no trainer teaches are learned (a book, a quest), or nil.
-function Browser.PathsText(kind)
-    if not kind or kind == 'mine' or not ns.RankHint or not ns.NpcSources.RankPaths then return nil end
-    local parts = {}
-    for _, path in ipairs(ns.NpcSources.RankPaths(kind)) do
-        parts[#parts + 1] = ns.Style.Value(string.format('%s (%d)', path.tier, path.cap)) .. ns.RankHint.SourcePhrase(path.sources)
-            .. ns.Style.Label('.')
-    end
-    return #parts > 0 and table.concat(parts, ' ') or nil
-end
-
 -- The highest rank the trainer teaches with its cap, green when it is the character's next rank of the profession.
 function Browser.RankCell(row)
     local Style = ns.Style
     if not row.top then return Style.Text(Style.gray, 'Recipes only') end
-    local text = string.format('%s (%d)', row.top.tier, row.top.cap)
+    local text = string.format('%s (%d)', row.top.tier, row.top.cap) .. (row.via and (', ' .. row.via) or '')
     return row.next and Style.Text(Style.green, text) or text
+end
+
+-- The tooltip of a book vendor or quest giver row: what teaches the rank and what it needs.
+function Browser.FillPathTooltip(tooltip, row)
+    local Style, label = ns.Style, ns.NpcSources.Label(row.kind)
+    tooltip:AddLine(Style.Text(Style.green, row.name))
+    if row.via == 'quest' then
+        tooltip:AddLine(Style.Label('Quest: ') .. Style.Value(row.title or '?'))
+    else
+        tooltip:AddLine(Style.Label('Book: ') .. Style.Value(ns.NpcSources.RANK_BOOK_NAMES[row.itemID] or ('Item ' .. tostring(row.itemID))))
+    end
+    tooltip:AddLine(Style.Label('Teaches ') .. Style.Value(string.format('%s %s (%d)', row.top.tier, label, row.top.cap)))
+    local needs = {}
+    if row.skill then needs[#needs + 1] = Style.Value(label .. ' ' .. row.skill) end
+    if row.level then needs[#needs + 1] = Style.Label('character level ') .. Style.Value(row.level) end
+    if #needs > 0 then tooltip:AddLine(Style.Label('Needs ') .. table.concat(needs, Style.Label(' and '))) end
 end
 
 -- Sorting by a header. Coordinates sort by x, then y; Status puts the visited trainers first (the newest visit on top).
@@ -145,7 +150,6 @@ function Browser.Refresh()
     for _, row in ipairs(rows) do if not row.x then unknown = unknown + 1 end end
     local lines = {}
     if unknown > 0 then lines[1] = unknown .. ' trainers have no known position and cannot be shown on the map.' end
-    lines[#lines + 1] = Browser.PathsText(Browser.kind)
     w.footer:SetText(table.concat(lines, '\n'))
 end
 
@@ -162,7 +166,7 @@ function Browser.Show()
         w:SetScript('OnHide', function() GameTooltip:Hide() end)
         w.TitleText:SetText('Titan Gathered Forever Trainers')
         local note = text(w, 'GameFontNormalSmall', 15, -33, 930)
-        note:SetText('Profession trainers from the Classic seed and from your visits. A trainer counts as visited once its window was opened and recorded. Positions of trainers not visited yet are converted from Classic data. Only trainers your side can use are listed. Teaches up to: the highest rank a trainer teaches, green when it is your next rank. Hover a row to see what the trainer teaches; click a row to open the map and mark the trainer.')
+        note:SetText('Profession trainers from the Classic seed and from your visits. A trainer counts as visited once its window was opened and recorded. Positions of trainers not visited yet are converted from Classic data. Only trainers your side can use are listed. Teaches up to: the highest rank a trainer teaches, green when it is your next rank; a rank no trainer teaches is listed with the vendor of its book or the giver of its quest. Hover a row to see what the trainer teaches; click a row to open the map and mark the trainer.')
         w.filter = ns.Nav.Dropdown(w, 15, -65, 150, function() return statuses end,
             function() return Browser.status end, function(value)
                 Browser.status, Browser.offset = value, 0; Browser.Refresh()
@@ -211,7 +215,8 @@ function Browser.Show()
             line:SetScript('OnEnter', function(self)
                 if not self.row then return end
                 GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
-                ns.NpcSources.FillTooltip(GameTooltip, { kind = 'Trainer', npcID = self.row.npcID })
+                if self.row.via then Browser.FillPathTooltip(GameTooltip, self.row)
+                else ns.NpcSources.FillTooltip(GameTooltip, { kind = 'Trainer', npcID = self.row.npcID }) end
                 GameTooltip:Show()
             end)
             line:SetScript('OnLeave', function() GameTooltip:Hide() end)

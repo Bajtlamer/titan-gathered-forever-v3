@@ -14,6 +14,7 @@ local function fresh(where)
     ns.Style = { gray = 'gray' }
     dofile('tests/style_stub.lua')(ns.Style)
     ns.NpcSources = { Label = function(kind) return ({ FirstAid = 'First Aid' })[kind] or kind end,
+        RANK_BOOK_NAMES = { [16072] = 'Expert Cookbook' },
         NextRankSources = function(kind) ns.walked = (ns.walked or 0) + 1; return where[kind] end,
         NextRank = function(kind) return where[kind] end }
     ns.Professions = { Rows = function()

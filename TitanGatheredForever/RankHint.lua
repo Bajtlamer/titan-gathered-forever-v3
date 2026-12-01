@@ -7,9 +7,6 @@ local Hint = {}
 ns.RankHint = Hint
 
 Hint.SHARE = 0.9
--- The books of the ranks that a vendor sells instead of a trainer teaching them (Classic secondary professions).
-local BOOKS = { [16072] = 'Expert Cookbook', [16084] = 'Expert First Aid - Under Wraps',
-    [16083] = 'Expert Fishing - The Bass and You' }
 
 local function enabled() return not (ns.settings and ns.settings.rankHints == false) end
 
@@ -54,7 +51,7 @@ function Hint.SourcePhrase(sources)
     local Style, first = ns.Style, sources[1]
     local more = #sources > 1 and Style.Label(' (+' .. (#sources - 1) .. ' more)') or ''
     if first.role == 'Vendor' then
-        return Style.Label(': the book ') .. Style.Value(BOOKS[first.itemID] or ('Item ' .. tostring(first.itemID)))
+        return Style.Label(': the book ') .. Style.Value((ns.NpcSources.RANK_BOOK_NAMES or {})[first.itemID] or ('Item ' .. tostring(first.itemID)))
             .. Style.Label(' from ') .. place(first) .. more
     end
     if first.role == 'Quest' then
