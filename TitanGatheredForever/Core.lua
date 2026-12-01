@@ -298,6 +298,8 @@ local function start()
     ns.Transport.Attach()
     ns.Tooltips.Initialize()
     -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
+    if ns.GatherTooltip then ns.GatherTooltip.Initialize() end
+    -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
     if ns.RecipeRows then ns.RecipeRows.Initialize() end

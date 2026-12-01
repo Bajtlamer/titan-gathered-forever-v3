@@ -4,6 +4,14 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Required skill in the tooltip of an herb or ore in the world, 0.6.53
+
+### Added
+
+- Pointing at an herb or an ore vein in the world shows its tooltip with the name in the colour of its difficulty only; the skill it needs is said only when gathering fails. The tooltip now gets a line Requires Herbalism 70, you have 50 (or Mining), green when the character has the skill and red when not, from the Classic gathering seed (GatherTooltip.lua: the game's callback for world object tooltips, and tooltips in the default place as a fallback). The name is read only when it is a public value, so the secret minimap tracking tooltip is left alone. The last ten different tooltips are kept in ns.db.gatherTooltipLog for the live check.
+
+Seen in game before this version (0.6.51 log): the world tooltip of Peacebloom and Earthroot had a public name and the owner UIParent.
+
 ## Minimap tracking tooltip hook removed, 0.6.52
 
 ### Fixed
