@@ -57,6 +57,7 @@ Chests.lua
 EconomyView.lua
 Yields.lua
 Profit.lua
+VendorReady.lua
 RecipeBrowser.lua
 TrainerBrowser.lua
 ProfitBrowser.lua

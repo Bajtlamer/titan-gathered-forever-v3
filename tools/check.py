@@ -68,6 +68,7 @@ commands = [
     [runtime, 'tests/yields.lua'],
     [runtime, 'tests/catalog_book.lua'],
     [runtime, 'tests/profit.lua'],
+    [runtime, 'tests/vendor_ready.lua'],
     [runtime, 'tests/profit_browser.lua'],
     [runtime, 'tests/trainer_browser.lua'],
     [runtime, 'tests/kills_quests.lua'],
