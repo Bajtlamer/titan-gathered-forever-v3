@@ -121,9 +121,10 @@ function VendorReady.Index(character, kind)
     local index = {}
     local side, inventory = VendorReady.Side(), ns.inventory
     if ns.Catalog and ns.Profit and inventory and side then
+        local skills = ns.Profit.Skills and ns.Profit.Skills(character) or nil
         local function consider(recipeID, recipe)
             if kind and recipe[2] ~= kind then return end
-            if ns.Profit.Learned(character, recipe[2], recipeID, ns.Profit.Name(recipeID, recipe[1])) ~= true then return end
+            if ns.Profit.Learned(character, recipe[2], recipeID, ns.Profit.Name(recipeID, recipe[1]), skills or false) ~= true then return end
             index[recipeID] = VendorReady.Recipe(recipe[3], inventory, side, false)
         end
         for recipeID, recipe in pairs(ns.Catalog.Book()) do consider(recipeID, recipe) end

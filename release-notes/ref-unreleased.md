@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Unlearned professions no longer count as known, 0.6.55
+
+### Fixed
+
+- My recipes in Crafting profit, the vendor-ready numbers and the Vendor-ready filter listed the recipes of a profession the character had unlearned (Leatherworking after switching to Herbalism), because the recipes read from its window stay saved. A recipe now counts as learned for the logged-in character only while the character has the profession (Profit.Learned against the professions of the skill lines); the old records stay saved and count again if the profession is learned again. Right after login, before the game reports the professions, the records decide as before. Such a profession is no longer named in the footer as not read yet.
+
 ## Vendor-ready rows show the added crafts, 0.6.54
 
 ### Changed

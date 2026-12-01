@@ -150,6 +150,24 @@ test('the craft filter keeps craftable or vendor-ready recipes and the rows carr
     eq(ids(ns.Profit.Rows('C1', { craft = 'craftable' })), '')        -- without the calculation nothing is claimed
 end)
 
+test('a profession the character has unlearned does not count, though its recipes were read before', function()
+    local ns = fresh()
+    ns.KnownRecipes.Record('C1', 'Alchemy', { 'Potion A', 'Potion B' }, 1, { 101, 102 })
+    local skills = { FirstAid = 67, Herbs = 1 }
+    ns.NpcSources.Skills = function() return skills end
+    eq(ns.Profit.Learned('C1', 'Alchemy', 101, 'Potion A'), false)
+    eq(#ns.Profit.Rows('C1', { mine = true, kind = 'Alchemy' }), 0)
+    skills.Alchemy = 5
+    eq(ns.Profit.Learned('C1', 'Alchemy', 101, 'Potion A'), true)
+    skills = {}                                                       -- not reported yet (login): the records decide
+    eq(ns.Profit.Learned('C1', 'Alchemy', 101, 'Potion A'), true)
+    skills = { FirstAid = 67 }
+    eq(ns.Profit.Learned('C2', 'Alchemy', 101, 'Potion A'), nil)      -- another character: only its own records
+    local reads = 0
+    ns.NpcSources.Skills = function() reads = reads + 1; return { Alchemy = 5 } end
+    eq(#ns.Profit.Rows('C1', { mine = true }), 2); eq(reads, 1)       -- the professions are read once per list
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
