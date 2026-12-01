@@ -45,12 +45,22 @@ function Hint.Text(where)
     end
     local first = where.sources and where.sources[1]
     if not first then return head .. Style.Label(', no known trainer or book yet') end
-    local more = #where.sources > 1 and Style.Label(' (+' .. (#where.sources - 1) .. ' more)') or ''
+    return head .. Hint.SourcePhrase(where.sources)
+end
+
+-- How a rank is learned from its first source: ' at Name, Zone x, y', ': the book B from ...' or ': the quest Q from
+-- ...', with how many more sources there are.
+function Hint.SourcePhrase(sources)
+    local Style, first = ns.Style, sources[1]
+    local more = #sources > 1 and Style.Label(' (+' .. (#sources - 1) .. ' more)') or ''
     if first.role == 'Vendor' then
-        return head .. Style.Label(': the book ') .. Style.Value(BOOKS[first.itemID] or ('Item ' .. tostring(first.itemID)))
+        return Style.Label(': the book ') .. Style.Value(BOOKS[first.itemID] or ('Item ' .. tostring(first.itemID)))
             .. Style.Label(' from ') .. place(first) .. more
     end
-    return head .. Style.Label(' at ') .. place(first) .. more
+    if first.role == 'Quest' then
+        return Style.Label(': the quest ') .. Style.Value(first.title or '?') .. Style.Label(' from ') .. place(first) .. more
+    end
+    return Style.Label(' at ') .. place(first) .. more
 end
 
 function Hint.Line(kind)

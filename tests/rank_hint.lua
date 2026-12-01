@@ -51,6 +51,8 @@ test('a rank from a book names the book and its vendor; a missing level or sourc
     UnitLevel = function() return 30 end
     where.Cooking.sources = {}
     eq(strip(H.Line('Cooking')), 'Next: Expert (225), no known trainer or book yet')
+    where.Cooking.sources = { { name = 'Dirge', role = 'Quest', title = 'Clamlette Surprise', zone = 'Tanaris', x = 52, y = 28 } }
+    eq(strip(H.Line('Cooking')), 'Next: Expert (225): the quest Clamlette Surprise from Dirge, Tanaris 52.0, 28.0')
     where.Cooking.sources = { { name = 'Somebody', role = 'Trainer' } }
     eq(strip(H.Line('Cooking')), 'Next: Expert (225) at Somebody')     -- position unknown
 end)

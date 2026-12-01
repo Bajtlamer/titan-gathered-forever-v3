@@ -111,6 +111,33 @@ test('each trainer row says the highest rank it teaches and whether it is the ch
     eq(B.Cells(byName['Alchemy Trainer'])[6], 'Journeyman (150)')
     eq(B.Cells(byName['Mining Trainer'])[6], '<gray>Recipes only</>')
     eq(B.SortValue(byName['Another Alchemist'], 6), 225); eq(B.SortValue(byName['Mining Trainer'], 6), nil)
+    -- a visit lists only what the character has not learned: the ranks of the Classic data still count
+    ns.db.npcs[1] = { name = 'Alchemy Trainer', profession = 'Alchemy', lastSeen = 1,
+        trainer = { { name = 'Lesser Healing Potion', skill = 50, cost = 500 } } }
+    for _, row in ipairs(ns.NpcSources.Trainers('all')) do byName[row.name] = row end
+    eq(byName['Alchemy Trainer'].top.tier, 'Journeyman'); eq(byName['Alchemy Trainer'].visited, true)
+end)
+
+test('with one profession chosen, the footer says how the ranks no trainer teaches are learned', function()
+    local ns = newNs()
+    installFrames()
+    ns.NpcSeed.npcs[2].s = 3
+    ns.NpcSeed.npcs[5] = { n = 'Dirge', m = 1, x = 5, y = 6, s = 3 }
+    ns.NpcSeed.npcs[6] = { n = 'Book Seller', m = 1, x = 5, y = 6, s = 3, v = { { 16072, 'Cooking', 10000, 125 } } }
+    ns.NpcSeed.npcs[7] = { n = 'Cook', m = 0, x = 5, y = 6, s = 3, p = 'Cooking', t = { { 2551, 'Journeyman Cook', 500, 50, 0 } } }
+    ns.NpcSeed.rankQuests = { { 6610, 'Clamlette Surprise', 'Cooking', 'Artisan', 225, 35, { 5 } } }
+    dofile('tests/style_stub.lua')(ns.Style)
+    assert(loadfile('TitanGatheredForever/RankHint.lua'))('TitanGatheredForever', ns)
+    local paths = ns.NpcSources.RankPaths('Cooking')
+    eq(#paths, 2); eq(paths[1].tier, 'Expert'); eq(paths[1].sources[1].role, 'Vendor')
+    eq(paths[2].tier, 'Artisan'); eq(paths[2].sources[1].role, 'Quest'); eq(paths[2].sources[1].title, 'Clamlette Surprise')
+    eq(#ns.NpcSources.RankPaths('Alchemy'), 0)                      -- every rank has a trainer or none is known
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
+    assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
+    local B = ns.TrainerBrowser
+    eq(strip(B.PathsText('Cooking')),
+        'Expert (225): the book Expert Cookbook from Book Seller, Zone 1411 5.0, 6.0. Artisan (300): the quest Clamlette Surprise from Dirge, Zone 1411 5.0, 6.0.')
+    eq(B.PathsText(nil), nil); eq(B.PathsText('Alchemy'), nil)
 end)
 
 test('the list shows status, search and the profession filter', function()

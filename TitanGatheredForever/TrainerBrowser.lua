@@ -22,6 +22,17 @@ function Browser.Cells(row)
         row.x and string.format('%.1f, %.1f', row.x, row.y) or 'n/a', status, Browser.RankCell(row) }
 end
 
+-- For one profession: how the ranks that no trainer teaches are learned (a book, a quest), or nil.
+function Browser.PathsText(kind)
+    if not kind or kind == 'mine' or not ns.RankHint or not ns.NpcSources.RankPaths then return nil end
+    local parts = {}
+    for _, path in ipairs(ns.NpcSources.RankPaths(kind)) do
+        parts[#parts + 1] = ns.Style.Value(string.format('%s (%d)', path.tier, path.cap)) .. ns.RankHint.SourcePhrase(path.sources)
+            .. ns.Style.Label('.')
+    end
+    return #parts > 0 and table.concat(parts, ' ') or nil
+end
+
 -- The highest rank the trainer teaches with its cap, green when it is the character's next rank of the profession.
 function Browser.RankCell(row)
     local Style = ns.Style
@@ -132,7 +143,10 @@ function Browser.Refresh()
     ns.Nav.SyncScrollbar(w.slider, Browser.offset, math.max(0, Browser.total - ROWS))
     local unknown = 0
     for _, row in ipairs(rows) do if not row.x then unknown = unknown + 1 end end
-    w.footer:SetText(unknown > 0 and (unknown .. ' trainers have no known position and cannot be shown on the map.') or '')
+    local lines = {}
+    if unknown > 0 then lines[1] = unknown .. ' trainers have no known position and cannot be shown on the map.' end
+    lines[#lines + 1] = Browser.PathsText(Browser.kind)
+    w.footer:SetText(table.concat(lines, '\n'))
 end
 
 function Browser.Show()

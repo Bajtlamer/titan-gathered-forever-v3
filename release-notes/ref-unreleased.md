@@ -4,6 +4,16 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Rank quests and ranks of visited trainers, 0.6.59
+
+### Added
+
+- Artisan Cooking, First Aid and Fishing are taught by a quest in Classic (Clamlette Surprise from Dirge Quikcleave, Triage from Doctor Gustaf VanHowzen or Doctor Gregory Victor, Nat Pagle, Angler Extreme). The NPC seed lists these quests with their givers (rankQuests, from quest_template and creature_questrelation of the pinned dump), and the next rank hint names the quest and its giver. With one profession chosen, the Trainers tab footer says how each rank that no trainer teaches is learned (a book or a quest).
+
+### Fixed
+
+- A visited trainer showed Recipes only in Teaches up to: the trainer window lists only what the character has not learned, so a learned Journeyman rank was missing from the visit. The ranks of the Classic seed now count as well.
+
 ## Where to learn the next profession rank, 0.6.58
 
 ### Added

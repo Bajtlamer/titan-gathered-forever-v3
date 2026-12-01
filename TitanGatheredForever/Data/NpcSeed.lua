@@ -439,6 +439,7 @@ ns.NpcSeed = {
         [12032] = {n="Lui'Mala",m=1,x=-1719.02,y=3212.89,s=2,p="Fishing",t={{7734,"Journeyman Fishing",500,50,0}}},
         [12033] = {n="Wulan",m=1,x=-1635.92,y=3056.89,s=2,v={{6369,"Cooking",2200,175},{16072,"Cooking",10000,125},{17062,"Cooking",2200,175},{21099,"Cooking",500,80},{21219,"Cooking",5000,175}}},
         [12043] = {n="Kulwia",m=1,x=984.6,y=1029.31,s=2,v={{11039,"Enchanting",800,110},{11101,"Enchanting",2500,140}}},
+        [12919] = {n="Nat Pagle",m=1,x=-4135.29,y=-4052.02,s=3},
         [12920] = {n="Doctor Gregory Victor",m=0,x=-1018.77,y=-3509.47,s=2,p="FirstAid",t={{10843,"Heavy Mageweave Bandage",100000,240,0},{18631,"Runecloth Bandage",125000,260,0},{18632,"Heavy Runecloth Bandage",150000,290,0}}},
         [12939] = {n="Doctor Gustaf VanHowzen",m=1,x=-3747.27,y=-4532.25,s=1,p="FirstAid",t={{10843,"Heavy Mageweave Bandage",100000,240,0},{18631,"Runecloth Bandage",125000,260,0},{18632,"Heavy Runecloth Bandage",150000,290,0}}},
         [12941] = {n="Jase Farlane",m=0,x=2313.88,y=-5305,s=3,v={{15756,"Leatherworking",22000,290}}},
@@ -464,5 +465,12 @@ ns.NpcSeed = {
         [15179] = {n="Mishta",m=1,x=-6802.31,y=800.04,s=3,v={{22310,"Tailoring",20000,275},{22312,"Tailoring",50000,300},{22683,"Tailoring",90000,300},{22772,"Tailoring",50000,300},{22773,"Tailoring",50000,300},{22774,"Tailoring",50000,300}}},
         [15293] = {n="Aendel Windspear",m=1,x=-7114.81,y=357.94,s=3,v={{20382,"Leatherworking",60000,300},{20506,"Leatherworking",40000,300},{20507,"Leatherworking",40000,300},{20508,"Leatherworking",40000,300},{20509,"Leatherworking",40000,300},{20510,"Leatherworking",40000,300},{20511,"Leatherworking",40000,300},{22769,"Leatherworking",50000,300},{22770,"Leatherworking",50000,300},{22771,"Leatherworking",50000,300}}},
         [15419] = {n="Kania",m=1,x=-6880.52,y=727.23,s=3,v={{6342,"Enchanting",300,20},{20732,"Enchanting",100000,300},{20733,"Enchanting",100000,300},{20752,"Enchanting",3000,150},{20753,"Enchanting",4000,200},{20754,"Enchanting",10000,250},{20755,"Enchanting",20000,275},{20758,"Enchanting",500,45},{22307,"Tailoring",6000,225},{22308,"Tailoring",20000,275}}},
+    },
+    -- Quests that teach a rank: { quest, title, profession, rank, skill, level, { givers } }.
+    rankQuests = {
+        {6607,"Nat Pagle, Angler Extreme","Fishing","Artisan",225,35,{12919}},
+        {6610,"Clamlette Surprise","Cooking","Artisan",225,35,{8125}},
+        {6622,"Triage","FirstAid","Artisan",225,35,{12920}},
+        {6624,"Triage","FirstAid","Artisan",225,35,{12939}},
     },
 }

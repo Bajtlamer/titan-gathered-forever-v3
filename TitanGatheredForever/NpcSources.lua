@@ -306,23 +306,29 @@ function Npc.SideOK(npcID, side)
     return true
 end
 
+-- The rank tiers a trainer teaches. A visit records only what the character has not learned yet (the game hides
+-- the rest), so the ranks of the Classic seed count as well.
+local function rankTiers(record)
+    local tiers = {}
+    local function add(name) if isRankSpell(name) then tiers[name:match('^(%a+) ')] = true end end
+    for _, row in ipairs(record and record.trainer or {}) do add(row.name) end
+    local seed = record and seedNpcs()[record.npcID]
+    for _, row in ipairs(seed and seed.t or {}) do add(row[2]) end
+    return tiers
+end
+
 -- The highest rank a trainer record teaches: { tier = 'Expert', cap = 225 }, or nil for a trainer of recipes only.
 function Npc.TopRank(record)
+    if not record or not record.profession then return nil end
     local best
-    for _, row in ipairs(record and record.trainer or {}) do
-        if isRankSpell(row.name) then
-            local tier = row.name:match('^(%a+) ')
-            if not best or rankCaps[tier] > best.cap then best = { tier = tier, cap = rankCaps[tier] } end
-        end
+    for tier in pairs(rankTiers(record)) do
+        if not best or rankCaps[tier] > best.cap then best = { tier = tier, cap = rankCaps[tier] } end
     end
     return best
 end
 
 local function teaches(record, tier)
-    for _, row in ipairs(record and record.trainer or {}) do
-        if isRankSpell(row.name) and row.name:match('^(%a+) ') == tier then return true end
-    end
-    return false
+    return record ~= nil and record.profession ~= nil and rankTiers(record)[tier] == true
 end
 
 -- The next rank of a profession of the character: { tier, cap, rank, maxRank, level }, nil when the profession is
@@ -362,27 +368,33 @@ local function playerContinent()
     end
 end
 
--- Where the next rank of a profession is learned: { tier, cap, rank, maxRank, level, sources = { { npcID, name, role
--- ('Trainer' or 'Vendor'), itemID, visited, zone, x, y } } }, visited ones first, then those on the character's
--- continent, then by name. Only NPCs of the character's side. nil when there is no next rank.
-function Npc.NextRankSources(kind)
-    local nextRank = Npc.NextRank(kind)
-    if not nextRank then return nil end
-    local book = Npc.RANK_BOOKS[kind] and Npc.RANK_BOOKS[kind][nextRank.tier]
+-- Where a rank of a profession is learned: { { npcID, name, role ('Trainer', 'Vendor' of its book or 'Quest' giver),
+-- itemID, questID, title, visited, zone, x, y } }, visited ones first, then those on the character's continent, then
+-- by name. Only NPCs of the character's side.
+function Npc.RankSources(kind, tier)
+    local book = Npc.RANK_BOOKS[kind] and Npc.RANK_BOOKS[kind][tier]
+    local quests = {}
+    for _, quest in ipairs(ns.NpcSeed and ns.NpcSeed.rankQuests or {}) do
+        if quest[3] == kind and quest[4] == tier then
+            for _, giver in ipairs(quest[7] or {}) do quests[giver] = quest end
+        end
+    end
     local ids, seen = {}, {}
     for id in pairs(seedNpcs()) do ids[#ids + 1] = id; seen[id] = true end
     for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
     local sources = {}
     for _, id in ipairs(ids) do
         local record = Npc.Record(id)
-        local role, itemID
-        if record and record.profession == kind and teaches(record, nextRank.tier) then role = 'Trainer' end
+        local role, itemID, quest
+        if record and record.profession == kind and teaches(record, tier) then role = 'Trainer' end
         if record and not role and book then
             for _, row in ipairs(record.vendor or {}) do if row.itemID == book then role, itemID = 'Vendor', book end end
         end
+        if record and not role and quests[id] then role, quest = 'Quest', quests[id] end
         if role and Npc.SideOK(id) then
             local where = Npc.Location(id)
             sources[#sources + 1] = { npcID = id, name = record.name, role = role, itemID = itemID,
+                questID = quest and quest[1], title = quest and quest[2],
                 visited = record.confirmed, continent = Npc.ContinentMap(id), mapID = where and where.mapID,
                 zone = where and where.zone, x = where and where.x, y = where and where.y }
         end
@@ -395,8 +407,28 @@ function Npc.NextRankSources(kind)
         if a.name ~= b.name then return a.name < b.name end
         return a.npcID < b.npcID
     end)
-    nextRank.sources = sources
+    return sources
+end
+
+-- Where the next rank of a profession is learned: the next rank (Npc.NextRank) with its sources, or nil when there is
+-- no next rank.
+function Npc.NextRankSources(kind)
+    local nextRank = Npc.NextRank(kind)
+    if not nextRank then return nil end
+    nextRank.sources = Npc.RankSources(kind, nextRank.tier)
     return nextRank
+end
+
+-- The ranks of a profession that no trainer of the character's side teaches but a book or a quest does:
+-- { { tier, cap, sources } } in rank order.
+function Npc.RankPaths(kind)
+    local paths = {}
+    for _, tier in ipairs(TIERS) do
+        local sources, trainer = Npc.RankSources(kind, tier), false
+        for _, source in ipairs(sources) do if source.role == 'Trainer' then trainer = true end end
+        if #sources > 0 and not trainer then paths[#paths + 1] = { tier = tier, cap = rankCaps[tier], sources = sources } end
+    end
+    return paths
 end
 
 -- Tooltip colours: gold is the NPC name, white the list entries, gray (and green when confirmed) the

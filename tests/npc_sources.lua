@@ -277,6 +277,14 @@ test('where the next rank is learned: trainers that teach it and vendors of its 
     eq(N.NextRankSources('Cooking').sources[1].name, 'Zed Cook')   -- a visited one first
     where = N.NextRankSources('Alchemy')
     eq(#where.sources, 1); eq(where.sources[1].name, 'Expert Alchemist'); eq(where.sources[1].role, 'Trainer')
+    ns.Professions = { Rows = function() return { { kind = 'FirstAid', rank = 225, maxRank = 225 } } end }
+    ns.NpcSeed.npcs[40] = { n = 'Horde Doctor', m = 0, x = 1, y = 1, s = 2 }
+    ns.NpcSeed.npcs[41] = { n = 'Alliance Doctor', m = 1, x = 1, y = 1, s = 1 }
+    ns.NpcSeed.rankQuests = { { 6622, 'Triage', 'FirstAid', 'Artisan', 225, 35, { 40 } },
+        { 6624, 'Triage', 'FirstAid', 'Artisan', 225, 35, { 41 } } }
+    where = N.NextRankSources('FirstAid')
+    eq(where.tier, 'Artisan'); eq(#where.sources, 1); eq(where.sources[1].name, 'Alliance Doctor')
+    eq(where.sources[1].role, 'Quest'); eq(where.sources[1].title, 'Triage'); eq(where.sources[1].questID, 6624)
     UnitFactionGroup = nil
     ns.Professions = { Rows = function() return { { kind = 'Cooking', rank = 300, maxRank = 300 } } end }
     eq(N.NextRankSources('Cooking'), nil)
