@@ -218,6 +218,12 @@ Options.PAGES = {
             onUnlessOff('Show minimap button', 'showMinimapButton', function() ns.MinimapButton.Update() end),
             Options.ButtonNote(),
             onUnlessOff('Let me move the profession and auction house windows', 'moveBlizzard'),
+            onUnlessOff('Show vendor-ready numbers in the profession window', 'vendorReadyRows', function()
+                if ns.RecipeRows then ns.RecipeRows.Refresh() end
+            end),
+            onUnlessOff('Show the Vendor-ready button', 'vendorReadyButton', function()
+                if ns.RecipeRows then ns.RecipeRows.SyncButton() end
+            end),
             button('Reset window positions', function()
                 ns.Nav.ResetPositions()
                 ns.Print('Window positions reset: the windows open in the middle of the screen again.')

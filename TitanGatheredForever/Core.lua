@@ -298,6 +298,7 @@ local function start()
     ns.Tooltips.Initialize()
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
+    ns.RecipeRows.Initialize()
     ns.ProfessionStats.Initialize()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.

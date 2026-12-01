@@ -44,6 +44,7 @@ ColumnSort.lua
 Reports.lua
 CraftingView.lua
 ProfessionButton.lua
+RecipeRows.lua
 ProfessionStats.lua
 Movable.lua
 LegacyFolders.lua

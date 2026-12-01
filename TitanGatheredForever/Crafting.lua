@@ -17,6 +17,7 @@ local function readable(value,keys)
 end
 local skillKinds={[171]='Alchemy',[164]='Blacksmithing',[185]='Cooking',[333]='Enchanting',[202]='Engineering',
     [129]='FirstAid',[165]='Leatherworking',[186]='Mining',[197]='Tailoring'}
+Crafting.SKILL_KINDS=skillKinds
 local function metadata(method,...)
     if type(method)~='function'then return end
     local ok,value=pcall(method,...)
