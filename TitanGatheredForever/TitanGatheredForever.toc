@@ -12,6 +12,7 @@ Style.lua
 Data/Metadata.lua
 Data/NpcSeed.lua
 Data/LockSeed.lua
+Data/VendorSeed.lua
 Catalog.lua
 Settings.lua
 DebugLog.lua
