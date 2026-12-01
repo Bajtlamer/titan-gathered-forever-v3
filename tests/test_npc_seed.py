@@ -17,9 +17,10 @@ CREATE TABLE `creature_template` (
   `Name` char(100) NOT NULL DEFAULT '',
   `TrainerType` tinyint NOT NULL DEFAULT '0',
   `VendorTemplateId` mediumint unsigned NOT NULL DEFAULT '0',
+  `Faction` smallint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`Entry`)
 ) ENGINE=MyISAM;
-INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0),(2,'Recipe Vendor',0,50),(3,'O\\'Brien the Smith',2,0),(4,'Instance Vendor',0,50),(5,'Class Trainer',0,0);
+INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0,1),(2,'Recipe Vendor',0,50,120),(3,'O\\'Brien the Smith',2,0,2),(4,'Instance Vendor',0,50,1),(5,'Class Trainer',0,0,1);
 CREATE TABLE `creature` (
   `guid` int unsigned NOT NULL AUTO_INCREMENT,
   `id` mediumint unsigned NOT NULL DEFAULT '0',
@@ -98,6 +99,13 @@ class BuildTests(unittest.TestCase):
     def test_vendor_keeps_only_profession_recipes_and_unknown_skill_is_zero(self):
         # Book (101) and non-recipe (102) items are dropped; recipe 103 has no price or skill, so both are 0.
         self.assertEqual(self.npcs[2]['v'], [[100, 'Alchemy', 12000, 225], [103, 'Cooking', 0, 0]])
+
+    def test_side_of_each_npc_comes_from_its_faction_template_when_the_table_is_given(self):
+        factions = {1: (3, 2, 12), 2: (5, 4, 10), 120: (0, 0, 0)}
+        npcs = gen.build(gen.load_tables(write_dump(self.directory.name)), factions)
+        self.assertEqual((npcs[1]['s'], npcs[2]['s'], npcs[3]['s']), (1, 3, 2))
+        self.assertNotIn('s', self.npcs[1])                          # without the table no side is written
+        self.assertEqual(gen.side_mask(8, 0, 1), 0)                   # hostile to every player
 
     def test_class_trainers_are_excluded(self):
         self.assertNotIn(5, self.npcs)

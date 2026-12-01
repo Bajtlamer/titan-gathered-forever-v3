@@ -221,6 +221,7 @@ Options.PAGES = {
             onUnlessOff('Show vendor-ready numbers and craftable rows in the profession window', 'vendorReadyRows', function()
                 if ns.RecipeRows then ns.RecipeRows.Refresh() end
             end),
+            onUnlessOff('Show where to learn the next profession rank (from 90 % of the cap)', 'rankHints'),
             onUnlessOff('Show the Vendor-ready button', 'vendorReadyButton', function()
                 if ns.RecipeRows then ns.RecipeRows.SyncButton() end
             end),

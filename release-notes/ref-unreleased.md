@@ -4,6 +4,18 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## Where to learn the next profession rank, 0.6.58
+
+### Added
+
+- Trainers tab: a Teaches up to column (the highest rank a trainer teaches with its cap, green when it is the character's next rank, gray Recipes only otherwise), sortable; My professions in the profession filter lists the trainers of every profession the character has now.
+- Next rank hint: from 90 % of the cap the summary tooltip shows under the profession where the next rank is learned (the nearest trainer of the character's side, or for Expert Cooking, First Aid and Fishing the book and a vendor selling it, or the character level it needs). The first time per character, profession and rank a chat line and an on-screen message say it. Option: Show where to learn the next profession rank (RankHint.lua).
+- The Classic NPC seed carries the side of every NPC (s: 1 Alliance, 2 Horde, 3 both, 0 neither) from the FactionTemplate table of the Classic Era client 1.15.9.70576 (tools/generate_npc_seed.py --tables); a visited trainer records the side it shows, like a merchant.
+
+### Fixed
+
+- The Trainers tab listed trainers of the other faction (Orgrimmar and Thunder Bluff trainers for an Alliance character).
+
 ## Craftable rows marked in the profession window, 0.6.57
 
 ### Changed

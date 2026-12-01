@@ -175,7 +175,10 @@ function Obs:ReadTrainerNow(event)
             rows[#rows + 1] = { name = service.name, skill = service.skill, cost = service.cost, level = service.level }
         end
     end
-    self:Save(npc, { profession = profession, trainer = rows })
+    local fields = { profession = profession, trainer = rows }
+    local side = self.api.MerchantSide and self.api.MerchantSide()   -- the unit is the trainer here
+    if side then fields.side = side end
+    self:Save(npc, fields)
     self:Log(event, 'saved', { npc = npc.id, profession = profession, services = #rows })
     -- Filters switched on for this read go back at once: the player's window shows what it normally shows.
     if self.api.RestoreFilters then self.api.RestoreFilters() end

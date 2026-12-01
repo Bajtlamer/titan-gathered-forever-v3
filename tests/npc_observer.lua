@@ -47,6 +47,13 @@ test('trainer window stores the dominant profession and its services', function(
     eq(ns.invalidated, 1)
 end)
 
+test('the trainer side is saved with its services, as for a merchant', function()
+    local ns, observer = fresh({ MerchantSide = function() return 'Alliance' end, TrainerServices = function() return {
+        { name = 'Journeyman Cook', cost = 500, skillName = 'Cooking', skillRank = 50 } } end })
+    observer:TrainerShown()
+    eq(ns.db.npcs[3167].side, 'Alliance')
+end)
+
 test('class trainers and disabled recording store nothing', function()
     local ns, observer = fresh({ TrainerServices = function() return { { name = 'Heal', cost = 10 } } end })
     observer:TrainerShown()

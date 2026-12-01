@@ -286,6 +286,119 @@ function Npc.RankSpellKnown(kind, name)
     return false
 end
 
+-- The side of the character: 'Alliance', 'Horde' or nil when it cannot be read.
+local function playerSide()
+    local side = UnitFactionGroup and UnitFactionGroup('player')
+    if side == 'Alliance' or side == 'Horde' then return side end
+end
+local SIDE_BITS = { Alliance = 1, Horde = 2 }
+-- Whether the character's side can deal with an NPC: the side seen at a visit wins, then the Classic seed side
+-- (s: 1 Alliance, 2 Horde, 3 both, 0 neither). An unknown side, of the NPC or of the character, hides nothing.
+function Npc.SideOK(npcID, side)
+    side = side or playerSide()
+    if not side then return true end
+    local saw = observed()[npcID]
+    if saw and (saw.side == 'Alliance' or saw.side == 'Horde' or saw.side == 'Neutral') then
+        return saw.side == side or saw.side == 'Neutral'
+    end
+    local seed = seedNpcs()[npcID]
+    if seed and type(seed.s) == 'number' then return math.floor(seed.s / SIDE_BITS[side]) % 2 == 1 end
+    return true
+end
+
+-- The highest rank a trainer record teaches: { tier = 'Expert', cap = 225 }, or nil for a trainer of recipes only.
+function Npc.TopRank(record)
+    local best
+    for _, row in ipairs(record and record.trainer or {}) do
+        if isRankSpell(row.name) then
+            local tier = row.name:match('^(%a+) ')
+            if not best or rankCaps[tier] > best.cap then best = { tier = tier, cap = rankCaps[tier] } end
+        end
+    end
+    return best
+end
+
+local function teaches(record, tier)
+    for _, row in ipairs(record and record.trainer or {}) do
+        if isRankSpell(row.name) and row.name:match('^(%a+) ') == tier then return true end
+    end
+    return false
+end
+
+-- The next rank of a profession of the character: { tier, cap, rank, maxRank, level }, nil when the profession is
+-- not the character's, the professions cannot be read or the last rank is learned.
+-- Master (375) is no rank of Classic or WoW Forever: Artisan is the last step.
+local TIERS = { 'Apprentice', 'Journeyman', 'Expert', 'Artisan' }
+function Npc.NextRank(kind)
+    if not ns.Professions or not ns.Professions.Rows then return nil end
+    local ok, rows = pcall(ns.Professions.Rows)
+    if not ok or type(rows) ~= 'table' then return nil end
+    for _, row in ipairs(rows) do
+        if row.kind == kind and type(row.maxRank) == 'number' then
+            for _, tier in ipairs(TIERS) do
+                if rankCaps[tier] > row.maxRank then
+                    return { tier = tier, cap = rankCaps[tier], rank = row.rank, maxRank = row.maxRank,
+                        level = rankLevels[tier] }
+                end
+            end
+            return nil
+        end
+    end
+end
+
+-- The ranks that come from a book sold by a vendor, not from a trainer (Classic secondary professions).
+Npc.RANK_BOOKS = { Cooking = { Expert = 16072 }, FirstAid = { Expert = 16084 }, Fishing = { Expert = 16083 } }
+
+-- The continent map of the character, or nil.
+local function playerContinent()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then return nil end
+    local ok, mapID = pcall(C_Map.GetBestMapForUnit, 'player')
+    for _ = 1, 8 do
+        if not ok or type(mapID) ~= 'number' then return nil end
+        local info = C_Map.GetMapInfo(mapID)
+        if type(info) ~= 'table' then return nil end
+        if info.mapType == 2 then return mapID end
+        mapID = info.parentMapID
+    end
+end
+
+-- Where the next rank of a profession is learned: { tier, cap, rank, maxRank, level, sources = { { npcID, name, role
+-- ('Trainer' or 'Vendor'), itemID, visited, zone, x, y } } }, visited ones first, then those on the character's
+-- continent, then by name. Only NPCs of the character's side. nil when there is no next rank.
+function Npc.NextRankSources(kind)
+    local nextRank = Npc.NextRank(kind)
+    if not nextRank then return nil end
+    local book = Npc.RANK_BOOKS[kind] and Npc.RANK_BOOKS[kind][nextRank.tier]
+    local ids, seen = {}, {}
+    for id in pairs(seedNpcs()) do ids[#ids + 1] = id; seen[id] = true end
+    for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
+    local sources = {}
+    for _, id in ipairs(ids) do
+        local record = Npc.Record(id)
+        local role, itemID
+        if record and record.profession == kind and teaches(record, nextRank.tier) then role = 'Trainer' end
+        if record and not role and book then
+            for _, row in ipairs(record.vendor or {}) do if row.itemID == book then role, itemID = 'Vendor', book end end
+        end
+        if role and Npc.SideOK(id) then
+            local where = Npc.Location(id)
+            sources[#sources + 1] = { npcID = id, name = record.name, role = role, itemID = itemID,
+                visited = record.confirmed, continent = Npc.ContinentMap(id), mapID = where and where.mapID,
+                zone = where and where.zone, x = where and where.x, y = where and where.y }
+        end
+    end
+    local home = playerContinent()
+    table.sort(sources, function(a, b)
+        if a.visited ~= b.visited then return a.visited end
+        local aHome, bHome = home ~= nil and a.continent == home, home ~= nil and b.continent == home
+        if aHome ~= bHome then return aHome end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.npcID < b.npcID
+    end)
+    nextRank.sources = sources
+    return nextRank
+end
+
 -- Tooltip colours: gold is the NPC name, white the list entries, gray (and green when confirmed) the
 -- additional information. The header is separated from the list by a rule.
 function Npc.FillTooltip(tooltip, node)
@@ -474,9 +587,24 @@ function Npc.Location(npcID)
 end
 
 -- Profession trainers for the trainers list. status is 'unvisited' (default), 'visited' or 'all'; a trainer is
--- visited once its window was opened and recorded. kind limits the list to one profession. Rows carry the
+-- visited once its window was opened and recorded. kind limits the list to one profession, or with 'mine' to the
+-- professions the character has now. Only trainers of the character's side; each row has top (the highest rank
+-- taught) and next (it teaches the character's next rank of that profession). Rows carry the
 -- place the map would use (zone and coordinates in percent), or nil when the position is unknown.
 function Npc.Trainers(status, kind)
+    local side, mine = playerSide(), nil
+    if kind == 'mine' then
+        mine = Npc.Skills()
+        if mine and next(mine) == nil then mine = nil end           -- not reported yet: every profession
+    end
+    local function wanted(profession)
+        if kind == 'mine' then return mine == nil or mine[profession] ~= nil end
+        return not kind or profession == kind
+    end
+    local nextRanks = setmetatable({}, { __index = function(t, profession)
+        local value = Npc.NextRank(profession) or false
+        rawset(t, profession, value); return value
+    end })
     local ids, seen = {}, {}
     for id in pairs(seedNpcs()) do ids[#ids + 1] = id; seen[id] = true end
     for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
@@ -484,11 +612,14 @@ function Npc.Trainers(status, kind)
     for _, id in ipairs(ids) do
         local record = Npc.Record(id)
         local saw = observed()[id]
-        if record and record.profession and installed(record.profession) and (not kind or record.profession == kind) then
+        if record and record.profession and installed(record.profession) and wanted(record.profession)
+            and Npc.SideOK(id, side) then
             local visited = saw ~= nil and saw.trainer ~= nil
             if status == 'all' or (status == 'visited') == visited then
                 local where = Npc.Location(id)
+                local top, nextRank = Npc.TopRank(record), nextRanks[record.profession]
                 rows[#rows + 1] = { npcID = id, name = record.name, kind = record.profession, visited = visited,
+                    top = top, next = nextRank and teaches(record, nextRank.tier) or false,
                     lastSeen = visited and saw.lastSeen or nil, mapID = where and where.mapID, zone = where and where.zone,
                     x = where and where.x, y = where and where.y }
             end

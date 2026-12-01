@@ -542,6 +542,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
         if ns.Chests then ns.Chests.Error(message) end; return
     elseif event == 'SKILL_LINES_CHANGED' then
         if ns.Chests then pcall(ns.Chests.SkillChanged) end
+        if ns.RankHint then pcall(ns.RankHint.Check) end
     end
     if event:match('^UNIT_SPELLCAST_') then
         local unit, castGUID, spellID = ...

@@ -3,8 +3,10 @@ local Browser = { offset = 0, total = 0, status = 'unvisited' }
 ns.TrainerBrowser = Browser
 
 local ROWS, ROW_HEIGHT, WHEEL_STEP = 16, 22, 3
-local columns = { { 'Trainer', 0, 230 }, { 'Profession', 240, 130 }, { 'Zone', 380, 200 }, { 'Coordinates', 590, 110 },
-    { 'Status', 710, 195 } }
+-- Teaches up to is the sixth column but stands after Profession: the earlier column numbers (and saved sort orders)
+-- keep their meaning.
+local columns = { { 'Trainer', 0, 200 }, { 'Profession', 205, 115 }, { 'Zone', 465, 170 }, { 'Coordinates', 640, 95 },
+    { 'Status', 740, 170 }, { 'Teaches up to', 325, 135 } }
 local ROW_WIDTH = 910
 local statuses = { { value = 'unvisited', label = 'Not visited' }, { value = 'visited', label = 'Visited' },
     { value = 'all', label = 'All trainers' } }
@@ -17,16 +19,25 @@ function Browser.Cells(row)
         status = Style.Text(Style.gold, 'Visited') .. when
     end
     return { Style.ProfessionIcon(row.kind) .. Style.Text(Style.green, row.name), ns.NpcSources.Label(row.kind), row.zone or 'n/a',
-        row.x and string.format('%.1f, %.1f', row.x, row.y) or 'n/a', status }
+        row.x and string.format('%.1f, %.1f', row.x, row.y) or 'n/a', status, Browser.RankCell(row) }
+end
+
+-- The highest rank the trainer teaches with its cap, green when it is the character's next rank of the profession.
+function Browser.RankCell(row)
+    local Style = ns.Style
+    if not row.top then return Style.Text(Style.gray, 'Recipes only') end
+    local text = string.format('%s (%d)', row.top.tier, row.top.cap)
+    return row.next and Style.Text(Style.green, text) or text
 end
 
 -- Sorting by a header. Coordinates sort by x, then y; Status puts the visited trainers first (the newest visit on top).
-local KINDS = { 'text', 'text', 'text', 'number', 'number' }
+local KINDS = { 'text', 'text', 'text', 'number', 'number', 'number' }
 function Browser.SortValue(row, column)
     if column == 1 then return string.lower(tostring(row.name)) end
     if column == 2 then return string.lower(tostring(ns.NpcSources.Label(row.kind))) end
     if column == 3 then return row.zone and string.lower(tostring(row.zone)) or nil end
     if column == 4 then return row.x and (row.x * 1000 + (row.y or 0)) or nil end
+    if column == 6 then return row.top and row.top.cap or nil end
     return row.visited and (row.lastSeen or 1) or 0
 end
 function Browser.Tie(a, b)
@@ -137,13 +148,13 @@ function Browser.Show()
         w:SetScript('OnHide', function() GameTooltip:Hide() end)
         w.TitleText:SetText('Titan Gathered Forever Trainers')
         local note = text(w, 'GameFontNormalSmall', 15, -33, 930)
-        note:SetText('Profession trainers from the Classic seed and from your visits. A trainer counts as visited once its window was opened and recorded. Positions of trainers not visited yet are converted from Classic data. Hover a row to see what the trainer teaches; click a row to open the map and mark the trainer.')
+        note:SetText('Profession trainers from the Classic seed and from your visits. A trainer counts as visited once its window was opened and recorded. Positions of trainers not visited yet are converted from Classic data. Only trainers your side can use are listed. Teaches up to: the highest rank a trainer teaches, green when it is your next rank. Hover a row to see what the trainer teaches; click a row to open the map and mark the trainer.')
         w.filter = ns.Nav.Dropdown(w, 15, -65, 150, function() return statuses end,
             function() return Browser.status end, function(value)
                 Browser.status, Browser.offset = value, 0; Browser.Refresh()
             end)
         w.kindButton = ns.Nav.Dropdown(w, 175, -65, 190, function()
-            local list = { { value = false, label = 'All professions' } }
+            local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
             for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
             return list
         end, function() return Browser.kind or false end, function(value)

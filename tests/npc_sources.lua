@@ -241,6 +241,47 @@ test('the window lists the next profession rank where it can be learned', functi
     eq(#ns.NpcSources.Unlearned('C1', true, 'Fishing'), 0)    -- trainer only rows are hidden by the vendor filter
 end)
 
+test('the next rank of a profession comes from its cap, with the character level it needs', function()
+    local ns = fresh()
+    local N = ns.NpcSources
+    ns.Professions = { Rows = function() return { { kind = 'Fishing', rank = 70, maxRank = 75 },
+        { kind = 'Mining', rank = 300, maxRank = 300 }, { kind = 'Cooking', rank = 140, maxRank = 150 } } end }
+    local next = N.NextRank('Fishing')
+    eq(next.tier, 'Journeyman'); eq(next.cap, 150); eq(next.rank, 70); eq(next.maxRank, 75); eq(next.level, 10)
+    eq(N.NextRank('Cooking').tier, 'Expert'); eq(N.NextRank('Cooking').level, 20)
+    eq(N.NextRank('Mining'), nil)                                  -- the last rank is learned
+    eq(N.NextRank('Alchemy'), nil)                                 -- not a profession of the character
+end)
+
+test('where the next rank is learned: trainers that teach it and vendors of its book, the character side only', function()
+    local ns = fresh()
+    local N = ns.NpcSources
+    ns.Professions = { Rows = function() return { { kind = 'Cooking', rank = 145, maxRank = 150 },
+        { kind = 'Alchemy', rank = 140, maxRank = 150 } } end }
+    UnitFactionGroup = function() return 'Alliance' end
+    ns.NpcSeed.npcs[20] = { n = 'Zed Cook', m = 0, x = 1, y = 1, s = 1, v = { { 16072, 'Cooking', 10000, 125 } } }
+    ns.NpcSeed.npcs[21] = { n = 'Horde Cook', m = 1, x = 1, y = 1, s = 2, v = { { 16072, 'Cooking', 10000, 125 } } }
+    ns.NpcSeed.npcs[22] = { n = 'Able Cook', m = 1, x = 1, y = 1, s = 3, v = { { 16072, 'Cooking', 10000, 125 } } }
+    ns.NpcSeed.npcs[23] = { n = 'City Cook', m = 0, x = 1, y = 1, s = 1, p = 'Cooking', t = { { 2551, 'Journeyman Cook', 500, 50, 0 } } }
+    ns.NpcSeed.npcs[30] = { n = 'Expert Alchemist', m = 1, x = 1, y = 1, s = 3, p = 'Alchemy',
+        t = { { 3465, 'Expert Alchemist', 5000, 125, 0 } } }
+    ns.NpcSeed.npcs[31] = { n = 'Journeyman Alchemist', m = 0, x = 1, y = 1, s = 1, p = 'Alchemy',
+        t = { { 3464, 'Journeyman Alchemist', 500, 50, 0 } } }
+    local where = N.NextRankSources('Cooking')
+    eq(where.tier, 'Expert'); eq(#where.sources, 2)                -- the Horde vendor and the Journeyman trainer are out
+    eq(where.sources[1].name, 'Able Cook'); eq(where.sources[1].role, 'Vendor'); eq(where.sources[1].itemID, 16072)
+    eq(where.sources[2].name, 'Zed Cook')
+    ns.db.npcs[20] = { name = 'Zed Cook', side = 'Alliance', lastSeen = 5, mapID = 1429, x = 0.1, y = 0.1,
+        vendor = { { itemID = 16072, kind = 'Cooking', price = 10000, skill = 125 } } }
+    N.Invalidate()
+    eq(N.NextRankSources('Cooking').sources[1].name, 'Zed Cook')   -- a visited one first
+    where = N.NextRankSources('Alchemy')
+    eq(#where.sources, 1); eq(where.sources[1].name, 'Expert Alchemist'); eq(where.sources[1].role, 'Trainer')
+    UnitFactionGroup = nil
+    ns.Professions = { Rows = function() return { { kind = 'Cooking', rank = 300, maxRank = 300 } } end }
+    eq(N.NextRankSources('Cooking'), nil)
+end)
+
 test('a required skill above the player rank is red and unknown requirements stay neutral', function()
     local ns = fresh()
     ns.Professions = { Rows = function() return { { kind = 'Alchemy', rank = 60 } } end }

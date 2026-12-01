@@ -35,28 +35,8 @@ PLAYER, ALLIANCE, HORDE = 1, 2, 4
 to_int = npc_seed.to_int
 
 
-def side_mask(faction_group, friend_group, enemy_group):
-    """1 when an Alliance player can trade with the template, 2 for a Horde player, 3 for both, 0 for neither."""
-    if enemy_group & PLAYER:
-        return 0
-    mask = 0
-    if not enemy_group & ALLIANCE and not faction_group & HORDE:
-        mask |= 1
-    if not enemy_group & HORDE and not faction_group & ALLIANCE:
-        mask |= 2
-    return mask
-
-
-def read_factions(directory, pinned):
-    """Faction template ID -> (FactionGroup, FriendGroup, EnemyGroup). The CSV must match the pinned SHA-256."""
-    path = Path(directory) / 'FactionTemplate.csv'
-    digest = pinned['tables']['FactionTemplate']
-    actual = hashlib.sha256(path.read_bytes()).hexdigest()
-    if actual != digest:
-        raise ValueError(f'FactionTemplate.csv SHA-256 {actual} does not match the pinned {digest}')
-    with path.open(newline='', encoding='utf8') as handle:
-        return {to_int(r['ID']): (to_int(r['FactionGroup']), to_int(r['FriendGroup']), to_int(r['EnemyGroup']))
-                for r in csv.DictReader(handle)}
+side_mask = npc_seed.side_mask
+read_factions = npc_seed.read_factions
 
 
 def catalogue_ids():
