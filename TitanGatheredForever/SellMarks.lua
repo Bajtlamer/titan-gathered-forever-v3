@@ -10,12 +10,15 @@ local Marks = { open = false, marked = 0, painted = {}, lit = {}, bagnon = setme
 ns.SellMarks = Marks
 
 Marks.OLD = 7 * 86400
--- The mark: a bright stack of gold coins by default (the addon icon was too quiet to see at a glance); the option
--- sellIcon chooses another.
-Marks.ICONS = { coins = 'Interface\\Icons\\INV_Misc_Coin_02', bag = 'Interface\\GossipFrame\\VendorGossipIcon',
+-- The mark: by default the small gold coin of the game's junk mark (and Bagnon's), on the right instead of the left,
+-- so the side tells the reason: left is junk, right sells better to a vendor than on the auction house. Poor items are
+-- never marked, so the two coins never share a slot. The option sellIcon chooses a coin stack, a vendor bag or the
+-- addon icon instead.
+Marks.JUNK_ATLAS = 'bags-junkcoin'
+Marks.ICONS = { junk = 'junk', coins = 'Interface\\Icons\\INV_Misc_Coin_02', bag = 'Interface\\GossipFrame\\VendorGossipIcon',
     addon = 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon' }
 function Marks.Icon()
-    return Marks.ICONS[ns.settings and ns.settings.sellIcon] or Marks.ICONS.coins
+    return Marks.ICONS[ns.settings and ns.settings.sellIcon] or Marks.ICONS.junk
 end
 
 local function enabled() return not (ns.settings and ns.settings.sellMarks == false) end
@@ -26,8 +29,9 @@ function Marks.Margin()
 end
 
 -- { mark, vendor, net } for an item, or nil when there is nothing to compare.
-function Marks.Decide(itemID, bound)
+function Marks.Decide(itemID, bound, quality)
     if not ns.IsPublic(itemID) or type(itemID) ~= 'number' or bound == true then return nil end
+    if quality == 0 then return nil end                     -- junk: the game's coin on the left marks it
     local vendor = ns.Economy and ns.Economy.VendorSell(itemID)
     local auction = vendor and ns.Economy.Auction(itemID)
     if not auction or type(auction.net) ~= 'number' then return nil end
@@ -49,7 +53,9 @@ function Marks.Note(count)
     end
     count = count or 0
     local age = math.max(0, (time and time() or at) - at)
-    local text = Style.Icon(Marks.Icon()) .. Style.Label(' marks ') .. Style.Value(count)
+    local icon = Marks.Icon()
+    icon = icon == 'junk' and ('|A:' .. Marks.JUNK_ATLAS .. ':14:14|a') or Style.Icon(icon)
+    local text = icon .. Style.Label(' marks ') .. Style.Value(count)
         .. Style.Label(count == 1 and ' item that sells' or ' items that sell') .. Style.Label(' better to a vendor than on the auction house (margin ')
         .. Style.Value(Marks.Margin() .. ' %') .. Style.Label(', auction scan ') .. Style.Date(ns.AuctionScan.Age(age))
     if age > Marks.OLD then text = text .. Style.Label(', scan again for current prices') end
@@ -91,14 +97,31 @@ local function paint(button, on)
     if not border then
         if not on then return end
         border = button:CreateTexture(nil, 'OVERLAY', nil, 7)
-        local width = button.GetWidth and button:GetWidth()
-        width = ns.IsPublic(width) and type(width) == 'number' and width > 0 and width or 37
-        local size = math.max(12, math.floor(width * 0.45 + 0.5))
-        border:SetSize(size, size)
         border:SetPoint('TOPRIGHT', button, 'TOPRIGHT', -2, -2)
         button.tgfSell = border
     end
-    if on then border:SetTexture(Marks.Icon()) end
+    if on then
+        local icon = Marks.Icon()
+        local width = button.GetWidth and button:GetWidth()
+        width = ns.IsPublic(width) and type(width) == 'number' and width > 0 and width or 37
+        local size = math.max(12, math.floor(width * 0.45 + 0.5))
+        local w, h = size, size
+        if icon == 'junk' then
+            -- the same picture and size as the slot's own junk coin, where the button has one
+            local junk = button.JunkIcon
+            local atlas = junk and junk.GetAtlas and junk:GetAtlas()
+            border:SetAtlas(ns.IsPublic(atlas) and type(atlas) == 'string' and atlas or Marks.JUNK_ATLAS)
+            if junk and junk.GetSize then
+                local jw, jh = junk:GetSize()
+                if ns.IsPublic(jw) and ns.IsPublic(jh) and type(jw) == 'number' and type(jh) == 'number' and jw > 0 and jh > 0 then
+                    w, h = jw, jh
+                end
+            end
+        else
+            border:SetTexture(icon)
+        end
+        border:SetSize(w, h)
+    end
     Marks.painted[button] = true
     Marks.lit[button] = on or nil
     if on then border:Show() else border:Hide() end
@@ -144,7 +167,7 @@ function Marks.Decorate(button)
     local on = false
     if Marks.open and enabled() then
         local info = button.info
-        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound) or nil
+        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound, ns.IsPublic(info.quality) and info.quality or nil) or nil
         on = decision ~= nil and decision.mark
     end
     if on or button.tgfSell then paint(button, on) end
@@ -160,7 +183,7 @@ function Marks.Refresh()
     local api = C_Container and C_Container.GetContainerItemInfo
     for _, entry in ipairs(list) do
         local info = api and api(entry.bag, entry.slot)
-        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound) or nil
+        local decision = type(info) == 'table' and Marks.Decide(info.itemID, info.isBound, ns.IsPublic(info.quality) and info.quality or nil) or nil
         local on = decision ~= nil and decision.mark
         if on or entry.button.tgfSell then paint(entry.button, on) end
     end

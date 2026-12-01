@@ -127,7 +127,7 @@ end
 local DOCK_ICONS = { { value = 'game', label = 'Game icons (boat, airship)' }, { value = 'anchor', label = 'Anchor' } }
 local LINE_STYLES = { { value = 'thin', label = 'Thin' }, { value = 'clear', label = 'Clear' } }
 local PATTERNS = { { value = 'dashed', label = 'Dashed' }, { value = 'dotted', label = 'Dotted' }, { value = 'solid', label = 'Solid' } }
-local SELL_ICONS = { { value = 'coins', label = 'Gold coins' }, { value = 'bag', label = 'Vendor bag' },
+local SELL_ICONS = { { value = 'junk', label = 'Small gold coin (right side)' }, { value = 'coins', label = 'Coin stack' }, { value = 'bag', label = 'Vendor bag' },
     { value = 'addon', label = 'Addon icon' } }
 local SELL_MARGINS = { { value = 0, label = '0 %' }, { value = 2, label = '2 %' }, { value = 5, label = '5 %' }, { value = 10, label = '10 %' } }
 local UNDERCUTS = { { value = 2, label = '2 %' }, { value = 5, label = '5 %' }, { value = 10, label = '10 %' }, { value = 15, label = '15 %' } }
@@ -229,7 +229,7 @@ Options.PAGES = {
                 if ns.SellMarks then ns.SellMarks.Refresh() end
             end),
             choice('Sell mark icon', function() return SELL_ICONS end,
-                function() return ns.settings.sellIcon or 'coins' end, function(value)
+                function() return ns.settings.sellIcon or 'junk' end, function(value)
                     ns.settings.sellIcon = value
                     if ns.SellMarks then ns.SellMarks.Refresh() end
                 end),

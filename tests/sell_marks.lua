@@ -3,7 +3,7 @@ local tests = {}
 local function test(name, fn) tests[#tests + 1] = { name, fn } end
 local function eq(actual, expected) assert(actual == expected, 'expected ' .. tostring(expected) .. ', got ' .. tostring(actual)) end
 local function strip(text)
-    text = tostring(text):gsub('|r', '')
+    text = tostring(text):gsub('|r', ''):gsub('|A[^|]*|a', '')
     for _, color in ipairs({ 'gold', 'white', 'green', 'gray', 'orange' }) do text = text:gsub('|c' .. color, '') end
     return text
 end
@@ -35,6 +35,8 @@ test('an item is marked when the auction leaves no more than the vendor pays plu
     eq(M.Decide(3), nil)                                               -- not in the scan: no data, no offer
     eq(M.Decide(4), nil)                                               -- no vendor price
     eq(M.Decide(SECRET), nil); eq(M.Decide(nil), nil)
+    eq(M.Decide(1, false, 0), nil)                                     -- poor quality: the junk coin of the game marks it
+    eq(M.Decide(1, false, 1).mark, true)
     local ns2, M2 = fresh({ [1] = 110 }, { [1] = 100 }, 1)
     ns2.settings.sellMargin = 0
     eq(M2.Decide(1).mark, false)                                       -- 104.5 > 100 without a margin
@@ -55,11 +57,12 @@ end)
 
 local function texture()
     local t = { shown = false }
-    function t:SetTexture(path) self.texture = path end
+    function t:SetTexture(path) self.texture = path; self.atlas = nil end
+    function t:SetAtlas(name) self.atlas = name; self.texture = nil end
     function t:SetBlendMode() end
     function t:SetVertexColor() end
     function t:SetPoint() end
-    function t:SetSize() end
+    function t:SetSize(w) self.width = w end
     function t:ClearAllPoints() end
     function t:Show() self.shown = true end
     function t:Hide() self.shown = false end
@@ -76,7 +79,7 @@ end
 
 test('while a merchant is open the bag buttons are marked, and closing clears them; the frames are logged', function()
     local ns, M = fresh({ [1] = 110, [2] = 120 }, { [1] = 100, [2] = 100 }, 9 * 86400)
-    local items = { [0] = { [1] = { itemID = 1 }, [2] = { itemID = 2 }, [3] = { itemID = 1, isBound = true } } }
+    local items = { [0] = { [1] = { itemID = 1 }, [2] = { itemID = 2 }, [3] = { itemID = 1, isBound = true }, [4] = { itemID = 1, quality = 0 } } }
     C_Container = { GetContainerItemInfo = function(bag, slot) return items[bag] and items[bag][slot] end }
     local a, b, c, empty = button(0, 1), button(0, 2), button(0, 3), button(0, 4)
     local list = { a, b, c, empty }
@@ -129,6 +132,8 @@ end)
 
 test('the mark icon is the gold coins unless another is chosen, and a change repaints the marks', function()
     local ns, M = fresh({ [1] = 110 }, { [1] = 100 }, 9 * 86400)
+    eq(M.Icon(), 'junk')
+    ns.settings.sellIcon = 'coins'
     eq(M.Icon(), 'Interface\\Icons\\INV_Misc_Coin_02')
     C_Container = { GetContainerItemInfo = function() return { itemID = 1 } end }
     local slot = button(0, 1)
@@ -137,7 +142,16 @@ test('the mark icon is the gold coins unless another is chosen, and a change rep
     M.MerchantShown(); eq(slot.tgfSell.texture, 'Interface\\Icons\\INV_Misc_Coin_02')
     ns.settings.sellIcon = 'bag'; M.Refresh(); eq(slot.tgfSell.texture, 'Interface\\GossipFrame\\VendorGossipIcon')
     ns.settings.sellIcon = 'addon'; eq(M.Icon(), 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon')
-    ns.settings.sellIcon = 'nonsense'; eq(M.Icon(), 'Interface\\Icons\\INV_Misc_Coin_02')
+    ns.settings.sellIcon = 'nonsense'; eq(M.Icon(), 'junk')
+    -- the junk coin: the same picture and size as the slot's own junk icon, on the right
+    local junk = button(0, 1)
+    junk.JunkIcon = { GetAtlas = function() return 'bags-junkcoin' end, GetSize = function() return 15, 14 end }
+    ns.settings.sellIcon = nil
+    ContainerFrameCombinedBags.EnumerateValidItems = function() local done return function() if not done then done = true return 1, junk end end end
+    M.Refresh(); eq(junk.tgfSell.atlas, 'bags-junkcoin'); eq(junk.tgfSell.width, 15)
+    local plain = button(0, 1)
+    ContainerFrameCombinedBags.EnumerateValidItems = function() local done return function() if not done then done = true return 1, plain end end end
+    M.Refresh(); eq(plain.tgfSell.atlas, 'bags-junkcoin')            -- no junk icon to copy: the game's atlas
     M.MerchantClosed()
     ContainerFrameCombinedBags, C_Container = nil, nil
 end)

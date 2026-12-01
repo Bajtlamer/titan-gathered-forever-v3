@@ -4,6 +4,12 @@ Updated 2026-12-01. Versions up to 0.6.46 are published in release-notes/ref-0.6
 
 
 
+## The junk coin on the right as the sell mark, 0.6.65
+
+### Changed
+
+- The sell to vendor mark is the small gold coin of the game's junk mark (the same picture and size, copied from the slot), in the top right corner instead of the top left, so the side tells the reason. Poor quality items are never marked, so the junk coin and the sell coin never share a slot. The coin stack, the vendor bag and the addon icon stay as choices.
+
 ## Gold coins as the sell mark, 0.6.64
 
 ### Changed
