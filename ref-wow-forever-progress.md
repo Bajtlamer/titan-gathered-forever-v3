@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.47 (2026-12-01, not released): vendor-ready recipes (VendorReady.lua, RecipeRows.lua): crafts possible after buying only vendor goods, on the profession window rows, a header button, the Crafting profit Craft column and filter and the reagent window; merchants record their side; Classic vendor seed (Data/VendorSeed.lua). Live checks pending.
+
 Release 0.6.46 (2026-12-01; Discovery 0.1.10): the game's quest tracker (ObjectiveTrackerFrame) no longer shows over the Quests tracker in combat: hiding it is blocked there, so it is made invisible (alpha 0) at once and hidden after the fight. GitHub (twenty assets), CurseForge 9947459 to 9947472 and Quests 9947538, website 1.4.13 deployed. Not yet seen in game. Versioned notes: [release-notes/ref-0.6.46.md](release-notes/ref-0.6.46.md).
 
 Release 0.6.45 (2026-11-30; Discovery 0.1.10): chests and locks picked (Chests.lua, ns.db.chests): place, object, spell, Lockpicking before and gained, loot and money, the Journal view Chests and chest map pins; lock requirements from a Classic lock seed (Data/LockSeed.lua). Seen in game: 20 openings, Pick Lock 1804 on chests, the object named by UNIT_SPELLCAST_SENT, skill gains 95 to 110; the object tooltip has no lock line on WoW Forever. Not yet seen: a lockbox picked in the bags. Versioned notes: [release-notes/ref-0.6.45.md](release-notes/ref-0.6.45.md).

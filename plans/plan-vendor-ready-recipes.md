@@ -1,6 +1,6 @@
 # Vendor-ready recipes: design
 
-Status: design approved by the owner, 2026-12-01. Not implemented.
+Status: design approved by the owner, 2026-12-01. Implemented in 0.6.47 (plans/plan-vendor-ready-recipes-implementation.md); live checks pending.
 
 ## Intent
 
