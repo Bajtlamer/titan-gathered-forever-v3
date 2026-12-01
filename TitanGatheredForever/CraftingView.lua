@@ -129,7 +129,7 @@ end
 -- capped by the other materials (counted as the window counts them), and every short reagent must be vendor-sold.
 function View.VendorLine(plan)
     local V = ns.VendorReady
-    if not V or not plan or plan.error or not plan.rows or #plan.rows == 0 then return nil end
+    if not V or not plan or plan.error or plan.unknown or not plan.rows or #plan.rows == 0 then return nil end
     local side = V.Side()
     local limit, sold = math.huge, {}
     for _, row in ipairs(plan.rows) do
@@ -155,7 +155,7 @@ function View.VendorLine(plan)
         line = line .. Style.Label(' for ') .. ns.Economy.Coin(math.floor(total + 0.5)) .. (estimated and Style.Label(' (estimate)') or '')
     end
     if crafts < plan.operations then
-        line = line .. Style.Label(string.format(' (only %d crafts possible with your other materials)', crafts))
+        line = line .. Style.Label(' (only ') .. Style.Value(crafts) .. Style.Label(' crafts possible with your other materials)')
     end
     return line
 end

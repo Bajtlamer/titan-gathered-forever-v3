@@ -227,6 +227,15 @@ test('the vendor-ready list opens on one profession, learned recipes, vendor-rea
     eq(B.mine, true); eq(B.kind, 'Alchemy'); eq(B.craft, 'vendor'); eq(B.searchText, nil)
 end)
 
+test('the vendor-ready list shows every market, so it matches the count of the button', function()
+    local ns = newNs()
+    installFrames()
+    local B = ns.ProfitBrowser
+    B.minAuctions = 3
+    B.ShowVendorReady('Alchemy')
+    eq(B.minAuctions, 0)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

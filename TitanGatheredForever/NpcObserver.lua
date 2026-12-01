@@ -243,7 +243,8 @@ function Obs.DefaultAPI()
     api.Changed = function()
         if ns.RecipeBrowser and ns.RecipeBrowser.Refresh then ns.RecipeBrowser.Refresh() end
         if ns.TrainerBrowser and ns.TrainerBrowser.Refresh then ns.TrainerBrowser.Refresh() end
-        if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
+        if ns.VendorReady then ns.VendorReady.Changed()
+        elseif ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
     end
     api.Npc = function()
         local inside, kind = IsInInstance()

@@ -236,16 +236,25 @@ test('the vendor line prices the goods to buy for the planned crafts, capped by 
  assert(plain(w.counts.text):find('Buy from vendor: ',1,true))
  ns.CraftingView.Show(2536,20)
  line=plain(ns.CraftingView.VendorLine(ns.CraftingView.window.plan))
- assert(line:find('only 3 crafts possible with your other materials',1,true),line)     -- item 1003: 3 in the bags
- ns.db.npcs[7].goods={{itemID=1001,price=10,stack=1}}
+ assert(line:find('only 3 crafts possible with your other materials',1,true),line)
+ local raw=ns.CraftingView.VendorLine(ns.CraftingView.window.plan)
+ assert(raw:find('|cffffffff3|r',1,true),raw)                                            -- the number is data     -- item 1003: 3 in the bags
+ ns.db.npcs[7].goods={{itemID=1001,price=10,stack=1}};ns.VendorReady.Invalidate()   -- a merchant visit calls Changed
  ns.CraftingView.Show(2536,3)
  line=plain(ns.CraftingView.VendorLine(ns.CraftingView.window.plan))
  assert(line:find('Item 1001 x1',1,true) and line:find('only 2 crafts',1,true),line)    -- 1002 is not sold: 2 crafts
  ns.CraftingView.Show(2536,1)
  eq(ns.CraftingView.VendorLine(ns.CraftingView.window.plan),nil)                         -- nothing missing
- ns.db.npcs={};ns.CraftingView.Show(2536,3)
+ ns.db.npcs={};ns.VendorReady.Invalidate();ns.CraftingView.Show(2536,3)
  eq(ns.CraftingView.VendorLine(ns.CraftingView.window.plan),nil)                         -- no vendor known
  ns.db=nil;ns.VendorReady=nil;ns.CraftingView.Show(2536,3)
+end)
+test('the vendor line is not given when the bags are unknown',function()
+ assert(loadfile('TitanGatheredForever/VendorReady.lua'))('Titan Gathered Forever',ns)
+ ns.VendorReady.Side=function()return'Alliance'end
+ ns.db={npcs={[7]={name='Trader',side='Alliance',goods={{itemID=1001,price=10,stack=1}}}}}
+ eq(ns.CraftingView.VendorLine({operations=1,unknown=true,rows={{itemID=1001,perOperation=1,available=0}}}),nil)
+ ns.db=nil;ns.VendorReady=nil
 end)
 test('map history label cannot imply a probability at one pin',function()
  assert(loadfile('TitanGatheredForever/PinStyle.lua'))('Titan Gathered Forever',ns)

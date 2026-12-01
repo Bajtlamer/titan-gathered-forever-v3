@@ -13,9 +13,23 @@ function VendorReady.Side()
     if side == 'Alliance' or side == 'Horde' then return side end
 end
 
--- What is known about buying an item: nil, or { source = 'seen'|'classic', unit = copper or nil, vendor = {...} }.
+-- What is known about buying an item: nil, or { source = 'seen'|'classic', unit = copper or nil, vendor = {...} };
+-- a Classic entry has no price.
+-- Kept per item and side until the next change (Invalidate): the saved merchants are read once, not per recipe.
+local sold = {}
+local NONE = {}
 function VendorReady.Sold(itemID, side)
     if not SIDE_BIT[side] then return end
+    local key = side .. ':' .. tostring(itemID)
+    local known = sold[key]
+    if known == nil then
+        known = VendorReady.ReadSold(itemID, side) or NONE
+        sold[key] = known
+    end
+    if known ~= NONE then return known end
+end
+
+function VendorReady.ReadSold(itemID, side)
     local best
     for npcID, saw in pairs(ns.db and ns.db.npcs or {}) do
         if type(saw) == 'table' and (saw.side == side or saw.side == 'Neutral') then
@@ -34,7 +48,9 @@ function VendorReady.Sold(itemID, side)
     if best then return best end
     local seed = ns.VendorSeed and ns.VendorSeed.items and ns.VendorSeed.items[itemID]
     if type(seed) == 'table' and type(seed[1]) == 'number' and math.floor(seed[1] / SIDE_BIT[side]) % 2 == 1 then
-        return { source = 'classic', unit = type(seed[2]) == 'number' and seed[2] > 0 and seed[2] or nil }
+        -- No price: WoW Forever vendors ask other prices than Classic (Coarse Thread 100c against 10c), so the price
+        -- stays unknown until a merchant of the side was seen selling it.
+        return { source = 'classic' }
     end
 end
 
@@ -82,7 +98,22 @@ end
 
 -- Learned recipes of the books and the windows with their result, by recipe ID; cached until Invalidate.
 local cache = {}
-function VendorReady.Invalidate() cache = {} end
+function VendorReady.Invalidate() cache, sold = {}, {} end
+
+-- Something the numbers rest on changed (the bags were read, a merchant was recorded, recipes were learned): the
+-- index is dropped and the open views are drawn again once, on the next frame, for a burst of changes.
+local function shown(frame) return type(frame) == 'table' and frame.IsShown and frame:IsShown() end
+function VendorReady.Changed()
+    VendorReady.Invalidate()
+    if VendorReady.pending then return end
+    if not (shown(ns.ProfitBrowser and ns.ProfitBrowser.window) or shown(_G.ProfessionsFrame)) then return end
+    local function run()
+        VendorReady.pending = nil
+        if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
+        if ns.RecipeRows and ns.RecipeRows.Refresh then ns.RecipeRows.Refresh() end
+    end
+    if C_Timer and C_Timer.After then VendorReady.pending = true; C_Timer.After(0, run) else run() end
+end
 
 function VendorReady.Index(character, kind)
     local key = tostring(character) .. '|' .. tostring(kind)
@@ -102,9 +133,13 @@ function VendorReady.Index(character, kind)
     return index
 end
 
+-- The recipes of one profession ready after a vendor trip, from the one index of the character.
 function VendorReady.Count(character, kind)
-    local count = 0
-    for _, result in pairs(VendorReady.Index(character, kind)) do if result.after then count = count + 1 end end
+    local count, book, extra = 0, ns.Catalog and ns.Catalog.Book() or {}, ns.Catalog and ns.Catalog.ExtraRecipes() or {}
+    for recipeID, result in pairs(VendorReady.Index(character)) do
+        local recipe = book[recipeID] or extra[recipeID]
+        if result.after and recipe and recipe[2] == kind then count = count + 1 end
+    end
     return count
 end
 
@@ -119,13 +154,14 @@ function VendorReady.TooltipSection(tooltip, result)
         local price = row.unit and (ns.Economy.Coin(math.max(1, math.floor(row.unit + 0.5))) .. Style.Label(' each'))
             or Style.Label('price unknown')
         tooltip:AddDoubleLine(Style.ItemLabel(row.itemID) .. Style.Label(' x') .. Style.Value(row.need), price)
+        -- the vendor, the zone and the bank amount are data (white), the rest a label (gold)
         local notes = {}
         if row.vendor then
-            notes[#notes + 1] = row.vendor.name .. (row.vendor.zone and (', ' .. row.vendor.zone) or '')
+            notes[#notes + 1] = Style.Value(row.vendor.name .. (row.vendor.zone and (', ' .. row.vendor.zone) or ''))
         end
-        if row.source == 'classic' then notes[#notes + 1] = 'Classic data' end
-        if row.bank and row.bank > 0 then notes[#notes + 1] = row.bank .. ' in the bank' end
-        if #notes > 0 then tooltip:AddLine(Style.Label('   ' .. table.concat(notes, ' / '))) end
+        if row.source == 'classic' then notes[#notes + 1] = Style.Label('Classic data') end
+        if row.bank and row.bank > 0 then notes[#notes + 1] = Style.Value(row.bank) .. Style.Label(' in the bank') end
+        if #notes > 0 then tooltip:AddLine('   ' .. table.concat(notes, Style.Label(' / '))) end
     end
     if result.cost then
         tooltip:AddDoubleLine(Style.Label('Total'), ns.Economy.Coin(result.cost)
@@ -135,12 +171,8 @@ end
 
 if CreateFrame then
     local events = CreateFrame('Frame')
-    for _, event in ipairs({ 'BAG_UPDATE_DELAYED', 'MERCHANT_SHOW', 'MERCHANT_CLOSED', 'TRADE_SKILL_LIST_UPDATE' }) do
-        pcall(events.RegisterEvent, events, event)
-    end
-    events:SetScript('OnEvent', function()
-        VendorReady.Invalidate()
-        if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end
-        if ns.RecipeRows and ns.RecipeRows.Refresh then ns.RecipeRows.Refresh() end
-    end)
+    -- The bags (Core ScheduleRefresh, after reading them) and the merchants (NpcObserver) call Changed themselves; the
+    -- learned recipes change with the profession window.
+    pcall(events.RegisterEvent, events, 'TRADE_SKILL_LIST_UPDATE')
+    events:SetScript('OnEvent', function() VendorReady.Changed() end)
 end

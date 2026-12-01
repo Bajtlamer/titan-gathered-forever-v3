@@ -94,6 +94,7 @@ function ns.ScheduleRefresh()
         ns.Titan.Refresh()
         if ns.MaterialsView then ns.MaterialsView.Refresh() end
         ns.Reports.Refresh()
+        if ns.VendorReady then ns.VendorReady.Changed() end
     end)
 end
 

@@ -36,7 +36,10 @@ function Rows.Decorate(frame)
         if not (ready and ready.after) then return end
         label = frame:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
         frame.tgfVendor = label
-        if frame.HookScript then frame:HookScript('OnEnter', Rows.OnEnter) end
+        if frame.HookScript then
+            frame:HookScript('OnEnter', Rows.OnEnter)
+            frame:HookScript('OnLeave', Rows.OnLeave)
+        end
     end
     if ready and ready.after then
         label:ClearAllPoints()
@@ -55,13 +58,27 @@ function Rows.Decorate(frame)
     end
 end
 
--- After the game's own tooltip of the row: what to buy.
+-- After the game's own tooltip of the row: what to buy. The game shows a row tooltip only for some rows (a name cut
+-- short), so when the tooltip belongs to no one this row gets one of its own with the recipe name, hidden on leave.
 function Rows.OnEnter(frame)
     local ready = ns.settings and ns.settings.vendorReadyRows ~= false and result(frame.tgfRecipeID)
     if not (ready and ready.after) or not GameTooltip then return end
-    if GameTooltip.IsOwned and not GameTooltip:IsOwned(frame) then return end
+    if not GameTooltip:IsOwned(frame) then
+        if GameTooltip:IsShown() and GameTooltip:GetOwner() then return end   -- another frame's tooltip: left alone
+        GameTooltip:SetOwner(frame, 'ANCHOR_RIGHT')
+        local name = frame.Label and frame.Label.GetText and frame.Label:GetText()
+        if name then GameTooltip:AddLine(name) end
+        Rows.ownTooltip = frame
+    end
     ns.VendorReady.TooltipSection(GameTooltip, ready)
     GameTooltip:Show()
+end
+
+function Rows.OnLeave(frame)
+    if Rows.ownTooltip == frame then
+        Rows.ownTooltip = nil
+        if GameTooltip then GameTooltip:Hide() end
+    end
 end
 
 local function scrollBox()
@@ -71,6 +88,8 @@ local function scrollBox()
 end
 
 function Rows.Refresh()
+    local frame = _G.ProfessionsFrame
+    if frame and frame.IsShown and not frame:IsShown() then return end
     local box = scrollBox()
     if box and box.ForEachFrame then pcall(box.ForEachFrame, box, Rows.Decorate) end
     Rows.SyncButton()
@@ -131,11 +150,12 @@ function Rows.Attach()
     button:SetScript('OnLeave', function() GameTooltip:Hide() end)
     reagents:HookScript('OnShow', function() Rows.Refresh() end)
     reagents:HookScript('OnHide', function() Rows.SyncButton(false) end)
+    -- One way to hear of new rows: the data range callback, else a hook after the box updates.
     local hooked = false
     if ScrollBoxListMixin and ScrollBoxListMixin.Event and box.RegisterCallback then
         hooked = pcall(box.RegisterCallback, box, ScrollBoxListMixin.Event.OnDataRangeChanged, Rows.Refresh, Rows)
     end
-    if box.Update and hooksecurefunc then hooksecurefunc(box, 'Update', Rows.Refresh) end
+    if not hooked and box.Update and hooksecurefunc then hooksecurefunc(box, 'Update', Rows.Refresh) end
     log('rows-attached', { rangeCallback = hooked, update = box.Update ~= nil })
     Rows.Refresh()
     return true

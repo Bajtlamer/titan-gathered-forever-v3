@@ -108,7 +108,8 @@ end
 
 -- Opens the list on the recipes of one profession that the character can craft after a vendor trip.
 function Browser.ShowVendorReady(kind)
-    Browser.mine, Browser.kind, Browser.craft, Browser.offset = true, kind, 'vendor', 0
+    -- every market: the count of the Vendor-ready button does not know about thin markets
+    Browser.mine, Browser.kind, Browser.craft, Browser.offset, Browser.minAuctions = true, kind, 'vendor', 0, 0
     Browser.searchText = nil
     if Browser.window and Browser.window.search then Browser.window.search:SetText('') end
     Browser.Show()

@@ -102,6 +102,37 @@ test('the header button counts the vendor-ready recipes of the open profession a
     ns.settings.vendorReadyButton = nil; R.SyncButton(false); eq(button.shown, false)  -- the window is closed
 end)
 
+test('a hidden profession window is not walked', function()
+    local _, R = fresh({ [11] = { now = 0, after = 5 } })
+    local a = row(11)
+    ProfessionsFrame = { IsShown = function() return false end,
+        CraftingPage = { RecipeList = { ScrollBox = { ForEachFrame = function(_, fn) fn(a) end } } } }
+    R.Refresh(); eq(a.tgfVendor, nil)
+    ProfessionsFrame = nil
+end)
+
+test('the vendor section gets a tooltip of its own when the game shows none for the row, and hides it on leave', function()
+    local index = { [11] = { now = 0, after = 14 } }
+    local _, R = fresh(index)
+    local tip = { lines = {} }
+    function tip:IsOwned(frame) return self.owner == frame end
+    function tip:GetOwner() return self.owner end
+    function tip:IsShown() return self.shown == true end
+    function tip:SetOwner(owner) self.owner = owner end
+    function tip:AddLine(t) self.lines[#self.lines + 1] = t end
+    function tip:Show() self.shown = true end
+    function tip:Hide() self.shown = false; self.owner = nil end
+    GameTooltip = tip
+    local a = row(11)
+    a.Label.GetText = function() return 'Linen Bag' end
+    R.Decorate(a)
+    a.hooked.OnEnter(a)
+    eq(tip.owner, a); eq(tip.section, 14); eq(tip.lines[1], 'Linen Bag'); eq(tip.shown, true)
+    a.hooked.OnLeave(a); eq(tip.shown, false)
+    tip.owner = 'game'; tip.shown = true                              -- the game's own tooltip is left to the game
+    a.hooked.OnEnter(a); a.hooked.OnLeave(a); eq(tip.shown, true)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

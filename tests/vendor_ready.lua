@@ -48,7 +48,8 @@ test('a vendor seen before sides were recorded does not count, the Classic seed 
     eq(V.Recipe(reagents, bags({ [CLOTH] = 10 }), 'Alliance', false).after, nil)
     _, V = fresh(old, { [THREAD] = { 1, 12 } })
     local r = V.Recipe(reagents, bags({ [CLOTH] = 10 }), 'Alliance', false)
-    eq(r.after, 5); eq(r.buy[1].source, 'classic'); eq(r.buy[1].unit, 12); eq(r.cost, 60); eq(r.estimated, true)
+    eq(r.after, 5); eq(r.buy[1].source, 'classic')
+    eq(r.buy[1].unit, nil); eq(r.cost, nil)                           -- a Classic price is not a WoW Forever price
     eq(V.Recipe(reagents, bags({ [CLOTH] = 10 }), 'Horde', false).after, nil)   -- the seed says Alliance only
 end)
 
@@ -121,9 +122,56 @@ test('the tooltip section lists what to buy with prices, the source and the tota
     local text = table.concat(lines, '\n')
     assert(text:find('Buy from a vendor', 1, true), text)
     assert(text:find('Item 2320', 1, true) and text:find('5', 1, true), text)
-    assert(text:find('12c', 1, true) and text:find('60c', 1, true), text)
+    assert(text:find('price unknown', 1, true) and not text:find('12c', 1, true), text)   -- no Classic price
     assert(text:find('Classic data', 1, true), text)
-    assert(text:find('2 in the bank', 1, true), text)
+    assert(text:find('|cwhite2|r|cgold in the bank|r', 1, true), text)    -- the number is data, the words a label
+    lines = {}
+    _, V = fresh(alliance)
+    V.TooltipSection(tip, V.Recipe(reagents, bags({ [CLOTH] = 10 }), 'Alliance', false))
+    text = table.concat(lines, '\n')
+    assert(text:find('|cwhiteTailor, Zone 1|r', 1, true), text)       -- the vendor and the zone are data
+end)
+
+test('a change clears the index and refreshes the open views once, after the bags were read', function()
+    local ns, V = fresh(alliance)
+    local refreshed = 0
+    ns.ProfitBrowser = { Refresh = function() refreshed = refreshed + 1 end, window = { IsShown = function() return true end } }
+    local calls = 0
+    ns.Catalog = { Book = function() calls = calls + 1 return {} end, ExtraRecipes = function() return {} end }
+    ns.Profit = { Learned = function() return true end, Name = function() return 'R' end }
+    ns.inventory = bags({}); V.Side = function() return 'Alliance' end
+    V.Index('C1'); V.Index('C1'); eq(calls, 1)
+    local queue = {}
+    C_Timer = { After = function(_, fn) queue[#queue + 1] = fn end }
+    V.Changed(); V.Changed()
+    eq(#queue, 1); eq(refreshed, 0)                                   -- one refresh on the next frame for a burst
+    queue[1]()
+    eq(refreshed, 1)
+    V.Index('C1'); eq(calls, 2)
+    ns.ProfitBrowser.window = nil                                     -- nothing open: nothing to draw, no timer
+    V.Changed(); eq(#queue, 1)
+    C_Timer = nil
+end)
+
+test('what a vendor sells is read once per item and side until the next change', function()
+    local ns, V = fresh(alliance)
+    eq(V.Sold(THREAD, 'Alliance').unit, 10)
+    ns.db.npcs[1].goods[1].price = 20
+    eq(V.Sold(THREAD, 'Alliance').unit, 10)                           -- cached
+    V.Invalidate()
+    eq(V.Sold(THREAD, 'Alliance').unit, 20)
+end)
+
+test('the count of one profession comes from the one index of the character', function()
+    local ns, V = fresh(alliance)
+    local built = 0
+    ns.Catalog = { Book = function() built = built + 1 return {
+        [11] = { 100, 'Tailoring', { { CLOTH, 2 }, { THREAD, 1 } } }, [14] = { 103, 'Alchemy', { { CLOTH, 1 }, { THREAD, 1 } } } } end,
+        ExtraRecipes = function() return {} end }
+    ns.Profit = { Learned = function() return true end, Name = function() return 'R' end }
+    ns.inventory = bags({ [CLOTH] = 10 }); V.Side = function() return 'Alliance' end
+    eq(V.Count('C1', 'Tailoring'), 1); eq(V.Count('C1', 'Alchemy'), 1); eq(V.Count('C1', 'Cooking'), 0)
+    eq(V.Index('C1')[14].after, 10)
 end)
 
 for _, entry in ipairs(tests) do
