@@ -55,6 +55,38 @@ function Sales.NoteBest(store, entry)
     end
 end
 
+-- A sale is saved with its item ID only when the client knew the item name at the time the mail was read (the name
+-- lookup needs the item in the client cache). The ones saved without it are given the ID later, when the same name
+-- is shown for a known item (Adopt) or the client knows the name (ResolveMissing). Returns how many were filled.
+function Sales.Adopt(store, itemID, name)
+    if type(store) ~= 'table' or type(itemID) ~= 'number' or type(name) ~= 'string' or name == '' then return 0 end
+    local filled = 0
+    for _, entry in ipairs(store.entries or {}) do
+        if type(entry) == 'table' and entry.itemID == nil and entry.itemName == name then
+            entry.itemID = itemID
+            Sales.NoteBest(store, entry)
+            filled = filled + 1
+        end
+    end
+    return filled
+end
+
+function Sales.ResolveMissing(store, resolve)
+    if type(store) ~= 'table' or type(resolve) ~= 'function' then return 0 end
+    local filled = 0
+    for _, entry in ipairs(store.entries or {}) do
+        if type(entry) == 'table' and entry.itemID == nil and type(entry.itemName) == 'string' then
+            local ok, id = pcall(resolve, entry.itemName)
+            if ok and type(id) == 'number' and id > 0 then
+                entry.itemID = id
+                Sales.NoteBest(store, entry)
+                filled = filled + 1
+            end
+        end
+    end
+    return filled
+end
+
 -- All entries of the ledger, or only those of one realm and item.
 function Sales.UpdateBest(store, realm, itemID)
     for _, entry in ipairs(store.entries or {}) do
@@ -338,6 +370,7 @@ function Sales.Initialize()
     end
     local store = ns.db and ns.db.sales or {}
     Sales.instance = Sales.New(Sales.DefaultAPI(), store, ns.db and ns.db.mailLog or {})
+    Sales.ResolveMissing(store, Sales.instance.api.ItemID)   -- names the client knows now
     local frame = CreateFrame('Frame')
     Sales.frame = frame
     local pending = false

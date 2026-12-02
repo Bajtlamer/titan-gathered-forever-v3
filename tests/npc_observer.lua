@@ -124,6 +124,26 @@ test('the merchant side is saved with the goods and an unreadable side is not gu
     eq(ns.db.npcs[3167].side, nil)
 end)
 
+test('a merchant that repairs is recorded with its side, even without profession goods', function()
+    local repairs = true
+    local ns, observer = fresh({ MerchantSide = function() return 'Alliance' end, MerchantRepairs = function() return repairs end })
+    observer:MerchantShown()
+    local saved = ns.db.npcs[3167]
+    eq(saved.repairs, true); eq(saved.side, 'Alliance'); eq(saved.goods, nil)
+    -- A merchant that does not repair and sells nothing of the professions is not recorded at all.
+    ns.db.npcs = {}; repairs = false
+    observer:MerchantShown()
+    eq(ns.db.npcs[3167], nil)
+    -- Unless the Classic data says it repairs: then the visit corrects it.
+    ns.NpcSeed = { npcs = { [3167] = { r = 1 } } }
+    observer:MerchantShown()
+    eq(ns.db.npcs[3167].repairs, false)
+    -- An unreadable answer is never saved as a no.
+    ns.db.npcs = {}; repairs = nil
+    observer:MerchantShown()
+    eq(ns.db.npcs[3167], nil)
+end)
+
 test('the side of a merchant unit: its faction group, or neutral when it has none and is friendly', function()
     local ns = fresh()
     local S = ns.NpcObserver.SideOf

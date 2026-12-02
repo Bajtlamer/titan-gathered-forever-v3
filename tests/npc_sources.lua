@@ -370,7 +370,7 @@ test('a highlighted npc is remembered for a while and overrides the visibility f
     local ns = fresh()
     clock = 100
     eq(ns.NpcSources.IsHighlighted(1), false); eq(ns.NpcSources.HasHighlight(), false)
-    ns.settings.mapTrainers = false; ns.settings.mapRecipeVendors = false
+    ns.settings.mapTrainers = false; ns.settings.mapRecipeVendors = false; ns.settings.mapRepairVendors = false
     eq(ns.NpcSources.Enabled(), false); eq(#ns.NpcSources.List(1429), 0)
     ns.NpcSources.SetHighlight({ 1 })
     eq(ns.NpcSources.IsHighlighted(1), true); eq(ns.NpcSources.IsHighlighted(2), false)
@@ -420,12 +420,50 @@ test('nearest reports the closest visible pin to the player', function()
     eq(node.npcID, 1); assert(distance < 0.001)
 end)
 
+test('repair vendors are pins of their own: Classic flag, a visit confirms or corrects, side and switch', function()
+    local ns = fresh()
+    ns.NpcSeed.npcs[20] = { n = 'Armorer', m = 0, x = 12, y = 22, s = 1, r = 1 }
+    ns.NpcSeed.npcs[21] = { n = 'Horde Armorer', m = 0, x = 13, y = 23, s = 2, r = 1 }
+    ns.NpcSeed.npcs[22] = { n = 'Not Repairing Now', m = 0, x = 14, y = 24, s = 1, r = 1 }
+    ns.NpcSeed.npcs[2].r = 1                                  -- the recipe vendor also repairs: two pins
+    ns.db.npcs[22] = { name = 'Not Repairing Now', mapID = 1429, x = 0.14, y = 0.24, repairs = false }
+    ns.db.npcs[23] = { name = 'Forever Smith', mapID = 1429, x = 0.15, y = 0.25, repairs = true, side = 'Alliance' }
+    ns.NpcSources.Invalidate()
+    eq(ns.NpcSources.Record(20).repairs, true); eq(ns.NpcSources.Record(22).repairs, false)
+    eq(ns.NpcSources.Record(1).repairs, nil)
+    UnitFactionGroup = function() return 'Alliance' end
+    local function repairers()
+        local ids = {}
+        for _, node in ipairs(ns.NpcSources.List(1429)) do if node.kind == 'Repair' then ids[#ids + 1] = node.npcID end end
+        table.sort(ids)
+        return table.concat(ids, ',')
+    end
+    eq(repairers(), '2,20,23')                                -- not the Horde one, not the one a visit corrected
+    assert(ns.NpcSources.Enabled())
+    ns.settings.mapRepairVendors = false
+    eq(repairers(), '')
+    ns.settings.mapTrainers, ns.settings.mapRecipeVendors = false, false
+    eq(ns.NpcSources.Enabled(), false)
+    ns.settings.mapRepairVendors = true
+    assert(ns.NpcSources.Enabled())
+    local tip = { lines = {} }
+    function tip:AddLine(text) self.lines[#self.lines + 1] = text end
+    ns.NpcSources.FillTooltip(tip, { kind = 'Repair', npcID = 23 })
+    eq(tip.lines[1], '<gold>Forever Smith</>')
+    eq(tip.lines[2], '<gray>Repairs equipment</>')
+    assert(tip.lines[3]:find('Confirmed in game', 1, true))
+    tip.lines = {}
+    ns.NpcSources.FillTooltip(tip, { kind = 'Repair', npcID = 20 })
+    eq(tip.lines[3], '<gray>Not yet confirmed in game</>')
+    UnitFactionGroup = nil
+end)
+
 test('settings defaults preserve explicit choices', function()
     local ns = {}
     assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
     local saved, settings = ns.Settings.Initialize({ schema = 1, settings = { mapTrainers = false } })
     eq(settings.mapTrainers, false); eq(settings.mapRecipeVendors, true); eq(settings.recordNpcs, true)
-    eq(settings.npcAxisSwap, false); eq(type(settings.mapNpcProfessions), 'table')
+    eq(settings.npcAxisSwap, false); eq(type(settings.mapNpcProfessions), 'table'); eq(settings.mapRepairVendors, true)
     eq(type(saved.npcs), 'table'); eq(type(saved.knownRecipes), 'table')
 end)
 

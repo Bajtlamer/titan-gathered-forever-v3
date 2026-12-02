@@ -6,12 +6,7 @@ ns.Map = Map
 function Map.New(world, controller)
     local canvas = world:GetCanvas()
     local self = setmetatable({ world = world, controller = controller, canvas = canvas, pins = {}, dirty = true }, Map)
-    self.clearButton = CreateFrame('Button', nil, world, 'UIPanelButtonTemplate')
-    self.clearButton:SetSize(96, 22)
-    self.clearButton:SetPoint('TOPRIGHT', world, 'TOPRIGHT', -45, -30)
-    self.clearButton:SetText('Map options')
-    self.clearButton:SetScript('OnClick', function(button) ns.Titan.MapMenu(button, world) end)
-    self.clearButton:Show()
+    self.clearButton = Map.OptionsButton(world)
     self.overlay = CreateFrame('Frame', nil, canvas)
     self.overlay:SetAllPoints(canvas)
     self.overlay:SetFrameLevel(canvas:GetFrameLevel() + 5)
@@ -21,7 +16,7 @@ function Map.New(world, controller)
         elapsed = elapsed + delta
         if elapsed >= 0.2 then elapsed = 0; self:Refresh() end
     end)
-    world:HookScript('OnShow', function() self:Refresh(true) end)
+    world:HookScript('OnShow', function() Map.PlaceOptionsButton(self.clearButton, world); self:Refresh(true) end)
     -- The rings that mark a clicked recipe belong to the map the recipes window opened: closing the map ends them.
     world:HookScript('OnHide', function()
         self:Hide()
@@ -30,6 +25,68 @@ function Map.New(world, controller)
     controller.changed = function() self.dirty = true; self:Refresh() end
     self:Refresh(true)
     return self
+end
+
+-- The Map options button: the addon icon and name in the title bar of the map, left of the maximize button (or of the
+-- close button), the same place in the small and the large map. A wide text button under the title bar
+-- covered the quest log search box of the small map.
+function Map.PlaceOptionsButton(button, world)
+    local border = world.BorderFrame
+    local neighbour = world.MaximizeMinimizeFrame or (border and border.MaximizeMinimizeFrame)
+        or (border and border.CloseButton) or world.CloseButton or _G.WorldMapFrameCloseButton
+    button:ClearAllPoints()
+    -- The title bar and its buttons belong to the border frame, drawn above the map frame: the button joins the
+    -- parent of its neighbour, one level above it, or it is hidden under the title bar.
+    local host = neighbour and neighbour.GetParent and neighbour:GetParent() or border or world
+    if button.SetParent then button:SetParent(host) end
+    if button.SetFrameStrata and host.GetFrameStrata then button:SetFrameStrata(host:GetFrameStrata()) end
+    if button.SetFrameLevel then
+        local level = (neighbour and neighbour.GetFrameLevel and neighbour:GetFrameLevel()) or (host.GetFrameLevel and host:GetFrameLevel()) or 1
+        button:SetFrameLevel(level + 2)
+    end
+    if neighbour then
+        button:SetPoint('RIGHT', neighbour, 'LEFT', -2, 0)
+    else
+        button:SetPoint('TOPRIGHT', world, 'TOPRIGHT', -60, -1)
+    end
+    Map.LogButton(button, neighbour, host)
+end
+
+-- A small saved record of where the button went (ns.db.mapButtonLog), for the live check.
+function Map.LogButton(button, neighbour, host)
+    local log = ns.db and ns.db.mapButtonLog
+    if ns.db and type(log) ~= 'table' then log = {}; ns.db.mapButtonLog = log end
+    if type(log) ~= 'table' then return end
+    local function name(frame) return frame and frame.GetDebugName and frame:GetDebugName() or tostring(frame) end
+    local function record()
+        local left, top = button.GetLeft and button:GetLeft(), button.GetTop and button:GetTop()
+        log[#log + 1] = { at = time and time() or 0, neighbour = name(neighbour), host = name(host),
+            strata = button.GetFrameStrata and button:GetFrameStrata() or false,
+            level = button.GetFrameLevel and button:GetFrameLevel() or false,
+            visible = button.IsVisible and button:IsVisible() == true or false,
+            left = type(left) == 'number' and math.floor(left) or false, top = type(top) == 'number' and math.floor(top) or false }
+        while #log > 6 do table.remove(log, 1) end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(1, record) else record() end
+end
+
+function Map.OptionsButton(world)
+    -- A red text button with the addon icon and name: every player must spot it at once (a 24 px icon alone was too
+    -- small to notice).
+    local button = CreateFrame('Button', nil, world, 'UIPanelButtonTemplate')
+    button:SetSize(140, 20)
+    button:SetText('|TInterface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon:14:14:0:0|t Gathered Forever')
+    button:SetScript('OnClick', function(self) ns.Titan.MapMenu(self, world) end)
+    button:SetScript('OnEnter', function(self)
+        GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
+        GameTooltip:AddLine('Map options')
+        GameTooltip:AddLine('Titan Gathered Forever: which pins the map shows', 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript('OnLeave', function() GameTooltip:Hide() end)
+    Map.PlaceOptionsButton(button, world)
+    button:Show()
+    return button
 end
 
 function Map:WatchCanvas(canvas)

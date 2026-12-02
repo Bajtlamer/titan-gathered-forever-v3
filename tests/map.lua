@@ -11,13 +11,14 @@ local function frame(parent)
     function f:SetFrameLevel() end
     function f:SetFrameStrata(value) self.strata = value end
     function f:SetParent(value) self.parent = value end
+    function f:GetParent() return self.parent end
     function f:SetScript(name, fn) self.scripts[name] = fn end
     function f:HookScript(name, fn) self.hooks[name] = fn end
     function f:Show() self.shown = true end
     function f:Hide() self.shown = false end
     function f:IsShown() return self.shown end
     function f:ClearAllPoints() end
-    function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+    function f:SetPoint(point, relative, _, x, y) self.x, self.y, self.point, self.relative = x, y, point, relative end
     function f:CreateTexture()
         return { SetAllPoints = function() end, SetTexture = function(_, value) self.icon = value end,
             SetColorTexture = function() end, AddMaskTexture = function(self,mask) self.mask=mask end, RemoveMaskTexture = function(self) self.mask=nil end,
@@ -117,7 +118,33 @@ ns.Map.instance:Refresh(true)
 assert(skins[1].x == 500 and skins[2].x == 500, 'Repeated observations spread icons into a row')
 assert(ns.gathering.saved.maps[2][1].x == ns.gathering.saved.maps[2][2].x, 'Display separation moved saved observations')
 assert(map.clearButton and map.clearButton.parent == world)
-assert(map.clearButton.text == 'Map options')
+-- In the title bar, left of the maximize button (or of the close button), in both map sizes: a
+-- wide text button under the title bar covered the quest log search box of the small map.
+-- A red text button with the addon name, easy to spot: a 24 px icon was too small to notice.
+assert(map.clearButton.text and map.clearButton.text:find('Gathered Forever', 1, true), tostring(map.clearButton.text))
+assert(map.clearButton.text:find('AddonIcon', 1, true), 'the addon icon leads the text')
+assert(map.clearButton.width >= 130 and map.clearButton.height == 20, map.clearButton.width .. 'x' .. map.clearButton.height)
+local maximize, close = frame(world), frame(world)
+world.MaximizeMinimizeFrame, world.BorderFrame = maximize, { CloseButton = close }
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.point == 'RIGHT' and map.clearButton.relative == maximize)
+local border = frame(world)
+maximize.parent = border
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.parent == border, 'the button joins the frame of the title bar buttons, or it is drawn under it')
+maximize.parent = world
+world.MaximizeMinimizeFrame = nil
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.relative == close)
+world.BorderFrame = nil
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.point == 'TOPRIGHT' and map.clearButton.relative == world)
+local tips = {}
+local savedTooltip = GameTooltip
+GameTooltip = { SetOwner = function() end, AddLine = function(_, text) tips[#tips + 1] = text end, Show = function() end, Hide = function() end }
+map.clearButton.scripts.OnEnter(map.clearButton)
+GameTooltip = savedTooltip
+assert(tips[1] == 'Map options', tostring(tips[1]))
 local opened
 ns.Titan = { MapMenu = function(owner, target) opened = {owner, target} end }
 map.clearButton.scripts.OnClick(map.clearButton)

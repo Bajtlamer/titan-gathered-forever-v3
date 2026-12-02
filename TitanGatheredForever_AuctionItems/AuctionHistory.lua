@@ -220,6 +220,9 @@ local function render(view, itemID)
     local latest, reason = History.ScanPrice(ns.db, realm, itemID, now)
     -- Sales.DefaultAPI records this same name separately from the realm.
     local character = UnitName('player')
+    -- Sales saved without an item ID (the name was not in the client cache when the mail was read) take this one.
+    local name = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(itemID)
+    if type(name) == 'string' and (not ns.IsPublic or ns.IsPublic(name)) then ns.Sales.Adopt(ns.db.sales, itemID, name) end
     local sales = History.Sales(character and ns.db.sales and ns.db.sales.entries, realm, itemID, now, character)
     -- The player's own sales, even of one day, come first: that is the real experience with the item. Without them the
     -- last scan gives one point, and without a scan the missing price is explained.

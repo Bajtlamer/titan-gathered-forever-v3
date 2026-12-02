@@ -1,8 +1,42 @@
 # Unreleased development updates
 
-Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6.65.md (0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
 
+
+## The map options button says Gathered Forever, 0.6.70
+
+### Changed
+
+- The map options button in the title bar of the map is a red button with the addon icon and the name Gathered Forever, so every player spots it at once; the small square icon of 0.6.68 was too easy to miss. It stays left of the maximize button in both map sizes, and its tooltip says Map options.
+
+## The map options button above the title bar, 0.6.69
+
+### Fixed
+
+- **Map options button missing.** The new square button of 0.6.68 was a child of the map frame and was drawn under the title bar, which belongs to the border frame. It now joins the frame of the maximize and close buttons, one level above them. Where it went is saved in mapButtonLog for the live check.
+
+## Repair vendors on the maps and a map options button that stays clear, 0.6.68
+
+### Added
+
+- **Repair vendors on the maps.** Every NPC who repairs equipment is a pin on the world map and the minimap, with the game's repair icon: 288 from the Classic data (NpcFlags repair, continents only), only those your side can use. A merchant visit records whether the merchant repairs: it confirms a Classic repairer, corrects one that does not repair on WoW Forever and adds new ones. The tooltip gives the name, Repairs equipment and whether a visit confirmed it. Show repair vendors is in Map options, in the Trainers, vendors and other pins menu and on the Map pins page of Options (on by default; it only hides the pins).
+
+### Fixed
+
+- **Map options button over the quest log search.** In the small world map the wide Map options button covered the search box of the quest log. It is now a small square button with the addon icon in the title bar, left of the maximize button, in the same place in both map sizes; its tooltip says Map options.
+
+## Auction sales without an item ID count again, 0.6.67
+
+### Fixed
+
+- **Market history missed sales.** A sale read from the mailbox is saved with its item ID only when the game already knew the item name; otherwise only the name was kept, and the Sell tab chart, the trend and the best sale skipped it (53 Medium Leather sold on 1 December showed as never sold). Showing an item in the Sell tab now gives its ID to the saved sales of the same name, and on login every such sale is named again once the game knows the item.
+
+## Crafting profit rows centred, 0.6.66
+
+### Fixed
+
+- **Crafting profit rows out of line with their band.** The text of each row sat at the top of the row, so the green and gold craftable bands looked shifted below the recipe they mark. The cells are now centred in the row height.
 
 ## The junk coin on the right as the sell mark, 0.6.65
 

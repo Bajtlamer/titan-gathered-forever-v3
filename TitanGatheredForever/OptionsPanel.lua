@@ -281,6 +281,7 @@ Options.PAGES = {
             header('Pins on the world map and the minimap'),
             onUnlessOff('Show profession trainers', 'mapTrainers', redrawPins),
             onUnlessOff('Show recipe vendors', 'mapRecipeVendors', redrawPins),
+            onUnlessOff('Show repair vendors', 'mapRepairVendors', redrawPins),
             onUnlessOff('Show weapon masters', 'mapWeaponMasters', redrawPins),
             onUnlessOff('Show quests in progress', 'mapQuestGivers', redrawPins),
             onUnlessOff('Show rare creatures', 'mapRareCreatures', redrawPins),

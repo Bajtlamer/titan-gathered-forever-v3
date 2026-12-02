@@ -44,6 +44,7 @@ function ns.Settings.Initialize(saved)
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end
     if type(settings.mapWeaponMasters) ~= 'boolean' then settings.mapWeaponMasters = true end
+    if type(settings.mapRepairVendors) ~= 'boolean' then settings.mapRepairVendors = true end
     if type(settings.mapQuestGivers) ~= 'boolean' then settings.mapQuestGivers = true end
     if type(settings.mapRareCreatures) ~= 'boolean' then settings.mapRareCreatures = true end
     if type(settings.mapChests) ~= 'boolean' then settings.mapChests = true end
