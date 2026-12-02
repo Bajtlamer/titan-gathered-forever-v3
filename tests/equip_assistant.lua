@@ -149,7 +149,14 @@ hooksecurefunc = function(object, method, handler)
     local original = object[method]
     object[method] = function(...) original(...); handler(...) end
 end
-ns.Nav = { Dropdown = function(_, _, _, _, options, get, set) return { options = options, get = get, set = set, Sync = function() end } end }
+ns.Nav = { Dropdown = function(_, _, _, _, options, get, set) return { options = options, get = get, set = set, Sync = function() end } end,
+    Scrollbar = function(_, _, _, _, scrollTo, wheel)
+        local slider = frame()
+        slider.OnValueChanged = function(_, value) scrollTo(value) end
+        slider.OnMouseWheel = function(_, delta) wheel(delta) end
+        return slider
+    end,
+    SyncScrollbar = function(slider, offset, last) slider.max, slider.value = last, offset; slider:SetShown(last > 0) end }
 GameTooltip = frame()
 AuctionHouseFrameDisplayMode = { Buy = 1, Sell = 2, ItemBuy = 3 }
 AuctionHouseFrame = frame()
@@ -239,9 +246,18 @@ drain()
 local shown = 0
 for _, line in ipairs(panel.rows) do if line:IsShown() then shown = shown + 1 end end
 assert(shown == math.floor((520 - 110) / 20), 'rows that fit: ' .. shown)
+-- More results than rows: a scrollbar shows and the status says which part is shown.
+assert(panel.scroll and panel.scroll:IsShown() and panel.scroll.max == 30 - shown, 'scrollbar for the rest')
+assert(plain(panel.status:GetText()):find('Showing 1-' .. shown .. ' of 30 upgrades', 1, true), plain(panel.status:GetText()))
+panel.scroll:OnValueChanged(5)
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +15', plain(panel.rows[1].name:GetText()))
+assert(plain(panel.status:GetText()):find('Showing 6-' .. (5 + shown) .. ' of 30', 1, true))
+panel.scroll:OnMouseWheel(1)
+assert(panel.scroll.value == 2, 'the wheel moves the bar too')
 snapshot.listings = saved
 gear.LiveChanged(snapshot)
 drain()
+assert(not panel.scroll:IsShown(), 'no scrollbar when everything fits')
 
 -- A row opens its item in Buy.
 first:OnClick()

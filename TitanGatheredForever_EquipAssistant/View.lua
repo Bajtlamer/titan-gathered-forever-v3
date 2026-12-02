@@ -49,6 +49,9 @@ local function status()
     local text
     if #results == 0 then
         text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.')
+    elseif #results > panel.visible then
+        text = Style.Range(offset + 1, math.min(#results, offset + panel.visible), #results, 'upgrades')
+            .. Style.Label(', cheapest first.')
     else
         text = Style.Value(#results) .. Style.Label(#results == 1 and ' upgrade' or ' upgrades')
             .. Style.Label(', cheapest first.')
@@ -114,9 +117,11 @@ end
 local function showRows()
     if not panel then return end
     local rows = visibleRows()
+    panel.visible = rows
+    offset = math.max(0, math.min(offset, #results - rows))
     panel.status:SetText(status())
     if panel.find then panel.find:SetText((Live and (Live.active or Live.autoContinue)) and 'Stop' or 'Find upgrades') end
-    offset = math.max(0, math.min(offset, #results - rows))
+    if panel.scroll then ns.Nav.SyncScrollbar(panel.scroll, offset, math.max(0, #results - rows)) end
     for index, line in ipairs(panel.rows) do
         local row = index <= rows and results[index + offset] or nil
         line.row = row
@@ -280,22 +285,32 @@ local function build(auction)
     panel.rows = {}
     for index = 1, MAX_ROWS do
         local line = CreateFrame('Button', nil, panel)
-        line:SetSize(WIDTH - 28, ROW_HEIGHT)
+        line:SetSize(WIDTH - 48, ROW_HEIGHT)
         line:SetPoint('TOPLEFT', panel, 'TOPLEFT', 14, TOP - (index - 1) * ROW_HEIGHT)
         line:SetHighlightTexture('Interface\\QuestFrame\\UI-QuestTitleHighlight', 'ADD')
-        line.name = text(line, 'GameFontHighlightSmall', 2, -4, 172)
-        line.gain = text(line, 'GameFontHighlightSmall', 176, -4, 76)
-        line.price = text(line, 'GameFontHighlightSmall', 254, -4, 76, 'RIGHT')
+        line.name = text(line, 'GameFontHighlightSmall', 2, -4, 160)
+        line.gain = text(line, 'GameFontHighlightSmall', 164, -4, 72)
+        line.price = text(line, 'GameFontHighlightSmall', 238, -4, 72, 'RIGHT')
         line:SetScript('OnClick', function(self) if self.row then openListing(self.row) end end)
         line:SetScript('OnEnter', tooltip)
         line:SetScript('OnLeave', function() GameTooltip:Hide() end)
         line:Hide()
         panel.rows[index] = line
     end
-    panel:SetScript('OnMouseWheel', function(_, delta)
+    local function wheel(delta)
         offset = offset - delta * 3
         showRows()
-    end)
+    end
+    panel:SetScript('OnMouseWheel', function(_, delta) wheel(delta) end)
+    -- The scrollbar shows only when there are more upgrades than rows, so its presence says the list goes on.
+    panel.scroll = ns.Nav.Scrollbar(panel, WIDTH - 30, TOP, ROW_HEIGHT, function(value)
+        offset = math.floor(value + 0.5)
+        showRows()
+    end, wheel)
+    panel.scroll:ClearAllPoints()
+    panel.scroll:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, TOP)
+    panel.scroll:SetPoint('BOTTOMRIGHT', panel, 'BOTTOMRIGHT', -14, BOTTOM)
+    panel.scroll:Hide()
     panel:SetScript('OnSizeChanged', showRows)
     panel:HookScript('OnHide', function() if Live and (Live.active or Live.autoContinue) then Live.Cancel() end end)
 end
