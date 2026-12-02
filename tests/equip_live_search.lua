@@ -40,9 +40,11 @@ C_AuctionHouse = {
         end
         browseCount = browseCount + 1
     end,
-    GetBrowseResults = function() return {
-        { itemKey = cheap, minPrice = 10 }, { itemKey = better, minPrice = 20 }, { itemKey = high, minPrice = 50 },
-    } end,
+    GetBrowseResults = function()
+        local rows = { { itemKey = cheap, minPrice = 10 }, { itemKey = high, minPrice = 50 } }
+        if fullBrowse then rows[#rows + 1] = { itemKey = better, minPrice = 20 } end
+        return rows
+    end,
     HasFullBrowseResults = function() return fullBrowse end,
     RequestMoreBrowseResults = function() browseCount = browseCount + 1 end,
     GetItemKeyRequiredLevel = function(key) return key == high and 60 or 20 end,
@@ -68,7 +70,7 @@ live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
 runUntil(1.2)
 assert(browseCount == 2)
 fullBrowse = true
-live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_ADDED')
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_ADDED', {{ itemKey = better, minPrice = 20 }})
 runUntil(2.2)
 assert(detailCount == 1 and live.Status():find('1 of 2'))
 live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
@@ -101,4 +103,37 @@ assert(detailCount == 2 and live.active)
 live.OnEvent('AUCTION_HOUSE_NEW_RESULTS_RECEIVED', cheap)
 assert(not live.active and live.snapshot.partial and live.snapshot.diagnostics.timeouts == 1)
 assert(#live.snapshot.listings == 1 and live.snapshot.listings[1].itemID == 10)
+-- An empty exact browse retries without Usable Only and then widens inventory filters, all via normal queries.
+local attempts = {}
+C_AuctionHouse.SendBrowseQuery = function(query)
+    attempts[#attempts + 1] = { usable = query.filters[1], categories = #query.itemClassFilters,
+        inventoryType = query.itemClassFilters[1].inventoryType }
+    assert(query.minLevel == 0 and query.maxLevel == 0)
+end
+C_AuctionHouse.GetBrowseResults = function()
+    if #attempts < 3 then return {} end
+    return {{ itemKey = cheap, minPrice = 10 }}
+end
+live.Start(5, 'agility')
+assert(#attempts == 1 and attempts[1].usable == 2 and attempts[1].categories == 8)
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+runUntil(33)
+assert(#attempts == 2 and not attempts[2].usable and attempts[2].inventoryType == 5)
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+runUntil(34)
+assert(#attempts == 3 and not attempts[3].usable and attempts[3].categories == 4 and not attempts[3].inventoryType)
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+runUntil(35)
+live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
+assert(not live.active and not live.snapshot.nativeUsable and #live.snapshot.listings == 1)
+
+-- A lost later browse page still leaves the first page usable.
+fullBrowse = false
+C_AuctionHouse.GetBrowseResults = function() return {{ itemKey = cheap, minPrice = 10 }} end
+live.Start(5, 'agility')
+runUntil(36)
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+runUntil(46)
+live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
+assert(not live.active and live.snapshot.partial and #live.snapshot.listings == 1)
 print('Equip Assistant live search: slot filters, throttle, paging, variants, partial results and cancellation passed.')

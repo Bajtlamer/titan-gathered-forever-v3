@@ -4,6 +4,11 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear Upgrades empty live browse recovery, 0.6.76
+
+- When the Auction House returns zero groups, retry without its usability filter, then with the corresponding broader armor or weapon subclasses. Apply equipment eligibility locally to those results.
+- Retain earlier browse pages and use them if a later page fails to arrive.
+
 ## Gear Upgrades live result handling, 0.6.75
 
 - Match the native Classic Auction House armor and weapon category filters, including armor subclasses and robes.

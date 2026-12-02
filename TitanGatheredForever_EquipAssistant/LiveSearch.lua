@@ -60,7 +60,7 @@ function Live.Query(slot)
     for _, subclass in ipairs(weapons or {}) do add(enums.ItemClass.Weapon, enums.ItemWeaponSubclass, subclass) end
     if #filters == 0 then return end
     return {
-        searchString = '', itemClassFilters = filters,
+        searchString = '', minLevel = 0, maxLevel = 0, itemClassFilters = filters,
         filters = { enums.AuctionHouseFilter.UsableOnly },
         sorts = { { sortOrder = enums.AuctionHouseSortOrder.Price, reverseSort = false } },
     }
@@ -72,7 +72,7 @@ end
 
 function Live.Cancel(message)
     local job = Live.active
-    if job and (job.phase == 'browse' or job.phase == 'detail') then
+    if job and (job.phase == 'browse' or job.phase == 'browsePage' or job.phase == 'detail') then
         local key = job.keys[job.index]
         Live.retired = { phase = job.phase, key = key and key.id, untilTime = GetTime() + WAIT_LIMIT }
     end
@@ -93,7 +93,7 @@ local function complete(job)
     changed(Live.snapshot)
 end
 
-local nextKey
+local nextKey, prepareKeys
 
 -- Wait until the normal AH request queue is ready. This delay is shared across searches.
 local function send(job, phase, fn, ...)
@@ -132,6 +132,8 @@ local function send(job, phase, fn, ...)
                 job.snapshot.diagnostics.timeouts = job.snapshot.diagnostics.timeouts + 1
                 job.consecutiveTimeouts = job.consecutiveTimeouts + 1
                 if job.consecutiveTimeouts < 3 then nextKey(job) else complete(job) end
+            elseif phase == 'browsePage' and #job.browseRows > 0 then
+                prepareKeys(job, false)
             else
                 Live.Cancel('The Auction House did not return results. Try Search live again.')
             end
@@ -149,16 +151,9 @@ nextKey = function(job)
     send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false)
 end
 
-local function receiveBrowse(job)
-    local rows = C_AuctionHouse.GetBrowseResults()
-    if not public(rows, 'table') then Live.Cancel('Live browse results could not be read.'); return end
-    if C_AuctionHouse.HasFullBrowseResults() ~= true and job.pages < MAX_BROWSE_PAGES
-        and C_AuctionHouse.RequestMoreBrowseResults then
-        job.pages = job.pages + 1
-        send(job, 'browse', C_AuctionHouse.RequestMoreBrowseResults)
-        return
-    end
-    job.snapshot.partial = C_AuctionHouse.HasFullBrowseResults() ~= true
+prepareKeys = function(job, full)
+    local rows = job.browseRows
+    job.snapshot.partial = not full
     job.snapshot.diagnostics.browse = #rows
     local seen = {}
     for _, row in ipairs(rows) do
@@ -199,6 +194,47 @@ local function receiveBrowse(job)
     end)
     if #job.keys > MAX_KEYS then job.snapshot.partial = true end
     nextKey(job)
+end
+
+-- The native browse frame appends the payload of the Added event. Keep earlier pages even if a later request times out.
+local function receiveBrowse(job, added)
+    if added and public(added, 'table') then
+        for _, row in ipairs(added) do job.browseRows[#job.browseRows + 1] = row end
+    else
+        local rows = C_AuctionHouse.GetBrowseResults()
+        if not public(rows, 'table') then Live.Cancel('Live browse results could not be read.'); return end
+        job.browseRows = {}
+        for _, row in ipairs(rows) do job.browseRows[#job.browseRows + 1] = row end
+    end
+    local full = C_AuctionHouse.HasFullBrowseResults() == true
+    if #job.browseRows == 0 then
+        if job.snapshot.nativeUsable then
+            job.query.filters = {}
+            job.snapshot.nativeUsable = false
+        elseif not job.broad then
+            job.broad = true
+            local seen, subclasses = {}, {}
+            for _, filter in ipairs(job.query.itemClassFilters) do
+                local id = filter.classID .. ':' .. filter.subClassID
+                if not seen[id] then
+                    seen[id] = true
+                    subclasses[#subclasses + 1] = { classID = filter.classID, subClassID = filter.subClassID }
+                end
+            end
+            job.query.itemClassFilters = subclasses
+        else
+            prepareKeys(job, full)
+            return
+        end
+        job.pages = 1
+        changed()
+        send(job, 'browse', C_AuctionHouse.SendBrowseQuery, job.query)
+    elseif not full and job.pages < MAX_BROWSE_PAGES and C_AuctionHouse.RequestMoreBrowseResults then
+        job.pages = job.pages + 1
+        send(job, 'browsePage', C_AuctionHouse.RequestMoreBrowseResults)
+    else
+        prepareKeys(job, full)
+    end
 end
 
 local function receiveDetail(job, itemKey)
@@ -248,7 +284,7 @@ function Live.Start(slot, stat)
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, equipped = equipped, character = Gear.Client.Character(equipped),
-        query = query, snapshot = snapshot, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
+        query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
     Live.active, Live.message = job, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
@@ -257,7 +293,11 @@ end
 function Live.Status()
     local job = Live.active
     if not job then return Live.message end
-    if job.index == 0 then return 'Searching the live Auction House for ' .. Gear.slots[job.slot] .. ' gear...' end
+    if job.index == 0 then
+        if job.broad then return 'Retrying with broader Auction House categories...' end
+        if not job.snapshot.nativeUsable then return 'Retrying with local equipment checks...' end
+        return 'Searching the live Auction House for ' .. Gear.slots[job.slot] .. ' gear...'
+    end
     return string.format('Checking live listings: %d of %d item groups', job.index, math.min(MAX_KEYS, #job.keys))
 end
 
@@ -267,7 +307,7 @@ function Live.OnEvent(event, itemKey)
     local browseResponse = event == 'AUCTION_HOUSE_BROWSE_RESULTS_UPDATED'
         or event == 'AUCTION_HOUSE_BROWSE_RESULTS_ADDED' or event == 'AUCTION_HOUSE_BROWSE_FAILURE'
     local retired = Live.retired
-    if retired and ((retired.phase == 'browse' and browseResponse)
+    if retired and (((retired.phase == 'browse' or retired.phase == 'browsePage') and browseResponse)
         or (retired.phase == 'detail' and detailResponse and keyID(itemKey) == retired.key)) then
         Live.retired = nil
         return
@@ -275,12 +315,12 @@ function Live.OnEvent(event, itemKey)
     local job = Live.active
     if not job then return end
     if event == 'AUCTION_HOUSE_CLOSED' then Live.Cancel()
-    elseif job.phase == 'browse' and browseResponse then
+    elseif (job.phase == 'browse' or job.phase == 'browsePage') and browseResponse then
         if event == 'AUCTION_HOUSE_BROWSE_FAILURE' then
             job.phase = nil
             Live.Cancel('Live browse failed. Try Search live again.')
         else
-            receiveBrowse(job)
+            receiveBrowse(job, event == 'AUCTION_HOUSE_BROWSE_RESULTS_ADDED' and itemKey)
         end
     elseif job.phase == 'detail' and detailResponse then receiveDetail(job, itemKey) end
 end
