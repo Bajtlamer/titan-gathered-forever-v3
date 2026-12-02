@@ -2,6 +2,12 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear upgrades saves what each comparison saw, 0.6.84
+
+### Changed
+
+- For the live check of a missing upgrade (Dervish Spaulders of the Monkey was not listed although it adds Agility), each comparison saves equipAssistantCheck: the character level, the worn item and up to 80 listings with the stat read, how many stats the client reported, the required level, armor type, usability and why the listing was or was not shown.
+
 ## Gear upgrades in a small panel beside the Auction House, 0.6.83
 
 ### Changed

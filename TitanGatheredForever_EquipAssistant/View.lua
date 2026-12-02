@@ -63,6 +63,23 @@ local function requestItem(itemID)
     end
 end
 
+-- What one comparison saw, saved for the live check (ns.db.equipAssistantCheck): the level, the worn item and up to
+-- 80 listings with the stat read and why each one was or was not listed.
+local function reason(item, row, character, stat, required, worn)
+    if item == nil then return 'no data' end
+    if item == false then return 'not gear' end
+    if row then return 'upgrade' end
+    if not item.usable then return 'not usable' end
+    if math.max(item.required or 0, required or 0) > character.level then return 'level' end
+    if worn and worn.armor and item.armor and item.armor ~= worn.armor then return 'armor' end
+    if item.stats[stat] == nil then return 'unknown stat' end
+    return 'no gain'
+end
+
+local function saveCheck(check)
+    if type(ns.db) == 'table' then ns.db.equipAssistantCheck = check end
+end
+
 local function openListing(row)
     local auction = AuctionHouseFrame
     local mode = AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy
@@ -123,6 +140,9 @@ function Gear.Refresh()
     local character = Client.Character(equipped)
     local slot = selectedSlot()
     local total, index, matches, unavailable = #snapshot.listings, 1, {}, snapshot.missingLinks or 0
+    local worn = equipped[slot] or nil
+    local check = { at = time(), slot = slot, stat = stat, level = character.level, rows = {},
+        worn = worn and { link = worn.link, armor = worn.armor, [stat] = worn.stats and worn.stats[stat] } or nil }
     local function step()
         if revision ~= generation or not panel:IsShown() then return end
         local deadline = debugprofilestop and debugprofilestop() + 5
@@ -140,9 +160,20 @@ function Gear.Refresh()
                 local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required, 'match')
                 if row then row.stat = stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
-            elseif item == nil then
-                unavailable = unavailable + 1
-                requestItem(listing.itemID)
+                if #check.rows < 80 then
+                    check.rows[#check.rows + 1] = { link = listing.link, name = item.name, required = item.required,
+                        auctionRequired = listing.required, armor = item.armor, usable = item.usable, [stat] = item.stats[stat],
+                        statKeys = item.statKeys, shown = item.link ~= listing.link and item.link or nil,
+                        result = reason(item, row, character, stat, listing.required, worn) }
+                end
+            else
+                if item == nil then
+                    unavailable = unavailable + 1
+                    requestItem(listing.itemID)
+                end
+                if #check.rows < 80 then
+                    check.rows[#check.rows + 1] = { link = listing.link, result = reason(item) }
+                end
             end
             index = index + 1
             if deadline and debugprofilestop() >= deadline then break end
@@ -154,6 +185,8 @@ function Gear.Refresh()
             return (a.item.link or '') < (b.item.link or '')
         end)
         results, pending, comparing = matches, unavailable, false
+        check.upgrades, check.pending = #matches, unavailable
+        saveCheck(check)
         showRows()
     end
     C_Timer.After(0, step)
