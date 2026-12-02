@@ -350,6 +350,36 @@ test('the default api reads the mail functions of the client', function()
     for _, key in ipairs({ 'GetInboxNumItems', 'GetInboxHeaderInfo', 'GetInboxInvoiceInfo', 'UnitName', 'GetRealmName', 'time', 'C_Item' }) do _G[key] = nil end
 end)
 
+test('a sale saved without its item ID is adopted by the item of the same name', function()
+    local ns = load()
+    local store = { entries = {
+        { source = 'invoice', realm = 'Forever', itemName = 'Medium Leather', count = 53, bid = 8215, fee = 410, deposit = 129,
+          received = 7934, soldAt = 100 },
+        { source = 'invoice', realm = 'Forever', itemName = 'Light Leather', count = 20, received = 1268, soldAt = 90 },
+        { source = 'invoice', realm = 'Forever', itemID = 2318, itemName = 'Light Leather', count = 20, soldAt = 80 },
+    } }
+    eq(ns.Sales.Adopt(store, 2319, 'Medium Leather'), 1)
+    eq(store.entries[1].itemID, 2319)
+    eq(store.entries[2].itemID, nil)
+    eq(store.entries[3].itemID, 2318)
+    assert(store.best.Forever[2319], 'the adopted sale counts as the best sale')
+    eq(ns.Sales.Adopt(store, 2319, 'Medium Leather'), 0)
+    eq(ns.Sales.Adopt(store, 2319, nil), 0)
+end)
+
+test('missing item IDs are filled from the name once the client knows it', function()
+    local ns = load()
+    local store = { entries = {
+        { source = 'invoice', realm = 'Forever', itemName = 'Medium Leather', count = 1, soldAt = 1 },
+        { source = 'invoice', realm = 'Forever', itemName = 'Unknown Thing', count = 1, soldAt = 1 },
+    } }
+    local ids = { ['Medium Leather'] = 2319 }
+    eq(ns.Sales.ResolveMissing(store, function(name) return ids[name] end), 1)
+    eq(store.entries[1].itemID, 2319)
+    eq(store.entries[2].itemID, nil)
+    eq(ns.Sales.ResolveMissing(store, function() error('client not ready') end), 0)
+end)
+
 local failed = 0
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])

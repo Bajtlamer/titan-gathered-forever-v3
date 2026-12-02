@@ -268,6 +268,17 @@ ns.db.sales.entries = { sale(2, 5, 1000, gear) }
 History.Refresh()
 eq(view.chartTitle.text, ns.Style.Label('Your sales net / unit'))
 eq(view.chart.dots[1].shown, true); eq(view.chart.dots[2].shown, false); eq(view.trend.text, '')
+-- A sale saved without its item ID (the client did not know the name when the mail was read) still counts: the item
+-- shown gives its ID to the sales of the same name.
+local unnamed = sale(1, 5, 2000, gear)
+unnamed.itemID, unnamed.itemName = nil, 'Test Gear'
+ns.db.sales.entries = { sale(2, 5, 1000, gear), unnamed }
+_G.C_Item.GetItemInfo = function(id) return id == gear and 'Test Gear' or nil end
+History.Refresh()
+eq(unnamed.itemID, gear)
+eq(view.chart.dots[2].shown, true)
+assert(view.trend.text:find('+100.0%', 1, true), view.trend.text)
+_G.C_Item.GetItemInfo = nil
 ah.left = 360
 view.panel.scripts.OnUpdate(view.panel, 1)
 eq(view.panel.anchor[1], 'TOPRIGHT')

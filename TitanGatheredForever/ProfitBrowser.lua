@@ -292,7 +292,13 @@ function Browser.Show()
             line.band:SetAllPoints(line)
             line.band:Hide()
             line.cells = {}
-            for i, column in ipairs(columns) do line.cells[i] = text(line, 'GameFontHighlightSmall', column[2], 0, column[3]) end
+            for i, column in ipairs(columns) do
+                -- Centred in the row height, so the text sits in the middle of the craftable band.
+                local cell = text(line, 'GameFontHighlightSmall', column[2], 0, column[3])
+                cell:ClearAllPoints()
+                cell:SetPoint('LEFT', line, 'LEFT', column[2], 0)
+                line.cells[i] = cell
+            end
             line:SetScript('OnClick', function(self) if self.row then ns.CraftingView.Show(self.row.recipeID, 1) end end)
             line:SetScript('OnEnter', function(self)
                 if not self.row then return end

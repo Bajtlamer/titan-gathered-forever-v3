@@ -4,6 +4,18 @@ Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6
 
 
 
+## Auction sales without an item ID count again, 0.6.67
+
+### Fixed
+
+- **Market history missed sales.** A sale read from the mailbox is saved with its item ID only when the game already knew the item name; otherwise only the name was kept, and the Sell tab chart, the trend and the best sale skipped it (53 Medium Leather sold on 1 December showed as never sold). Showing an item in the Sell tab now gives its ID to the saved sales of the same name, and on login every such sale is named again once the game knows the item.
+
+## Crafting profit rows centred, 0.6.66
+
+### Fixed
+
+- **Crafting profit rows out of line with their band.** The text of each row sat at the top of the row, so the green and gold craftable bands looked shifted below the recipe they mark. The cells are now centred in the row height.
+
 ## The junk coin on the right as the sell mark, 0.6.65
 
 ### Changed
