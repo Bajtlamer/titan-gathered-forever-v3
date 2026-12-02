@@ -11,6 +11,7 @@ local function frame(parent)
     function f:SetFrameLevel() end
     function f:SetFrameStrata(value) self.strata = value end
     function f:SetParent(value) self.parent = value end
+    function f:GetParent() return self.parent end
     function f:SetScript(name, fn) self.scripts[name] = fn end
     function f:HookScript(name, fn) self.hooks[name] = fn end
     function f:Show() self.shown = true end
@@ -126,6 +127,11 @@ local maximize, close = frame(world), frame(world)
 world.MaximizeMinimizeFrame, world.BorderFrame = maximize, { CloseButton = close }
 ns.Map.PlaceOptionsButton(map.clearButton, world)
 assert(map.clearButton.point == 'RIGHT' and map.clearButton.relative == maximize)
+local border = frame(world)
+maximize.parent = border
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.parent == border, 'the button joins the frame of the title bar buttons, or it is drawn under it')
+maximize.parent = world
 world.MaximizeMinimizeFrame = nil
 ns.Map.PlaceOptionsButton(map.clearButton, world)
 assert(map.clearButton.relative == close)

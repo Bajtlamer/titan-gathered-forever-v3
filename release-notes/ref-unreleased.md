@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6
 
 
 
+## The map options button above the title bar, 0.6.69
+
+### Fixed
+
+- **Map options button missing.** The new square button of 0.6.68 was a child of the map frame and was drawn under the title bar, which belongs to the border frame. It now joins the frame of the maximize and close buttons, one level above them. Where it went is saved in mapButtonLog for the live check.
+
 ## Repair vendors on the maps and a map options button that stays clear, 0.6.68
 
 ### Added

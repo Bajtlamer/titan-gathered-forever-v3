@@ -33,19 +33,46 @@ end
 function Map.PlaceOptionsButton(button, world)
     local border = world.BorderFrame
     local neighbour = world.MaximizeMinimizeFrame or (border and border.MaximizeMinimizeFrame)
-        or (border and border.CloseButton) or world.CloseButton
+        or (border and border.CloseButton) or world.CloseButton or _G.WorldMapFrameCloseButton
     button:ClearAllPoints()
+    -- The title bar and its buttons belong to the border frame, drawn above the map frame: the button joins the
+    -- parent of its neighbour, one level above it, or it is hidden under the title bar.
+    local host = neighbour and neighbour.GetParent and neighbour:GetParent() or border or world
+    if button.SetParent then button:SetParent(host) end
+    if button.SetFrameStrata and host.GetFrameStrata then button:SetFrameStrata(host:GetFrameStrata()) end
+    if button.SetFrameLevel then
+        local level = (neighbour and neighbour.GetFrameLevel and neighbour:GetFrameLevel()) or (host.GetFrameLevel and host:GetFrameLevel()) or 1
+        button:SetFrameLevel(level + 2)
+    end
     if neighbour then
         button:SetPoint('RIGHT', neighbour, 'LEFT', -2, 0)
     else
         button:SetPoint('TOPRIGHT', world, 'TOPRIGHT', -60, -1)
     end
+    Map.LogButton(button, neighbour, host)
+end
+
+-- A small saved record of where the button went (ns.db.mapButtonLog), for the live check.
+function Map.LogButton(button, neighbour, host)
+    local log = ns.db and ns.db.mapButtonLog
+    if ns.db and type(log) ~= 'table' then log = {}; ns.db.mapButtonLog = log end
+    if type(log) ~= 'table' then return end
+    local function name(frame) return frame and frame.GetDebugName and frame:GetDebugName() or tostring(frame) end
+    local function record()
+        local left, top = button.GetLeft and button:GetLeft(), button.GetTop and button:GetTop()
+        log[#log + 1] = { at = time and time() or 0, neighbour = name(neighbour), host = name(host),
+            strata = button.GetFrameStrata and button:GetFrameStrata() or false,
+            level = button.GetFrameLevel and button:GetFrameLevel() or false,
+            visible = button.IsVisible and button:IsVisible() == true or false,
+            left = type(left) == 'number' and math.floor(left) or false, top = type(top) == 'number' and math.floor(top) or false }
+        while #log > 6 do table.remove(log, 1) end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(1, record) else record() end
 end
 
 function Map.OptionsButton(world)
     local button = CreateFrame('Button', nil, world)
     button:SetSize(24, 24)
-    button:SetFrameStrata('HIGH')
     local icon = button:CreateTexture(nil, 'ARTWORK')
     icon:SetSize(20, 20)
     icon:SetPoint('CENTER', button, 'CENTER', 0, 0)
