@@ -17,7 +17,7 @@ local function frame(parent)
     function f:Hide() self.shown = false end
     function f:IsShown() return self.shown end
     function f:ClearAllPoints() end
-    function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+    function f:SetPoint(point, relative, _, x, y) self.x, self.y, self.point, self.relative = x, y, point, relative end
     function f:CreateTexture()
         return { SetAllPoints = function() end, SetTexture = function(_, value) self.icon = value end,
             SetColorTexture = function() end, AddMaskTexture = function(self,mask) self.mask=mask end, RemoveMaskTexture = function(self) self.mask=nil end,
@@ -117,7 +117,27 @@ ns.Map.instance:Refresh(true)
 assert(skins[1].x == 500 and skins[2].x == 500, 'Repeated observations spread icons into a row')
 assert(ns.gathering.saved.maps[2][1].x == ns.gathering.saved.maps[2][2].x, 'Display separation moved saved observations')
 assert(map.clearButton and map.clearButton.parent == world)
-assert(map.clearButton.text == 'Map options')
+-- A small square icon in the title bar, left of the maximize button (or of the close button), in both map sizes: a
+-- wide text button under the title bar covered the quest log search box of the small map.
+assert(map.clearButton.width == 24 and map.clearButton.height == 24, 'the options button is a small square')
+assert(map.clearButton.text == nil, 'no text on the icon button')
+assert(map.clearButton.icon and map.clearButton.icon:find('AddonIcon', 1, true), tostring(map.clearButton.icon))
+local maximize, close = frame(world), frame(world)
+world.MaximizeMinimizeFrame, world.BorderFrame = maximize, { CloseButton = close }
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.point == 'RIGHT' and map.clearButton.relative == maximize)
+world.MaximizeMinimizeFrame = nil
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.relative == close)
+world.BorderFrame = nil
+ns.Map.PlaceOptionsButton(map.clearButton, world)
+assert(map.clearButton.point == 'TOPRIGHT' and map.clearButton.relative == world)
+local tips = {}
+local savedTooltip = GameTooltip
+GameTooltip = { SetOwner = function() end, AddLine = function(_, text) tips[#tips + 1] = text end, Show = function() end, Hide = function() end }
+map.clearButton.scripts.OnEnter(map.clearButton)
+GameTooltip = savedTooltip
+assert(tips[1] == 'Map options', tostring(tips[1]))
 local opened
 ns.Titan = { MapMenu = function(owner, target) opened = {owner, target} end }
 map.clearButton.scripts.OnClick(map.clearButton)

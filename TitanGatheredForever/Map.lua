@@ -6,12 +6,7 @@ ns.Map = Map
 function Map.New(world, controller)
     local canvas = world:GetCanvas()
     local self = setmetatable({ world = world, controller = controller, canvas = canvas, pins = {}, dirty = true }, Map)
-    self.clearButton = CreateFrame('Button', nil, world, 'UIPanelButtonTemplate')
-    self.clearButton:SetSize(96, 22)
-    self.clearButton:SetPoint('TOPRIGHT', world, 'TOPRIGHT', -45, -30)
-    self.clearButton:SetText('Map options')
-    self.clearButton:SetScript('OnClick', function(button) ns.Titan.MapMenu(button, world) end)
-    self.clearButton:Show()
+    self.clearButton = Map.OptionsButton(world)
     self.overlay = CreateFrame('Frame', nil, canvas)
     self.overlay:SetAllPoints(canvas)
     self.overlay:SetFrameLevel(canvas:GetFrameLevel() + 5)
@@ -21,7 +16,7 @@ function Map.New(world, controller)
         elapsed = elapsed + delta
         if elapsed >= 0.2 then elapsed = 0; self:Refresh() end
     end)
-    world:HookScript('OnShow', function() self:Refresh(true) end)
+    world:HookScript('OnShow', function() Map.PlaceOptionsButton(self.clearButton, world); self:Refresh(true) end)
     -- The rings that mark a clicked recipe belong to the map the recipes window opened: closing the map ends them.
     world:HookScript('OnHide', function()
         self:Hide()
@@ -30,6 +25,43 @@ function Map.New(world, controller)
     controller.changed = function() self.dirty = true; self:Refresh() end
     self:Refresh(true)
     return self
+end
+
+-- The Map options button: a small square with the addon icon in the title bar of the map, left of the maximize button
+-- (or of the close button), the same place in the small and the large map. A wide text button under the title bar
+-- covered the quest log search box of the small map.
+function Map.PlaceOptionsButton(button, world)
+    local border = world.BorderFrame
+    local neighbour = world.MaximizeMinimizeFrame or (border and border.MaximizeMinimizeFrame)
+        or (border and border.CloseButton) or world.CloseButton
+    button:ClearAllPoints()
+    if neighbour then
+        button:SetPoint('RIGHT', neighbour, 'LEFT', -2, 0)
+    else
+        button:SetPoint('TOPRIGHT', world, 'TOPRIGHT', -60, -1)
+    end
+end
+
+function Map.OptionsButton(world)
+    local button = CreateFrame('Button', nil, world)
+    button:SetSize(24, 24)
+    button:SetFrameStrata('HIGH')
+    local icon = button:CreateTexture(nil, 'ARTWORK')
+    icon:SetSize(20, 20)
+    icon:SetPoint('CENTER', button, 'CENTER', 0, 0)
+    icon:SetTexture('Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon')
+    if button.SetHighlightTexture then button:SetHighlightTexture('Interface\\Buttons\\ButtonHilight-Square', 'ADD') end
+    button:SetScript('OnClick', function(self) ns.Titan.MapMenu(self, world) end)
+    button:SetScript('OnEnter', function(self)
+        GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
+        GameTooltip:AddLine('Map options')
+        GameTooltip:AddLine('Titan Gathered Forever: which pins the map shows', 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript('OnLeave', function() GameTooltip:Hide() end)
+    Map.PlaceOptionsButton(button, world)
+    button:Show()
+    return button
 end
 
 function Map:WatchCanvas(canvas)

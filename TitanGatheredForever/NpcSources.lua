@@ -66,7 +66,8 @@ end
 
 function Npc.Enabled()
     local settings = ns.settings or {}
-    return settings.mapTrainers ~= false or settings.mapRecipeVendors ~= false or (ns.WeaponMasters ~= nil and settings.mapWeaponMasters ~= false)
+    return settings.mapTrainers ~= false or settings.mapRecipeVendors ~= false or settings.mapRepairVendors ~= false
+        or (ns.WeaponMasters ~= nil and settings.mapWeaponMasters ~= false)
         or (ns.JournalPins ~= nil and ns.JournalPins.Enabled()) or Npc.HasHighlight()
 end
 
@@ -126,6 +127,9 @@ function Npc.Record(npcID)
         end
     end
     if #vendor > 0 then record.vendor = vendor end
+    -- Repairs equipment: a visit decides (true or false), then the Classic flag; nil when nothing says so.
+    if saw and type(saw.repairs) == 'boolean' then record.repairs = saw.repairs
+    elseif seed and seed.r == 1 then record.repairs = true end
     return record
 end
 
@@ -194,6 +198,9 @@ function Npc.Nodes(mapID)
                         professions = kinds }
                 end
             end
+            if record.repairs then
+                nodes[#nodes + 1] = { kind = 'Repair', npcID = id, mapID = mapID, x = x, y = y }
+            end
         end
     end
     cache[mapID] = nodes
@@ -207,6 +214,7 @@ function Npc.Visible(node)
     if node.kind == 'Trainer' then
         return settings.mapTrainers ~= false and filter[node.profession] ~= false
     end
+    if node.kind == 'Repair' then return settings.mapRepairVendors ~= false and Npc.SideOK(node.npcID) end
     if settings.mapRecipeVendors == false then return false end
     for kind in pairs(node.professions or {}) do
         if filter[kind] ~= false then return true end
@@ -445,6 +453,19 @@ end
 
 -- Tooltip colours: gold is the NPC name, white the list entries, gray (and green when confirmed) the
 -- additional information. The header is separated from the list by a rule.
+-- The tooltip of a repair vendor pin: the name, what it does and whether a visit confirmed it.
+function Npc.FillRepairTooltip(tooltip, record)
+    local Style = ns.Style
+    tooltip:AddLine(Style.Text(Style.gold, record.name))
+    tooltip:AddLine(Style.Text(Style.gray, 'Repairs equipment'))
+    if record.confirmed and record.repairs then
+        local when = record.lastSeen and date and (' ' .. Style.Date(date('%Y-%m-%d', record.lastSeen))) or ''
+        tooltip:AddLine(Style.Text(Style.gold, 'Confirmed in game') .. when)
+    else
+        tooltip:AddLine(Style.Text(Style.gray, 'Not yet confirmed in game'))
+    end
+end
+
 function Npc.FillTooltip(tooltip, node)
     if node.kind == 'WeaponMaster' and ns.WeaponMasters then return ns.WeaponMasters.FillTooltip(tooltip, node) end
     if ns.JournalPins and (ns.JournalPins.IsQuestKind(node.kind) or node.kind == 'RareCreature' or node.kind == 'Chest') then return ns.JournalPins.FillTooltip(tooltip, node) end
@@ -452,6 +473,7 @@ function Npc.FillTooltip(tooltip, node)
     if not record then return end
     local Style = ns.Style
     local function small(target) if Style.Small then Style.Small(target) end end
+    if node.kind == 'Repair' then return Npc.FillRepairTooltip(tooltip, record) end
     local skills = Npc.Skills()
     tooltip:AddLine(Style.Text(Style.gold, record.name))
     local rows, role

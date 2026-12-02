@@ -2,14 +2,14 @@ local _, ns = ...
 local PinStyle = {}
 ns.PinStyle = PinStyle
 local labels = { Mining = 'Titan Gathered Forever Mining spot', Herbs = 'Titan Gathered Forever Herbalism spot', Skinning = 'Titan Gathered Forever Skinning area', Fishing = 'Titan Gathered Forever Fishing spot', Rare = 'Titan Gathered Forever Rare loot', PvP = 'Titan Gathered Forever PvP kill spot',
-                Trainer = 'Titan Gathered Forever Profession trainer', WeaponMaster = 'Titan Gathered Forever Weapon master', RecipeVendor = 'Titan Gathered Forever Recipe vendor',
+                Trainer = 'Titan Gathered Forever Profession trainer', WeaponMaster = 'Titan Gathered Forever Weapon master', RecipeVendor = 'Titan Gathered Forever Recipe vendor', Repair = 'Titan Gathered Forever Repair vendor',
                 QuestGiver = 'Titan Gathered Forever Quest in progress', QuestGiverPast = 'Titan Gathered Forever Quest giver', RareCreature = 'Titan Gathered Forever Rare creature', Chest = 'Titan Gathered Forever Opened chest',
                 QuestGiverReady = 'Titan Gathered Forever Quest ready to turn in', QuestGiverDone = 'Titan Gathered Forever Completed quest', QuestGiverAbandoned = 'Titan Gathered Forever Abandoned quest',
                 QuestTurnIn = 'Titan Gathered Forever Quest turn-in', QuestTurnInOpen = 'Titan Gathered Forever Quest turn-in, objectives open' }
 local historyNote = 'Source/zone observations, not a chance at this coordinate.'
 local icons = { Mining = 'Interface\\Icons\\Trade_Mining', Herbs = 'Interface\\Icons\\Trade_Herbalism',
                 Skinning = 'Interface\\Icons\\INV_Misc_Pelt_Wolf_01', PvP = 'Interface\\Icons\\INV_Sword_04',
-                Trainer = 'Interface\\Icons\\INV_Misc_Book_11', WeaponMaster = 'Interface\\Icons\\INV_Sword_27', RecipeVendor = 'Interface\\Icons\\INV_Scroll_03',
+                Trainer = 'Interface\\Icons\\INV_Misc_Book_11', WeaponMaster = 'Interface\\Icons\\INV_Sword_27', RecipeVendor = 'Interface\\Icons\\INV_Scroll_03', Repair = 'Interface\\Minimap\\Tracking\\Repair',
                 QuestGiver = 'Interface\\GossipFrame\\IncompleteQuestIcon', QuestGiverPast = 'Interface\\Icons\\INV_Misc_Note_01', RareCreature = 'Interface\\Icons\\INV_Misc_Head_Dragon_01', Chest = 'Interface\\Icons\\INV_Box_01',
                 QuestGiverReady = 'Interface\\GossipFrame\\ActiveQuestIcon', QuestGiverDone = 'Interface\\RaidFrame\\ReadyCheck-Ready',
                 QuestGiverAbandoned = 'Interface\\RaidFrame\\ReadyCheck-NotReady',

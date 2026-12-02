@@ -34,7 +34,8 @@ TABLES = ('creature_template', 'creature', 'npc_vendor', 'npc_vendor_template', 
 # left out: Armorsmith and Weaponsmith quests teach an Artisan-named specialisation, not a rank.
 RANK_QUEST_SKILLS = {185, 129, 356}
 RANK_TIERS = ('Apprentice', 'Journeyman', 'Expert', 'Artisan')
-KEY_ORDER = ('n', 'm', 'x', 'y', 's', 'p', 't', 'v')
+KEY_ORDER = ('n', 'm', 'x', 'y', 's', 'r', 'p', 't', 'v')
+REPAIR_FLAG = 0x4000   # UNIT_NPC_FLAG_REPAIR of the 1.12 core: the NPC repairs equipment (r = 1)
 
 
 def to_int(value, default=0):
@@ -225,13 +226,16 @@ def build(tables, factions=None):
                   'x': round(float(spawn['position_x']), 2), 'y': round(float(spawn['position_y']), 2)}
         if factions is not None:
             record['s'] = side_mask(*factions.get(to_int(template.get('Faction')), (0, 0, PLAYER)))
+        repairs = to_int(template.get('NpcFlags')) & REPAIR_FLAG
+        if repairs:
+            record['r'] = 1
         kind, rows = trainer(template, trainer_rows.get(entry, []), spells)
         if rows:
             record['p'], record['t'] = kind, rows
         recipes = vendor(template, entry, stock, items)
         if recipes:
             record['v'] = recipes
-        if 'p' in record or 'v' in record or entry in quest_givers:
+        if 'p' in record or 'v' in record or repairs or entry in quest_givers:
             npcs[entry] = record
     return npcs
 

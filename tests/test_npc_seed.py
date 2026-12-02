@@ -18,9 +18,10 @@ CREATE TABLE `creature_template` (
   `TrainerType` tinyint NOT NULL DEFAULT '0',
   `VendorTemplateId` mediumint unsigned NOT NULL DEFAULT '0',
   `Faction` smallint unsigned NOT NULL DEFAULT '0',
+  `NpcFlags` int unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`Entry`)
 ) ENGINE=MyISAM;
-INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0,1),(2,'Recipe Vendor',0,50,120),(3,'O\\'Brien the Smith',2,0,2),(4,'Instance Vendor',0,50,1),(5,'Class Trainer',0,0,1),(6,'Quest Giver',0,0,120),(7,'Smith Quest Giver',0,0,1);
+INSERT INTO `creature_template` VALUES (1,'Alchemy Trainer',2,0,1,16),(2,'Recipe Vendor',0,50,120,16388),(3,'O\\'Brien the Smith',2,0,2,16),(4,'Instance Vendor',0,50,1,16388),(5,'Class Trainer',0,0,1,16),(6,'Quest Giver',0,0,120,2),(7,'Smith Quest Giver',0,0,1,2),(8,'Armorer',0,0,1,16388),(9,'Instance Armorer',0,0,1,16384);
 CREATE TABLE `creature` (
   `guid` int unsigned NOT NULL AUTO_INCREMENT,
   `id` mediumint unsigned NOT NULL DEFAULT '0',
@@ -29,7 +30,7 @@ CREATE TABLE `creature` (
   `position_y` float NOT NULL DEFAULT '0',
   PRIMARY KEY (`guid`)
 ) ENGINE=MyISAM;
-INSERT INTO `creature` VALUES (10,1,0,-8914.256,-132.1),(11,2,0,100.5,200.25),(12,3,1,50,60),(13,4,389,1,2),(14,1,1,9,9),(15,5,0,3,4),(16,6,1,5,6),(17,7,0,7,8);
+INSERT INTO `creature` VALUES (10,1,0,-8914.256,-132.1),(11,2,0,100.5,200.25),(12,3,1,50,60),(13,4,389,1,2),(14,1,1,9,9),(15,5,0,3,4),(16,6,1,5,6),(17,7,0,7,8),(18,8,0,11,12),(19,9,389,1,2);
 CREATE TABLE `npc_vendor` (
   `entry` mediumint unsigned NOT NULL DEFAULT '0',
   `item` mediumint unsigned NOT NULL DEFAULT '0',
@@ -101,8 +102,16 @@ class BuildTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.npcs = gen.build(gen.load_tables(write_dump(self.directory.name)))
 
-    def test_only_profession_trainers_recipe_vendors_and_rank_quest_givers_on_continents_remain(self):
-        self.assertEqual(sorted(self.npcs), [1, 2, 3, 6])
+    def test_only_profession_trainers_recipe_vendors_rank_quest_givers_and_repairers_on_continents_remain(self):
+        self.assertEqual(sorted(self.npcs), [1, 2, 3, 6, 8])
+
+    def test_repair_vendors_carry_r(self):
+        # NpcFlags 0x4000 is UNIT_NPC_FLAG_REPAIR in the 1.12 core; a repairer in an instance (9) stays out.
+        self.assertEqual(self.npcs[8], {'n': 'Armorer', 'm': 0, 'x': 11.0, 'y': 12.0, 'r': 1})
+        self.assertEqual(self.npcs[2].get('r'), 1)
+        self.assertNotIn('r', self.npcs[1])
+        text = gen.render({8: self.npcs[8]}, {'repository': 'r', 'commit': 'c', 'file': 'f', 'sha256': 's', 'license': 'l'})
+        self.assertIn('[8] = {n="Armorer",m=0,x=11,y=12,r=1},', text)
 
     def test_trainer_uses_lowest_guid_spawn_and_dominant_profession(self):
         npc = self.npcs[1]
@@ -148,7 +157,7 @@ class RenderTests(unittest.TestCase):
         npcs = gen.build(gen.load_tables(self.dump))
         text = gen.render(npcs, self.source)
         self.assertEqual(text, gen.render(npcs, self.source))
-        self.assertIn('[2] = {n="Recipe Vendor",m=0,x=100.5,y=200.25,v={{100,"Alchemy",12000,225},{103,"Cooking",0,0}}},', text)
+        self.assertIn('[2] = {n="Recipe Vendor",m=0,x=100.5,y=200.25,r=1,v={{100,"Alchemy",12000,225},{103,"Cooking",0,0}}},', text)
         self.assertIn('Do not edit', text.splitlines()[0])
         self.assertIn(self.source['commit'], text)
 

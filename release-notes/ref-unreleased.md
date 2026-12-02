@@ -4,6 +4,16 @@ Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6
 
 
 
+## Repair vendors on the maps and a map options button that stays clear, 0.6.68
+
+### Added
+
+- **Repair vendors on the maps.** Every NPC who repairs equipment is a pin on the world map and the minimap, with the game's repair icon: 288 from the Classic data (NpcFlags repair, continents only), only those your side can use. A merchant visit records whether the merchant repairs: it confirms a Classic repairer, corrects one that does not repair on WoW Forever and adds new ones. The tooltip gives the name, Repairs equipment and whether a visit confirmed it. Show repair vendors is in Map options, in the Trainers, vendors and other pins menu and on the Map pins page of Options (on by default; it only hides the pins).
+
+### Fixed
+
+- **Map options button over the quest log search.** In the small world map the wide Map options button covered the search box of the quest log. It is now a small square button with the addon icon in the title bar, left of the maximize button, in the same place in both map sizes; its tooltip says Map options.
+
 ## Auction sales without an item ID count again, 0.6.67
 
 ### Fixed

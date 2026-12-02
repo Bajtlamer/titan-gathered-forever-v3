@@ -201,7 +201,15 @@ function Obs:ReadMerchant(event)
     if not npc then self:Log(event, 'no-npc'); return end
     local rows = self.api.MerchantRecipes()
     local goods = self.api.MerchantGoods and self.api.MerchantGoods() or {}
-    if #rows == 0 and #goods == 0 then
+    -- Whether the merchant repairs: kept when it does, and when it does not although the Classic data says it does.
+    local repairs = self.api.MerchantRepairs and self.api.MerchantRepairs()
+    if type(repairs) ~= 'boolean' then repairs = nil end
+    if repairs == false then
+        local seed = ns.NpcSeed and ns.NpcSeed.npcs and ns.NpcSeed.npcs[npc.id]
+        local saw = ns.db.npcs[npc.id]
+        if not (seed and seed.r == 1) and not (saw and saw.repairs ~= nil) then repairs = nil end
+    end
+    if #rows == 0 and #goods == 0 and repairs == nil then
         if event == 'MERCHANT_UPDATE' then
             if self.emptyMerchantLogged then return end
             self.emptyMerchantLogged = true
@@ -211,8 +219,9 @@ function Obs:ReadMerchant(event)
     end
     local fields = {}
     if #rows > 0 then fields.vendor = rows end
-    if #goods > 0 then
-        fields.goods = goods
+    if #goods > 0 then fields.goods = goods end
+    if repairs ~= nil then fields.repairs = repairs end
+    if #goods > 0 or repairs then
         local side = self.api.MerchantSide and self.api.MerchantSide()
         if side then fields.side = side end
     end
@@ -406,6 +415,14 @@ function Obs.DefaultAPI()
         if group ~= nil and not public(group, 'string') then return end
         local exists, friendly = call(UnitExists, 'npc'), call(UnitIsFriend, 'player', 'npc')
         return Obs.SideOf(group, public(exists, 'boolean') and exists or nil, public(friendly, 'boolean') and friendly or nil)
+    end
+    -- true or false; nil when the client has no such call, the call fails or the answer is secret.
+    api.MerchantRepairs = function()
+        if type(CanMerchantRepair) ~= 'function' then return end
+        local ok, can = pcall(CanMerchantRepair)
+        if not ok or (can ~= nil and not ns.IsPublic(can)) then return end
+        if can == true or can == 1 then return true end
+        if can == nil or can == false or can == 0 then return false end
     end
     api.MerchantGoods = function()
         local result = {}
