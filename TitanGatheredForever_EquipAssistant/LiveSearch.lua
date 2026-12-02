@@ -175,7 +175,7 @@ local function learn(job, key, link)
     end
 end
 
-local function record(job)
+local function record(job, stopped)
     local db = ns.db
     if type(db) ~= 'table' then return end
     if type(db.equipAssistantLog) ~= 'table' then db.equipAssistantLog = {} end
@@ -188,7 +188,8 @@ local function record(job)
     end
     log[#log + 1] = { at = time(), slot = job.slot, stat = job.stat, browse = stats.browse, groups = #job.keys,
         direct = job.direct, details = job.details, timeouts = stats.timeouts, variants = #job.snapshot.listings,
-        plain = saved.plain, built = saved.built, knownRows = known, sharedSuffixes = verified, mixedSuffixes = mixed }
+        plain = saved.plain, built = saved.built, knownRows = known, sharedSuffixes = verified, mixedSuffixes = mixed,
+        stopped = stopped }
     while #log > 12 do table.remove(log, 1) end
 end
 
@@ -198,6 +199,8 @@ end
 
 function Live.Cancel(message)
     local job = Live.active
+    -- A stopped search is logged too, with its reason.
+    if job then record(job, message or 'Auction House closed') end
     if job and (job.phase == 'browse' or job.phase == 'browsePage' or job.phase == 'detail') then
         local key = job.keys[job.index]
         Live.retired = { phase = job.phase, key = key and key.id, untilTime = GetTime() + WAIT_LIMIT }

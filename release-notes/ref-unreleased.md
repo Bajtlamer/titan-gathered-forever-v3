@@ -2,6 +2,12 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear Upgrades logs stopped searches, 0.6.82
+
+### Changed
+
+- equipAssistantLog also records a live search that stops before the end (Cancel search, the Auction House closing or busy, a full price scan starting), with the reason and what it had checked. In 0.6.81 only finished searches were logged, so an interrupted test left no trace.
+
 ## Gear Upgrades Search live learns random item bonuses, 0.6.81
 
 ### Changed

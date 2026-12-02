@@ -147,4 +147,20 @@ test('built bonus links that read other stats are never used', function()
     assert(log and log[#log].details == 1 and log[#log].built == false)
 end)
 
+test('a stopped search is logged with its reason', function()
+    setup(); ns.db = { equipLinks = { plain = true } }
+    bonusOf['60:800'] = 960; agility[960] = 4
+    rows = { row(60, 800, 100), row(61, 0, 50) }
+    live.Start(5, 'agility', 'match')
+    runUntil(elapsed + 1)
+    live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+    runUntil(elapsed + 1)
+    live.Cancel('Live search cancelled.')
+    local entry = ns.db.equipAssistantLog[#ns.db.equipAssistantLog]
+    assert(entry.stopped == 'Live search cancelled.', tostring(entry.stopped))
+    assert(entry.direct == 1 and entry.details == 1)
+    live.Cancel('again')
+    assert(ns.db.equipAssistantLog[#ns.db.equipAssistantLog] == entry, 'no entry without a search')
+end)
+
 print('PASS ' .. passed .. ' Equip Assistant learned live search checks')
