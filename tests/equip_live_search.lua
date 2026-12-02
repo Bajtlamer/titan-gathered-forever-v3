@@ -34,6 +34,7 @@ C_AuctionHouse = {
     IsThrottledMessageSystemReady = function() return ready end,
     SendBrowseQuery = function(query)
         assert(#query.itemClassFilters == 8 and query.filters[1] == 2)
+        assert(query.minLevel == 0 and query.maxLevel == 24)
         for i, filter in ipairs(query.itemClassFilters) do
             assert(filter.classID == 4 and filter.subClassID == math.ceil(i / 2))
             assert(filter.inventoryType == (i % 2 == 1 and 5 or 20))
@@ -49,7 +50,8 @@ C_AuctionHouse = {
     RequestMoreBrowseResults = function() browseCount = browseCount + 1 end,
     GetItemKeyRequiredLevel = function(key) return key == high and 60 or 20 end,
     GetItemKeySampleLink = function(key) return 'item:' .. key.itemID end,
-    SendSearchQuery = function(key)
+    SendSearchQuery = function(key, _, _, minLevel, maxLevel)
+        assert(minLevel == 0 and maxLevel == 24)
         detailCount = detailCount + 1
         assert(key == (detailCount == 1 and better or cheap), 'Likely upgrades should be queried first')
     end,
@@ -84,6 +86,7 @@ assert(published.partial and published.nativeUsable and published.missingLinks =
 local counts = published.diagnostics
 assert(counts.browse == 3 and counts.groups == 2 and counts.checked == 2 and counts.listings == 4 and counts.variants == 3)
 assert(published.listings[1].variant == 'item:20:0:1' and published.listings[2].variant == 'item:20:0:2')
+assert(published.listings[1].required == 20)
 
 live.Start(5, 'agility')
 live.OnEvent('AUCTION_HOUSE_CLOSED')
@@ -108,7 +111,7 @@ local attempts = {}
 C_AuctionHouse.SendBrowseQuery = function(query)
     attempts[#attempts + 1] = { usable = query.filters[1], categories = #query.itemClassFilters,
         inventoryType = query.itemClassFilters[1].inventoryType }
-    assert(query.minLevel == 0 and query.maxLevel == 0)
+    assert(query.minLevel == 0 and query.maxLevel == 24)
 end
 C_AuctionHouse.GetBrowseResults = function()
     if #attempts < 3 then return {} end

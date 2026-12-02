@@ -105,7 +105,7 @@ function Gear.Refresh()
                 -- The live Buy search already asked the client for usable items. Test required level and the actual
                 -- replacement again below. IsUsableItem is still needed for the unfiltered full scan.
                 item.usable = snapshot.nativeUsable or Client.Usable(listing.link)
-                local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price)
+                local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required)
                 if row then row.stat = stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
             elseif item == nil then
@@ -189,7 +189,7 @@ end
 local function rowCells(row)
     return {
         Gear.slots[row.slot], row.item.name, row.current.name, formattedGains(row),
-        row.item.required, row.item.level, ns.Economy.Coin(row.price),
+        row.required, row.item.level, ns.Economy.Coin(row.price),
     }
 end
 
@@ -198,7 +198,7 @@ local function sortValue(row, column)
     if column == 2 then return row.item.name end
     if column == 3 then return row.current.name end
     if column == 4 then return row.gain end
-    if column == 5 then return row.item.required end
+    if column == 5 then return row.required end
     if column == 6 then return row.item.level end
     return row.price
 end

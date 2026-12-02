@@ -148,7 +148,8 @@ nextKey = function(job)
     local key = job.keys[job.index]
     if job.index > MAX_KEYS or not key then complete(job); return end
     changed()
-    send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false)
+    send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false,
+        job.query.minLevel, job.query.maxLevel)
 end
 
 prepareKeys = function(job, full)
@@ -163,9 +164,10 @@ prepareKeys = function(job, full)
             if id and not seen[id] then
                 seen[id] = true
                 local levelOK, level = pcall(C_AuctionHouse.GetItemKeyRequiredLevel, key)
+                local required = levelOK and public(level, 'number') and level or nil
                 local equip = Gear.Client.EquipLocation(key.itemID)
                 local slotOK = equip == nil or Gear.SlotMatches(equip, job.slot)
-                if slotOK and (not levelOK or not public(level, 'number') or level <= job.character.level) then
+                if slotOK and (not required or required <= job.query.maxLevel) then
                     local priority = 1
                     -- Sample links can prioritize requests, but only actual listing links supply results.
                     local linkOK, link = pcall(C_AuctionHouse.GetItemKeySampleLink, key)
@@ -177,7 +179,7 @@ prepareKeys = function(job, full)
                             if public(amount, 'number') then priority = amount > before and 0 or 2 end
                         end
                     end
-                    job.keys[#job.keys + 1] = { itemKey = key, id = id, priority = priority,
+                    job.keys[#job.keys + 1] = { itemKey = key, id = id, priority = priority, required = required,
                         price = public(row.minPrice, 'number') and row.minPrice or math.huge }
                 end
             else
@@ -254,7 +256,7 @@ local function receiveDetail(job, itemKey)
             job.snapshot.partial = true
         elseif public(listing.buyoutAmount, 'number') and listing.buyoutAmount > 0 then
             if public(listing.itemLink, 'string') and Gear.Variant(listing.itemLink) then
-                Gear.AddListing(job.snapshot, key.itemKey.itemID, listing.itemLink, listing.buyoutAmount)
+                Gear.AddListing(job.snapshot, key.itemKey.itemID, listing.itemLink, listing.buyoutAmount, key.required)
             else
                 job.snapshot.missingLinks = job.snapshot.missingLinks + 1
             end
@@ -279,11 +281,14 @@ function Live.Start(slot, stat)
     local token
     for _, definition in ipairs(Gear.stats) do if definition.value == stat then token = definition.token; break end end
     if not token then return end
+    local character = Gear.Client.Character(equipped)
+    if character.level <= 0 then Live.Cancel('Your character level is still loading. Try again shortly.'); return end
+    query.maxLevel = character.level
     local snapshot = Gear.NewSnapshot()
     snapshot.slot, snapshot.source = slot, 'live'
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
-    local job = { slot = slot, stat = stat, token = token, equipped = equipped, character = Gear.Client.Character(equipped),
+    local job = { slot = slot, stat = stat, token = token, equipped = equipped,
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
     Live.active, Live.message = job, nil
     changed()

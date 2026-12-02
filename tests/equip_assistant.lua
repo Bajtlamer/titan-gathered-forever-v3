@@ -17,6 +17,13 @@ assert(not gear.Evaluate(head, {[1] = head}, character, 'agility'))
 assert(not gear.Evaluate(better, {[1] = head}, character, 'agility', 10))
 assert(not gear.Evaluate(better, {}, character, 'agility'))
 
+-- Respect the stricter level reported by the auction group or the exact item.
+assert(not gear.Evaluate(better, {[1] = head}, character, 'agility', 1, 500, 31))
+assert(gear.Evaluate(better, {[1] = head}, character, 'agility', 1, 500, 30).required == 30)
+better.required = 31
+assert(not gear.Evaluate(better, {[1] = head}, character, 'agility', 1, 500, 20))
+better.required = 10
+
 better.stats.stamina = 3
 assert(gear.Evaluate(better, {[1] = head}, character, 'agility'))
 assert(not gear.Evaluate(better, {[1] = head}, character, nil))

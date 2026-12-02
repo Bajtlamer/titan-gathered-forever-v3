@@ -71,14 +71,15 @@ function Gear.Capture(snapshot, index, itemID, buyout, api)
     Gear.AddListing(snapshot, itemID, link, buyout)
 end
 
-function Gear.AddListing(snapshot, itemID, link, buyout)
+function Gear.AddListing(snapshot, itemID, link, buyout, required)
     local variant = Gear.Variant(link)
     if not variant then return end
     local existing = snapshot.byVariant[variant]
     if existing then
+        if required and (not existing.required or required > existing.required) then existing.required = required end
         if buyout < existing.price then existing.price, existing.link = buyout, link end
     else
-        local listing = { itemID = itemID, link = link, variant = variant, price = buyout }
+        local listing = { itemID = itemID, link = link, variant = variant, price = buyout, required = required }
         snapshot.listings[#snapshot.listings + 1] = listing
         snapshot.byVariant[variant] = listing
     end
@@ -114,9 +115,10 @@ local function compare(stat, candidate, current, extra, delta)
     return delta[stat], previous, incoming
 end
 
-function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price)
+function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired)
     local slots = slotsByEquip[candidate.equip]
-    if not slots or not candidate.usable or candidate.required > character.level then return end
+    local required = math.max(candidate.required, auctionRequired or 0)
+    if not slots or not candidate.usable or required > character.level then return end
     local best, unknown
     for _, slot in ipairs(slots) do
         local current = equipped[slot]
@@ -146,7 +148,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                 end
                 if gain and gain > 0 and (not best or gain > best.gain) then
                     best = { slot = slot, item = candidate, current = current, extra = extra,
-                        price = price, gain = gain, before = before, after = after, delta = delta }
+                        price = price, required = required, gain = gain, before = before, after = after, delta = delta }
                 end
             end
         end

@@ -4,6 +4,11 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear Upgrades required level filter, 0.6.77
+
+- Bound live browse and listing queries to the character's current level.
+- Use the higher required character level from the listing's auction group and the item link when checking and displaying an upgrade.
+
 ## Gear Upgrades empty live browse recovery, 0.6.76
 
 - When the Auction House returns zero groups, retry without its usability filter, then with the corresponding broader armor or weapon subclasses. Apply equipment eligibility locally to those results.
