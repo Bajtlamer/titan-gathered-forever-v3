@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.65 are published in release-notes/ref-0.6
 
 
 
+## The map options button says Gathered Forever, 0.6.70
+
+### Changed
+
+- The map options button in the title bar of the map is a red button with the addon icon and the name Gathered Forever, so every player spots it at once; the small square icon of 0.6.68 was too easy to miss. It stays left of the maximize button in both map sizes, and its tooltip says Map options.
+
 ## The map options button above the title bar, 0.6.69
 
 ### Fixed

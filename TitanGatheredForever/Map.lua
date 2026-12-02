@@ -27,8 +27,8 @@ function Map.New(world, controller)
     return self
 end
 
--- The Map options button: a small square with the addon icon in the title bar of the map, left of the maximize button
--- (or of the close button), the same place in the small and the large map. A wide text button under the title bar
+-- The Map options button: the addon icon and name in the title bar of the map, left of the maximize button (or of the
+-- close button), the same place in the small and the large map. A wide text button under the title bar
 -- covered the quest log search box of the small map.
 function Map.PlaceOptionsButton(button, world)
     local border = world.BorderFrame
@@ -71,13 +71,11 @@ function Map.LogButton(button, neighbour, host)
 end
 
 function Map.OptionsButton(world)
-    local button = CreateFrame('Button', nil, world)
-    button:SetSize(24, 24)
-    local icon = button:CreateTexture(nil, 'ARTWORK')
-    icon:SetSize(20, 20)
-    icon:SetPoint('CENTER', button, 'CENTER', 0, 0)
-    icon:SetTexture('Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon')
-    if button.SetHighlightTexture then button:SetHighlightTexture('Interface\\Buttons\\ButtonHilight-Square', 'ADD') end
+    -- A red text button with the addon icon and name: every player must spot it at once (a 24 px icon alone was too
+    -- small to notice).
+    local button = CreateFrame('Button', nil, world, 'UIPanelButtonTemplate')
+    button:SetSize(140, 20)
+    button:SetText('|TInterface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon:14:14:0:0|t Gathered Forever')
     button:SetScript('OnClick', function(self) ns.Titan.MapMenu(self, world) end)
     button:SetScript('OnEnter', function(self)
         GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
