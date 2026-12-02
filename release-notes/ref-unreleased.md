@@ -2,6 +2,12 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear upgrades sorts by its column headers, 0.6.88
+
+### Added
+
+- The Gear upgrades list has the column headers Item, Gain and Buyout. A click sorts by that column with the rules of the other lists (a number column starts from the highest, a second click reverses it, an arrow marks the column) and the order is remembered. Buyout starts cheapest first; the status line names the order, such as most expensive first or biggest gain first.
+
 ## Gear upgrades shows when the list goes on, 0.6.87
 
 ### Changed

@@ -8,6 +8,7 @@ local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 -- character and the armor type from the worn item. Clicking a row opens the item in the Buy tab.
 -- The panel runs the full height of the Auction House; the list shows as many rows as fit (MAX_ROWS at most).
 local WIDTH, MAX_ROWS, ROW_HEIGHT, TOP, BOTTOM = 360, 40, 20, -96, 14
+local ROWS_TOP = TOP - 20
 local panel
 local results, itemCache, requested = {}, {}, {}
 local generation, pending, comparing, offset = 0, 0, false, 0
@@ -38,6 +39,32 @@ local function currentSnapshot()
     if snapshot and snapshot.slot == selectedSlot() then return snapshot end
 end
 
+-- Column order (ns.ColumnSort): 1 item name, 2 gain, 3 buyout; cheapest first until the player clicks a header.
+local ORDER = { { 'by name', 'by name, Z to A' }, { 'smallest gain first', 'biggest gain first' },
+    { 'cheapest first', 'most expensive first' } }
+
+local function valueOf(row, column)
+    if column == 1 then return (row.item.name or ''):lower() end
+    if column == 2 then return row.gain end
+    return row.price
+end
+
+local function tie(a, b)
+    if a.price ~= b.price then return a.price < b.price end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    return (a.item.link or '') < (b.item.link or '')
+end
+
+local function orderWords()
+    local state = panel and panel.sorter and panel.sorter.state
+    if not state then return ORDER[3][1] end
+    return ORDER[state.column][state.descending and 2 or 1]
+end
+
+local function sortResults()
+    if not (panel and panel.sorter and panel.sorter.Apply(results, valueOf, tie)) then table.sort(results, tie) end
+end
+
 local function status()
     local live = Live and Live.Status()
     if live then return Style.Label(live) end
@@ -51,10 +78,10 @@ local function status()
         text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.')
     elseif #results > panel.visible then
         text = Style.Range(offset + 1, math.min(#results, offset + panel.visible), #results, 'upgrades')
-            .. Style.Label(', cheapest first.')
+            .. Style.Label(', ' .. orderWords() .. '.')
     else
         text = Style.Value(#results) .. Style.Label(#results == 1 and ' upgrade' or ' upgrades')
-            .. Style.Label(', cheapest first.')
+            .. Style.Label(', ' .. orderWords() .. '.')
     end
     if pending > 0 then text = text .. Style.Label(' Some items are still loading.') end
     return text
@@ -110,7 +137,7 @@ end
 
 local function visibleRows()
     local height = panel.GetHeight and panel:GetHeight() or 0
-    local fit = math.floor((height + TOP - BOTTOM) / ROW_HEIGHT)
+    local fit = math.floor((height + ROWS_TOP - BOTTOM) / ROW_HEIGHT)
     return math.max(1, math.min(MAX_ROWS, fit))
 end
 
@@ -192,12 +219,8 @@ function Gear.Refresh()
             if deadline and debugprofilestop() >= deadline then break end
         end
         if index <= total then C_Timer.After(0, step); return end
-        table.sort(matches, function(a, b)
-            if a.price ~= b.price then return a.price < b.price end
-            if a.gain ~= b.gain then return a.gain > b.gain end
-            return (a.item.link or '') < (b.item.link or '')
-        end)
         results, pending, comparing = matches, unavailable, false
+        sortResults()
         check.upgrades, check.pending = #matches, unavailable
         saveCheck(check)
         showRows()
@@ -282,11 +305,19 @@ local function build(auction)
     panel.find:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, -40)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -72, WIDTH - 32)
+    local cells = { text(panel, 'GameFontNormalSmall', 16, TOP - 2, 150), text(panel, 'GameFontNormalSmall', 178, TOP - 2, 60),
+        text(panel, 'GameFontNormalSmall', 252, TOP - 2, 72, 'RIGHT') }
+    cells[1]:SetText(Style.Label('Item')); cells[2]:SetText(Style.Label('Gain')); cells[3]:SetText(Style.Label('Buyout'))
+    panel.sorter = ns.ColumnSort.Attach { parent = panel, cells = cells, kinds = { 'text', 'number', 'number' },
+        key = 'equipAssistant', default = { column = 3, descending = false },
+        onChange = function() sortResults(); offset = 0; showRows() end }
+    panel.headers = { name = panel.sorter.buttons[1], gain = panel.sorter.buttons[2], price = panel.sorter.buttons[3] }
+    for index, key in ipairs({ 'name', 'gain', 'price' }) do panel.headers[key].label = cells[index] end
     panel.rows = {}
     for index = 1, MAX_ROWS do
         local line = CreateFrame('Button', nil, panel)
         line:SetSize(WIDTH - 48, ROW_HEIGHT)
-        line:SetPoint('TOPLEFT', panel, 'TOPLEFT', 14, TOP - (index - 1) * ROW_HEIGHT)
+        line:SetPoint('TOPLEFT', panel, 'TOPLEFT', 14, ROWS_TOP - (index - 1) * ROW_HEIGHT)
         line:SetHighlightTexture('Interface\\QuestFrame\\UI-QuestTitleHighlight', 'ADD')
         line.name = text(line, 'GameFontHighlightSmall', 2, -4, 160)
         line.gain = text(line, 'GameFontHighlightSmall', 164, -4, 72)
@@ -308,7 +339,7 @@ local function build(auction)
         showRows()
     end, wheel)
     panel.scroll:ClearAllPoints()
-    panel.scroll:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, TOP)
+    panel.scroll:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, ROWS_TOP)
     panel.scroll:SetPoint('BOTTOMRIGHT', panel, 'BOTTOMRIGHT', -14, BOTTOM)
     panel.scroll:Hide()
     panel:SetScript('OnSizeChanged', showRows)

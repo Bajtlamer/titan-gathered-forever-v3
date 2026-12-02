@@ -113,6 +113,7 @@ print('Equip Assistant: eligible replacements, client item data and level, armor
 
 -- The small panel beside the Auction House: stat, slot, Find upgrades, and a short list of real upgrades.
 assert(loadfile('TitanGatheredForever/Style.lua'))('TitanGatheredForever', ns)
+assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
 ns.settings = {}
 ns.Economy = { Coin = function(copper) return 'coin' .. copper end }
 local printed, searchText, searches = {}, nil, 0
@@ -245,7 +246,7 @@ gear.LiveChanged(snapshot)
 drain()
 local shown = 0
 for _, line in ipairs(panel.rows) do if line:IsShown() then shown = shown + 1 end end
-assert(shown == math.floor((520 - 110) / 20), 'rows that fit: ' .. shown)
+assert(shown == math.floor((520 - 130) / 20), 'rows that fit below the headers: ' .. shown)
 -- More results than rows: a scrollbar shows and the status says which part is shown.
 assert(panel.scroll and panel.scroll:IsShown() and panel.scroll.max == 30 - shown, 'scrollbar for the rest')
 assert(plain(panel.status:GetText()):find('Showing 1-' .. shown .. ' of 30 upgrades', 1, true), plain(panel.status:GetText()))
@@ -258,6 +259,25 @@ snapshot.listings = saved
 gear.LiveChanged(snapshot)
 drain()
 assert(not panel.scroll:IsShown(), 'no scrollbar when everything fits')
+
+-- Headers sort the list with the shared column rules: Buyout cheapest first by default, a number column starts from
+-- the highest, a second click reverses, the order is saved.
+local headers = panel.headers
+assert(headers and headers.name and headers.gain and headers.price)
+assert(plain(headers.price.label:GetText()) == 'Buyout' and plain(headers.gain.label:GetText()) == 'Gain')
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10', 'cheapest first by default')
+headers.price:OnClick()
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +12', 'most expensive first')
+assert(plain(panel.status:GetText()):find('most expensive first', 1, true), plain(panel.status:GetText()))
+assert(ns.settings.columnSort.equipAssistant.column == 3 and ns.settings.columnSort.equipAssistant.descending == true)
+headers.price:OnClick()
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('cheapest first', 1, true))
+headers.gain:OnClick()
+assert(plain(panel.rows[1].gain:GetText()) == '+4 Agility' and plain(panel.status:GetText()):find('biggest gain first', 1, true))
+headers.name:OnClick()
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('by name', 1, true))
+headers.price:OnClick(); headers.price:OnClick()
+assert(plain(panel.status:GetText()):find('cheapest first', 1, true))
 
 -- A row opens its item in Buy.
 first:OnClick()

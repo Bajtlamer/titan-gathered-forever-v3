@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Titan Gathered Forever: Equip Assistant
 ## Notes: Optional gear upgrades panel for Titan Gathered Forever. Requires the Auction house module to search.
-## Version: 0.6.87
+## Version: 0.6.88
 ## IconTexture: Interface\AddOns\TitanGatheredForever_EquipAssistant\Artwork\AddonIcon
 ## Dependencies: TitanGatheredForever
 ## Category: Professions
