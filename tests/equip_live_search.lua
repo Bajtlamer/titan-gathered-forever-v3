@@ -2,8 +2,7 @@ local ns = { IsPublic = function(value) return value ~= 'secret' end }
 assert(loadfile('TitanGatheredForever_EquipAssistant/Gear.lua'))('EquipAssistant', ns)
 assert(loadfile('TitanGatheredForever_EquipAssistant/LiveSearch.lua'))('EquipAssistant', ns)
 local gear, live = ns.EquipAssistant, ns.EquipAssistant.Live
--- These checks cover the item group requests: suffix items whose built links this session has not confirmed.
-live.suffixTrust = false
+-- These checks cover the item group requests: without saved link checks (ns.db) every row needs one.
 local elapsed, timers, browseCount, detailCount, published = 0, {}, 0, 0, nil
 GetTime = function() return elapsed end
 time = function() return 1000 end

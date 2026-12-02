@@ -1,5 +1,5 @@
--- Search live reads plain items and verified suffix items from the browse rows, without one request per item group.
-local ns = { IsPublic = function(value) return value ~= 'secret' end, db = {} }
+-- Search live learns which bonus each browse row stands for and reads known rows without an item group request.
+local ns = { IsPublic = function(value) return value ~= 'secret' end }
 assert(loadfile('TitanGatheredForever_EquipAssistant/Gear.lua'))('EquipAssistant', ns)
 assert(loadfile('TitanGatheredForever_EquipAssistant/LiveSearch.lua'))('EquipAssistant', ns)
 local gear, live = ns.EquipAssistant, ns.EquipAssistant.Live
@@ -26,10 +26,17 @@ Enum = {
 local passed = 0
 local function test(name, fn) local ok, err = pcall(fn); if not ok then error(name .. ': ' .. tostring(err)) end; passed = passed + 1 end
 
-local rows, details, suffixStats
+-- bonusOf[itemID .. ':' .. suffix] is the bonus the server puts on a real listing; agility[bonus] its stat.
+local rows, details, bonusOf, agility, plainLink, builtWorks
+local function exactLink(key)
+    local bonus = bonusOf[key.itemID .. ':' .. key.itemSuffix]
+    if bonus then return '|cff1eff00|Hitem:' .. key.itemID .. '::::::::24:1488:::1:' .. bonus .. '::::::|h[Item]|h|r' end
+    return '|cffffffff|Hitem:' .. key.itemID .. '::::::::24:1488::::::::|h[Item]|h|r'
+end
 local function setup()
     elapsed, timers, published, details = 0, {}, nil, {}
     live.active, live.snapshot, live.continuation, live.autoContinue, live.retired, live.nextSend = nil, nil, nil, nil, nil, nil
+    bonusOf, agility, plainLink, builtWorks = {}, {}, true, true
     gear.Client.Equipped = function() return {[5] = { armor = 'Leather', stats = { agility = 8 } }} end
     gear.Client.Character = function() return { level = 30 } end
     gear.Client.EquipLocation = function() return 'INVTYPE_CHEST', 'Leather' end
@@ -37,10 +44,13 @@ local function setup()
     C_Item = {
         GetItemInfo = function() end,
         GetItemStats = function(link)
-            if link:find('^item:%d+::::::%d+') or link:find('^item:%d+:0:0:0:0:0:%d+') then
-                local suffix = tonumber(link:match('^item:%d+:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%d+)'))
-                return { ITEM_MOD_AGILITY_SHORT = suffixStats(suffix) }
+            local exact = link:find('|H', 1, true) ~= nil
+            local bonus = tonumber(link:match(':1:(%d+)'))
+            if bonus then
+                if not exact and not builtWorks then return { ITEM_MOD_AGILITY_SHORT = 0 } end
+                return { ITEM_MOD_AGILITY_SHORT = agility[bonus] }
             end
+            if not exact and not plainLink then return { ITEM_MOD_AGILITY_SHORT = 0 } end
             return { ITEM_MOD_AGILITY_SHORT = 1 }
         end,
     }
@@ -54,75 +64,87 @@ local function setup()
         SendSearchQuery = function(key) details[#details + 1] = key end,
         GetNumItemSearchResults = function() return 1 end,
         HasFullItemSearchResults = function() return true end,
-        GetItemSearchResultInfo = function(key)
-            return { itemLink = '|cff1eff00|Hitem:' .. key.itemID .. ':0:0:0:0:0:' .. key.itemSuffix .. ':0|h[Cloak]|h|r', buyoutAmount = 99 }
-        end,
+        GetItemSearchResultInfo = function(key) return { itemLink = exactLink(key), buyoutAmount = 99 } end,
     }
 end
-
-test('plain items come straight from the browse rows with their lowest price', function()
-    setup()
-    live.suffixTrust = nil
-    rows = { { itemKey = { itemID = 10, itemLevel = 25, itemSuffix = 0 }, minPrice = 500 },
-             { itemKey = { itemID = 11, itemLevel = 25, itemSuffix = 0 }, minPrice = 700 } }
+local function row(id, suffix, price) return { itemKey = { itemID = id, itemLevel = 25, itemSuffix = suffix }, minPrice = price } end
+-- Runs one search, answering every item group request; returns how many requests it sent.
+local function search()
     live.Start(5, 'agility', 'match')
-    runUntil(1)
+    runUntil(elapsed + 1)
     live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
-    runUntil(2)
-    assert(#details == 0, 'no item group request for plain items')
-    assert(not live.active and published and #published.listings == 2)
-    assert(published.listings[1].link == 'item:10' and published.listings[1].price == 500)
-    assert(published.listings[1].required == 20 and not published.more)
-end)
-
-test('the first suffix item is checked once and a match trusts built links for the session', function()
-    setup()
-    live.suffixTrust = nil
-    suffixStats = function(suffix) return suffix end
-    rows = { { itemKey = { itemID = 20, itemLevel = 25, itemSuffix = 7 }, minPrice = 300 },
-             { itemKey = { itemID = 20, itemLevel = 25, itemSuffix = 9 }, minPrice = 400 },
-             { itemKey = { itemID = 21, itemLevel = 25, itemSuffix = 5 }, minPrice = 450 } }
-    -- the real listing agrees with the built link
-    C_Item.GetItemStats = (function(built)
-        return function(link) if link:find('|H') then return { ITEM_MOD_AGILITY_SHORT = tonumber(link:match('item:%d+:0:0:0:0:0:(%d+)')) } end
-            return built(link) end
-    end)(C_Item.GetItemStats)
-    live.Start(5, 'agility', 'match')
-    runUntil(1)
-    live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
-    runUntil(2)
-    assert(#details == 1, 'exactly one item group request, got ' .. #details)
-    live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', details[1])
-    runUntil(3)
-    assert(live.suffixTrust == true)
-    assert(not live.active and published and #published.listings == 3, 'listings ' .. (published and #published.listings or 0))
-    local log = ns.db.equipAssistantLog
-    assert(log and log[#log].trust == true and log[#log].details == 1 and log[#log].direct == 2)
-end)
-
-test('a mismatch keeps the exact item group requests for suffix items', function()
-    setup()
-    live.suffixTrust = nil
-    suffixStats = function() return 0 end
-    rows = { { itemKey = { itemID = 30, itemLevel = 25, itemSuffix = 7 }, minPrice = 300 },
-             { itemKey = { itemID = 31, itemLevel = 25, itemSuffix = 8 }, minPrice = 400 },
-             { itemKey = { itemID = 32, itemLevel = 25, itemSuffix = 0 }, minPrice = 50 } }
-    C_Item.GetItemStats = function(link)
-        if link:find('|H') then return { ITEM_MOD_AGILITY_SHORT = 6 } end
-        return { ITEM_MOD_AGILITY_SHORT = 0 }
+    local answered = 0
+    for _ = 1, 50 do
+        runUntil(elapsed + 1)
+        if #details > answered then answered = answered + 1; live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', details[answered]) end
+        if not live.active and not live.autoContinue then break end
     end
-    live.Start(5, 'agility', 'match')
-    runUntil(1)
-    live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
-    runUntil(2)
-    live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', details[1])
-    runUntil(3)
-    assert(live.suffixTrust == false)
-    assert(#details == 2, 'the second suffix item needs its own request')
-    live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', details[2])
-    runUntil(4)
-    assert(not live.active and #published.listings == 3)
-    assert(ns.db.equipAssistantLog[#ns.db.equipAssistantLog].trust == false)
+    return #details
+end
+
+test('the first plain item is checked once and the rest come from the browse rows', function()
+    setup(); ns.db = {}
+    rows = { row(10, 0, 500), row(11, 0, 700), row(12, 0, 900) }
+    assert(search() == 1, 'one check request')
+    assert(ns.db.equipLinks.plain == true)
+    assert(#published.listings == 3)
+    details = {}
+    assert(search() == 0, 'the saved check needs no request next time')
 end)
 
-print('PASS ' .. passed .. ' Equip Assistant direct live search checks')
+test('plain items keep their requests when the built link reads different stats', function()
+    setup(); ns.db = {}; plainLink = false
+    rows = { row(10, 0, 500), row(11, 0, 700) }
+    assert(search() == 2)
+    assert(ns.db.equipLinks.plain == false and #published.listings == 2)
+end)
+
+test('a learned browse row is read without a request in the next search', function()
+    setup(); ns.db = {}
+    ns.db.equipLinks = { plain = true }
+    bonusOf['20:14306'] = 12726; agility[12726] = 5
+    rows = { row(20, 14306, 300) }
+    assert(search() == 1)
+    assert(ns.db.equipLinks.built == true, 'the built bonus link read the same stats')
+    assert(ns.db.equipLinks.keys['20:25:14306'] == '1:12726')
+    details = {}
+    assert(search() == 0, 'known row, no request')
+    local listing = published.listings[1]
+    assert(listing.price == 300, listing.price)
+    local list = {}
+    for value in (listing.link .. ':'):gmatch('([^:]*):') do list[#list + 1] = value end
+    assert(list[2] == '20' and list[14] == '1' and list[15] == '12726', 'bonus in the listing link position: ' .. listing.link)
+end)
+
+test('a suffix number shared by two items with the same bonus is trusted for a third item', function()
+    setup(); ns.db = { equipLinks = { plain = true } }
+    for id = 30, 32 do bonusOf[id .. ':500'] = 900 end
+    agility[900] = 7
+    rows = { row(30, 500, 100), row(31, 500, 200), row(32, 500, 300) }
+    assert(search() == 2, 'two requests: one to learn, one to confirm the suffix')
+    assert(ns.db.equipLinks.suffixes[500].state == 'verified')
+    assert(#published.listings == 3)
+end)
+
+test('a suffix number that means different bonuses is never shared', function()
+    setup(); ns.db = { equipLinks = { plain = true } }
+    bonusOf['40:600'] = 901; bonusOf['41:600'] = 902; bonusOf['42:600'] = 903
+    agility[901], agility[902], agility[903] = 3, 4, 5
+    rows = { row(40, 600, 100), row(41, 600, 200), row(42, 600, 300) }
+    assert(search() == 3)
+    assert(ns.db.equipLinks.suffixes[600].state == 'mixed')
+end)
+
+test('built bonus links that read other stats are never used', function()
+    setup(); ns.db = { equipLinks = { plain = true } }; builtWorks = false
+    bonusOf['50:700'] = 950; agility[950] = 6
+    rows = { row(50, 700, 100) }
+    assert(search() == 1)
+    assert(ns.db.equipLinks.built == false)
+    details = {}
+    assert(search() == 1, 'still a request next time')
+    local log = ns.db.equipAssistantLog
+    assert(log and log[#log].details == 1 and log[#log].built == false)
+end)
+
+print('PASS ' .. passed .. ' Equip Assistant learned live search checks')

@@ -2,6 +2,12 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear Upgrades Search live learns random item bonuses, 0.6.81
+
+### Changed
+
+- **Search live learns what it has seen.** The live check of 0.6.80 showed that WoW Forever gives a random item (such as of the Monkey) its stats through a bonus ID in the listing link, not through the suffix number of the browse row, so a link built from the row read 0 Agility where the listing had 5. Every listing the search opens now teaches which bonus its row stands for, and the pairs are saved: a row seen before is read straight from the browse list with its lowest buyout. A suffix number is shared with other items only after a second item showed the same bonus; one seen with different bonuses is never shared. Before any of this is used, the stats of a built bonus link are compared once with the listing, and the stats of a plain item's base link once with its listing; a row without a checked link keeps its item group request, so no result rests on a guess. Searches get faster the more you search. equipAssistantLog records the checks, the rows known and the requests sent.
+
 ## Gear Upgrades Search live reads the browse list, 0.6.80
 
 ### Changed

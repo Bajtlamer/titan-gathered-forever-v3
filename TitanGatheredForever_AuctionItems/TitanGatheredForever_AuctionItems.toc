@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Titan Gathered Forever: Auction house
 ## Notes: Optional auction house module for Titan Gathered Forever: price scans, the Sell tab undercut, posting history, auction sales and the Auction items catalogue.
-## Version: 0.6.80
+## Version: 0.6.81
 ## IconTexture: Interface\AddOns\TitanGatheredForever_AuctionItems\Artwork\AddonIcon
 ## Dependencies: TitanGatheredForever
 ## Category: Professions

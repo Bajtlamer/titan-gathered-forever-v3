@@ -66,12 +66,49 @@ function Live.Query(slot, wantedArmor)
     }
 end
 
--- A browse row names the item and its random suffix. Plain items have fixed stats, so a link built from the row reads
--- the same stats as the listing. A suffix item is trusted the same way only after one exact listing confirmed it in
--- this session (Live.suffixTrust): until then, and when the check disagrees, suffix items keep the item group request.
-local function builtLink(key)
-    if key.itemSuffix == 0 then return 'item:' .. key.itemID end
-    return 'item:' .. key.itemID .. '::::::' .. key.itemSuffix
+-- A browse row names the item, its item level and a suffix number, but on WoW Forever the stats of a random item come
+-- from a bonus ID in the listing link (item:7415::::::::24:1488:::1:12726), which the row does not carry. Every exact
+-- listing therefore teaches which bonus a row stands for, and the pairs are saved in ns.db.equipLinks:
+--   keys[itemID:itemLevel:suffix] = bonus list: that exact row, read without a request from then on;
+--   suffixes[suffix] = { bonus, from, state }: shared with other items only once a second item showed the same bonus
+--     ('verified'); a suffix seen with different bonuses is 'mixed' and never shared;
+--   built: whether a link built from a bonus reads the same stats as the listing (checked once, before any use);
+--   plain: whether a plain item's base link reads the same stats as its listing (checked once).
+-- A row without a known, checked link keeps its item group request, so no result rests on a guess.
+local function links()
+    local db = ns.db
+    if type(db) ~= 'table' then return end
+    local saved = db.equipLinks
+    if type(saved) ~= 'table' then saved = {}; db.equipLinks = saved end
+    if type(saved.keys) ~= 'table' then saved.keys = {} end
+    if type(saved.suffixes) ~= 'table' then saved.suffixes = {} end
+    return saved
+end
+
+local function fields(link)
+    local variant = Gear.Variant(link)
+    if not variant then return end
+    local list = {}
+    for value in (variant .. ':'):gmatch('([^:]*):') do list[#list + 1] = value end
+    return list
+end
+
+-- The bonus part of a listing link ("1:12726"), '' when it has none, nil when the link cannot be read.
+local function bonusOf(link)
+    local list = fields(link)
+    if not list then return end
+    local count = tonumber(list[14] or '') or 0
+    if count == 0 then return '' end
+    local bonus = { tostring(count) }
+    for index = 15, 14 + count do
+        if not tonumber(list[index] or '') then return end
+        bonus[#bonus + 1] = list[index]
+    end
+    return table.concat(bonus, ':')
+end
+
+local function bonusLink(itemID, bonus)
+    return 'item:' .. itemID .. '::::::::::::' .. bonus
 end
 
 local function readStats(link)
@@ -91,8 +128,51 @@ local function sameStats(a, b)
     return true
 end
 
-local function direct(key)
-    return key.price ~= math.huge and (key.itemKey.itemSuffix == 0 or Live.suffixTrust == true)
+-- The link to read a browse row with, or nil when the row needs its item group request.
+local function directLink(key)
+    if key.price == math.huge then return end
+    local saved = links()
+    if not saved then return end
+    local itemKey = key.itemKey
+    if itemKey.itemSuffix == 0 then
+        if saved.plain == true then return 'item:' .. itemKey.itemID end
+        return
+    end
+    if saved.built ~= true then return end
+    local known = saved.keys[key.id]
+    if type(known) == 'string' and known ~= '' then return bonusLink(itemKey.itemID, known) end
+    local shared = saved.suffixes[itemKey.itemSuffix]
+    if type(shared) == 'table' and shared.state == 'verified' then return bonusLink(itemKey.itemID, shared.bonus) end
+end
+
+-- What one exact listing teaches about its row.
+local function learn(job, key, link)
+    local saved = links()
+    if not saved then return end
+    local itemKey = key.itemKey
+    local exact = readStats(link)
+    if itemKey.itemSuffix == 0 then
+        if saved.plain == nil and exact then
+            local base = readStats('item:' .. itemKey.itemID)
+            if base then saved.plain = sameStats(exact, base); job.checks = job.checks + 1 end
+        end
+        return
+    end
+    local bonus = bonusOf(link)
+    if not bonus or bonus == '' then return end
+    if saved.built == nil and exact then
+        local built = readStats(bonusLink(itemKey.itemID, bonus))
+        if built then saved.built = sameStats(exact, built); job.checks = job.checks + 1 end
+    end
+    saved.keys[key.id] = bonus
+    local shared = saved.suffixes[itemKey.itemSuffix]
+    if type(shared) ~= 'table' then
+        saved.suffixes[itemKey.itemSuffix] = { bonus = bonus, from = itemKey.itemID, state = 'learned' }
+    elseif shared.state ~= 'mixed' and shared.bonus ~= bonus then
+        shared.state = 'mixed'
+    elseif shared.state == 'learned' and shared.from ~= itemKey.itemID then
+        shared.state = 'verified'
+    end
 end
 
 local function record(job)
@@ -100,10 +180,15 @@ local function record(job)
     if type(db) ~= 'table' then return end
     if type(db.equipAssistantLog) ~= 'table' then db.equipAssistantLog = {} end
     local log = db.equipAssistantLog
-    local stats = job.snapshot.diagnostics
+    local stats, saved = job.snapshot.diagnostics, links() or {}
+    local known, verified, mixed = 0, 0, 0
+    for _ in pairs(saved.keys or {}) do known = known + 1 end
+    for _, shared in pairs(saved.suffixes or {}) do
+        if shared.state == 'verified' then verified = verified + 1 elseif shared.state == 'mixed' then mixed = mixed + 1 end
+    end
     log[#log + 1] = { at = time(), slot = job.slot, stat = job.stat, browse = stats.browse, groups = #job.keys,
         direct = job.direct, details = job.details, timeouts = stats.timeouts, variants = #job.snapshot.listings,
-        trust = Live.suffixTrust, check = Live.suffixCheck }
+        plain = saved.plain, built = saved.built, knownRows = known, sharedSuffixes = verified, mixedSuffixes = mixed }
     while #log > 12 do table.remove(log, 1) end
 end
 
@@ -197,12 +282,13 @@ nextKey = function(job)
     while true do
         local key = job.keys[job.index + 1]
         if not key then complete(job); return end
-        if direct(key) then
+        local link = directLink(key)
+        if link then
             job.index = job.index + 1
             job.direct = job.direct + 1
             local stats = job.snapshot.diagnostics
             stats.checked = stats.checked + 1
-            Gear.AddListing(job.snapshot, key.itemKey.itemID, builtLink(key.itemKey), key.price, key.required)
+            Gear.AddListing(job.snapshot, key.itemKey.itemID, link, key.price, key.required)
         else
             if job.details >= job.detailLimit then complete(job); return end
             job.index = job.index + 1
@@ -320,20 +406,14 @@ local function receiveDetail(job, itemKey)
     local stats = job.snapshot.diagnostics
     stats.checked, stats.listings = stats.checked + 1, stats.listings + count
     if not full then job.snapshot.partial = true end
+    local learned
     for index = 1, count do
         local listing = C_AuctionHouse.GetItemSearchResultInfo(key.itemKey, index)
         if not public(listing, 'table') or not ns.IsPublic(listing.buyoutAmount) then
             job.snapshot.partial = true
         elseif public(listing.buyoutAmount, 'number') and listing.buyoutAmount > 0 then
             if public(listing.itemLink, 'string') and Gear.Variant(listing.itemLink) then
-                if Live.suffixTrust == nil and key.itemKey.itemSuffix ~= 0 then
-                    local exact, built = readStats(listing.itemLink), readStats(builtLink(key.itemKey))
-                    if exact and built then
-                        Live.suffixTrust = sameStats(exact, built)
-                        Live.suffixCheck = { itemID = key.itemKey.itemID, suffix = key.itemKey.itemSuffix,
-                            link = Gear.Variant(listing.itemLink), exact = exact[job.stat], built = built[job.stat] }
-                    end
-                end
+                if not learned then learned = true; learn(job, key, listing.itemLink) end
                 Gear.AddListing(job.snapshot, key.itemKey.itemID, listing.itemLink, listing.buyoutAmount, key.required)
             else
                 job.snapshot.missingLinks = job.snapshot.missingLinks + 1
@@ -370,7 +450,7 @@ function Live.Start(slot, stat, armorChoice)
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, equipped = equipped, wantedArmor = wantedArmor,
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0,
-        direct = 0, details = 0, detailLimit = MAX_KEYS }
+        direct = 0, details = 0, checks = 0, detailLimit = MAX_KEYS }
     Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
