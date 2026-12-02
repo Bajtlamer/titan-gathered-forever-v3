@@ -17,6 +17,11 @@ assert(not gear.Evaluate(head, {[1] = head}, character, 'agility'))
 assert(not gear.Evaluate(better, {[1] = head}, character, 'agility', 10))
 assert(not gear.Evaluate(better, {}, character, 'agility'))
 
+local zeroAgility = item('INVTYPE_HEAD', 0, 40)
+assert(not gear.Evaluate(zeroAgility, {[1] = head}, character, 'agility'))
+assert(not gear.Evaluate(zeroAgility, {[1] = item('INVTYPE_HEAD', -5, 0)}, character, 'agility'))
+assert(gear.Evaluate(zeroAgility, {[1] = head}, character, 'stamina').gain == 36)
+
 -- Respect the stricter level reported by the auction group or the exact item.
 assert(not gear.Evaluate(better, {[1] = head}, character, 'agility', 1, 500, 31))
 assert(gear.Evaluate(better, {[1] = head}, character, 'agility', 1, 500, 30).required == 30)
@@ -206,6 +211,7 @@ assert(gear.button:IsShown())
 gear.button:OnClick()
 while #queue > 0 do table.remove(queue, 1)() end
 assert(window.spec.standalone and #window.results == 2 and window.results[1].gain == 4)
+assert(window.Current().cells(window.results[1])[5]:find('8 to 12 Agility', 1, true))
 window.spec.filters[2].set(1)
 window.window.liveButton:OnClick()
 assert(liveSlot == 1 and liveStat == 'agility' and liveArmor == 'match')

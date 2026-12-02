@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear Upgrades selected stat and live coverage, 0.6.79
+
+- Continue the live search through the returned item groups, publishing matches as each batch finishes.
+- Prioritize verified likely upgrades from sample links or plain base items and confirm all results using their exact auction links.
+- Require a positive selected-stat bonus and show its name next to the comparison. The native Buy pane continues to show the underlying category search.
+
 ## Gear Upgrades armor and buyout filters, 0.6.78
 
 - Match equipped armor type by default, with choices for Cloth, Leather, Mail, Plate and any usable type. Apply armor type and character level before comparing the chosen stat.

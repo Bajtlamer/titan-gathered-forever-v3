@@ -155,7 +155,8 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                 local delta, gain, before, after = {}, nil, nil, nil
                 if stat then
                     gain, before, after = compare(stat, candidate, current, extra, delta)
-                    if gain == nil then unknown = true end
+                    if gain == nil then unknown = true
+                    elseif after <= 0 then gain = nil end
                 else
                     local total, valid = 0, true
                     for _, tracked in ipairs(Gear.stats) do

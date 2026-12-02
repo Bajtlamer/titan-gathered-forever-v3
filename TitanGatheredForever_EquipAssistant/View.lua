@@ -30,7 +30,12 @@ end
 
 local function formattedGains(row)
     if row.stat then
-        return Style.Value(row.before .. ' to ' .. row.after) .. ' ' .. Style.Text(Style.green, '+' .. row.gain)
+        for _, stat in ipairs(Gear.stats) do
+            if stat.value == row.stat then
+                return Style.Value(row.before .. ' to ' .. row.after .. ' ' .. stat.label)
+                    .. ' ' .. Style.Text(Style.green, '+' .. row.gain)
+            end
+        end
     end
     local parts = {}
     for _, stat in ipairs(Gear.stats) do
@@ -153,9 +158,9 @@ function Gear.RefreshStatus()
     if view and view.window and view.window:IsShown() then
         view.window.footer:SetText(footer())
         local button = view.window.liveButton
-        if button then button:SetText(Live.active and 'Cancel search' or 'Search live') end
+        if button then button:SetText((Live.active or Live.autoContinue) and 'Cancel search' or 'Search live') end
         local more = view.window.moreButton
-        if more then more:SetShown(view.mode == 'stat' and Live.CanContinue(selectedSlot, selectedStat(), selectedArmor()) == true) end
+        if more then more:SetShown(view.mode == 'stat' and not Live.autoContinue and Live.CanContinue(selectedSlot, selectedStat(), selectedArmor()) == true) end
     end
 end
 
@@ -182,7 +187,7 @@ local function openListing(row)
         ns.Print(Style.Label('The Auction House is busy. Try again in a moment.'))
         return
     end
-    if Live and Live.active then Live.Cancel() end
+    if Live and (Live.active or Live.autoContinue) then Live.Cancel() end
     auction:SetDisplayMode(mode)
     local categories = auction.GetCategoriesList and auction:GetCategoriesList()
     if categories and categories.SetSelectedCategory then categories:SetSelectedCategory(nil) end
@@ -248,7 +253,8 @@ local function mode(value, label, note)
                 current.empty = 'No item groups match this slot and character level.'
             elseif snapshot.diagnostics and snapshot.diagnostics.variants == 0 then
                 current.empty = 'The Auction House returned no readable buyout links for this search.'
-            elseif pending > 0 or snapshot.partial or snapshot.more then current.empty = 'No confirmed upgrades in the readable listings.'
+            elseif snapshot.more then current.empty = 'No confirmed upgrades in the listings checked so far.'
+            elseif pending > 0 or snapshot.partial then current.empty = 'No confirmed upgrades in the readable listings.'
             else current.empty = 'No upgrades match the current filters.' end
             return results
         end,
@@ -306,7 +312,7 @@ function Gear.Open()
         button:SetSize(135, 22)
         button:SetPoint('TOPRIGHT', view.window, 'TOPRIGHT', -20, -35)
         button:SetScript('OnClick', function()
-            if Live.active then Live.Cancel('Live search cancelled.'); return end
+            if Live.active or Live.autoContinue then Live.Cancel('Live search cancelled.'); return end
             if view.mode ~= 'stat' or not selectedSlot then
                 Live.Cancel('Choose One stat and a specific slot to search live.')
                 return
@@ -321,7 +327,7 @@ function Gear.Open()
         more:SetPoint('RIGHT', button, 'LEFT', -8, 0)
         more:SetText('Search more')
         more:SetScript('OnClick', function() Live.More(selectedSlot, selectedStat(), selectedArmor()) end)
-        view.window:HookScript('OnHide', function() if Live.active then Live.Cancel() end end)
+        view.window:HookScript('OnHide', function() if Live.active or Live.autoContinue then Live.Cancel() end end)
     end
     Gear.Refresh()
     Gear.RefreshStatus()
@@ -359,12 +365,12 @@ local function attach()
             hooksecurefunc(auction, 'SetDisplayMode', function()
                 local buy = onBuyTab(auction)
                 button:SetShown(buy)
-                if not buy and Live and Live.active then Live.Cancel() end
+                if not buy and Live and (Live.active or Live.autoContinue) then Live.Cancel() end
             end)
             for _, method in ipairs({ 'SendBrowseQueryInternal', 'QueryItem', 'QueryAll' }) do
                 if auction[method] then
                     hooksecurefunc(auction, method, function()
-                        if Live and Live.active then Live.Cancel('Live search stopped when you used the native Auction House.') end
+                        if Live and (Live.active or Live.autoContinue) then Live.Cancel('Live search stopped when you used the native Auction House.') end
                     end)
                 end
             end

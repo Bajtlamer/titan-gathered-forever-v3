@@ -76,7 +76,7 @@ function Live.Cancel(message)
         local key = job.keys[job.index]
         Live.retired = { phase = job.phase, key = key and key.id, untilTime = GetTime() + WAIT_LIMIT }
     end
-    Live.active = nil
+    Live.active, Live.autoContinue = nil, nil
     Live.message = message
     changed()
 end
@@ -92,7 +92,13 @@ local function complete(job)
     job.snapshot.byVariant, job.snapshot.equipment = nil, nil
     Live.continuation = job.snapshot.more and job or nil
     Live.snapshot = job.snapshot
+    Live.autoContinue = job.snapshot.more and job.consecutiveTimeouts < 3 and job or nil
     changed(Live.snapshot)
+    if Live.autoContinue then
+        C_Timer.After(0.25, function()
+            if Live.autoContinue == job then Live.More(job.slot, job.stat, job.snapshot.armorChoice) end
+        end)
+    end
 end
 
 local nextKey, prepareKeys
@@ -174,7 +180,13 @@ prepareKeys = function(job, full)
                     local priority = 1
                     -- Sample links can prioritize requests, but only actual listing links supply results.
                     local linkOK, link = pcall(C_AuctionHouse.GetItemKeySampleLink, key)
-                    if linkOK and public(link, 'string') then
+                    if (not linkOK or not public(link, 'string')) and key.itemSuffix == 0 then
+                        -- Sample data is often cold until a detail query. A plain item can use its base link to
+                        -- set the request order. The exact auction hyperlink still supplies the final stats.
+                        local infoOK, _, baseLink = pcall(C_Item and C_Item.GetItemInfo, key.itemID)
+                        if infoOK then link = baseLink end
+                    end
+                    if public(link, 'string') then
                         local statOK, values = pcall(C_Item and C_Item.GetItemStats, link)
                         local before = job.equipped[job.slot].stats[job.stat]
                         if statOK and public(values, 'table') and before ~= nil then
@@ -296,7 +308,7 @@ function Live.Start(slot, stat, armorChoice)
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, equipped = equipped, wantedArmor = wantedArmor,
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
-    Live.active, Live.message, Live.continuation = job, nil, nil
+    Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
 end
@@ -329,7 +341,7 @@ function Live.More(slot, stat, armorChoice)
     end
     job.snapshot, job.consecutiveTimeouts = snapshot, 0
     job.limit = math.min(#job.keys, job.index + MAX_KEYS)
-    Live.active, Live.message, Live.continuation = job, nil, nil
+    Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
     nextKey(job)
 end
 
@@ -355,10 +367,13 @@ function Live.OnEvent(event, itemKey)
         Live.retired = nil
         return
     end
+    if event == 'AUCTION_HOUSE_CLOSED' then
+        Live.Cancel()
+        return
+    end
     local job = Live.active
     if not job then return end
-    if event == 'AUCTION_HOUSE_CLOSED' then Live.Cancel()
-    elseif (job.phase == 'browse' or job.phase == 'browsePage') and browseResponse then
+    if (job.phase == 'browse' or job.phase == 'browsePage') and browseResponse then
         if event == 'AUCTION_HOUSE_BROWSE_FAILURE' then
             job.phase = nil
             Live.Cancel('Live browse failed. Try Search live again.')

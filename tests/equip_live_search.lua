@@ -155,8 +155,10 @@ fullBrowse = true
 C_AuctionHouse.GetBrowseResults = function() return family end
 C_AuctionHouse.GetItemKeySampleLink = function() end
 C_AuctionHouse.GetItemKeyRequiredLevel = function() return 24 end
-local sentKey
-C_AuctionHouse.SendSearchQuery = function(key) sentKey = key end
+C_Item.GetItemInfo = function(id) return 'Shoulders', 'item:' .. id end
+C_Item.GetItemStats = function(link) return { ITEM_MOD_AGILITY_SHORT = link == 'item:126' and 15 or 2 } end
+local sentKey, firstSentID
+C_AuctionHouse.SendSearchQuery = function(key) sentKey = key; firstSentID = firstSentID or key.itemID end
 C_AuctionHouse.GetNumItemSearchResults = function() return 1 end
 C_AuctionHouse.HasFullItemSearchResults = function() return true end
 C_AuctionHouse.GetItemSearchResultInfo = function(key) return {
@@ -176,10 +178,9 @@ runUntil(48)
 live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
 answerDetails(24)
 local firstBatch = live.snapshot
-assert(not live.active and firstBatch.more and #firstBatch.listings == 24)
+assert(firstSentID == 126, 'A plain item with a known stat gain must be checked before cheaper nonmatches')
+assert(not live.active and live.autoContinue and firstBatch.more and #firstBatch.listings == 24)
 assert(live.CanContinue(5, 'agility', 'match') and not live.CanContinue(5, 'stamina', 'match'))
-live.More(5, 'agility', 'match')
-assert(live.snapshot == firstBatch and #firstBatch.listings == 24)
 answerDetails(2)
 assert(not live.active and not live.snapshot.more and #live.snapshot.listings == 26 and #firstBatch.listings == 24)
 print('Equip Assistant live search: slot filters, throttle, paging, variants, partial results and cancellation passed.')
