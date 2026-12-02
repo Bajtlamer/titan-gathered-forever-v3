@@ -2,7 +2,11 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## PvP deaths count after a relog, 0.6.71
 
+### Fixed
+
+- **PvP deaths missing.** Only the first death to another player was counted; later ones were dropped. Every death got a session number (1, 2, 3...) and the numbers were saved to stop counting one death twice, but the numbers start again at 1 after every login or /reload, so each new death looked like one already counted. The guard now lives only for the session and the saved numbers are removed. Honorable kills had the same flaw with chat line numbers and are fixed the same way. Deaths missed before 0.6.71 cannot be recovered: the Journal keeps the killer's name but not whether it was a player.
 
 ## Gear Upgrades selected stat and live coverage, 0.6.79
 

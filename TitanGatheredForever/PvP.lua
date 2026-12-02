@@ -53,14 +53,17 @@ end
 local function newStats(character,at)
     return {name=character,coverageBegan=at,worldKills=0,worldHonorEstimate=0,battlegroundKills=0,battlegroundHonorEstimate=0,
         arenaKills=0,arenaHonorEstimate=0,
-        deaths={world=0,battleground=0,arena=0},recent={},order={}}
+        deaths={world=0,battleground=0,arena=0}}
 end
 function PvP.New(saved,api)
     if type(saved)~='table'then saved={}end
     if not saved.schema then saved.schema=1 end
     if saved.schema==1 and type(saved.characters)~='table'then saved.characters={}end
-    local self=setmetatable({saved=saved,api=api},PvP)
-    if saved.schema==1 then self:CharacterStats(api.Character())end
+    local self=setmetatable({saved=saved,api=api,recent={}},PvP)
+    if saved.schema==1 then
+        for _,stats in pairs(saved.characters)do if type(stats)=='table'then stats.recent=nil;stats.order=nil end end
+        self:CharacterStats(api.Character())
+    end
     return self
 end
 function PvP:CharacterStats(character)
@@ -79,15 +82,18 @@ function PvP:CharacterStats(character)
     stats.arenaHonorEstimate=type(stats.arenaHonorEstimate)=='number'and stats.arenaHonorEstimate or 0
     if type(stats.deaths)~='table'then stats.deaths={}end
     for _,key in pairs(contexts)do if type(stats.deaths[key])~='number'then stats.deaths[key]=0 end end
-    if type(stats.recent)~='table'then stats.recent={}end
-    if type(stats.order)~='table'then stats.order={}end
+    -- Death numbers and chat line numbers restart every session, so a saved guard rejected new events after a relog.
+    stats.recent=nil;stats.order=nil
     return stats
 end
-local function seen(stats,token)
+-- Guards one session against the same event delivered twice; never saved.
+local function seen(self,character,token)
     if type(token)~='string'or token==''then return false end
-    if stats.recent[token]then return true end
-    stats.recent[token]=true;stats.order[#stats.order+1]=token
-    if #stats.order>128 then stats.recent[table.remove(stats.order,1)]=nil end
+    local guard=self.recent[character]
+    if not guard then guard={tokens={},order={}};self.recent[character]=guard end
+    if guard.tokens[token]then return true end
+    guard.tokens[token]=true;guard.order[#guard.order+1]=token
+    if #guard.order>128 then guard.tokens[table.remove(guard.order,1)]=nil end
     return false
 end
 function PvP:HonorMessage(message,location)
@@ -96,7 +102,7 @@ function PvP:HonorMessage(message,location)
     local field=location.context=='none' and 'world' or location.context=='pvp' and 'battleground' or location.context=='arena' and 'arena'
     if not field then return end
     local character=self.api.Character();local stats=self:CharacterStats(character)
-    if not stats or seen(stats,location.eventToken)then return end
+    if not stats or seen(self,character,location.eventToken)then return end
     local killsKey=field..'Kills';local honorKey=field..'HonorEstimate'
     stats[killsKey]=stats[killsKey]+1;stats[honorKey]=stats[honorKey]+amount
     stats.lastHonorKill=self.api.Timestamp()
@@ -110,8 +116,9 @@ function PvP:Death(eventData,context)
     if self.saved.schema~=1 or type(eventData)~='table'or eventData.playerCaused~=true
         or type(eventData.killer)~='string'or eventData.killer==''then return false end
     local key=contexts[context];if not key then return false end
-    local stats=self:CharacterStats(self.api.Character());if not stats then return false end
-    if seen(stats,eventData.eventToken)then return false end
+    local character=self.api.Character()
+    local stats=self:CharacterStats(character);if not stats then return false end
+    if seen(self,character,eventData.eventToken)then return false end
     stats.deaths[key]=stats.deaths[key]+1;stats.lastDeath=self.api.Timestamp()
     if self.api.Changed then self.api.Changed()end
     return true

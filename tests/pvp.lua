@@ -30,6 +30,33 @@ test('death recap counts hostile player killing blows and rejects creatures or n
  eq(p:DeathRecap({{sourceName='Enemy',sourceFlags=0x00000040+0x00000400,overkill=5}},'pvp','d4'),true)
  local row=p:Snapshot('a');eq(row.deaths.world,1);eq(row.deaths.battleground,1);eq(row.deaths.total,2)
 end)
+test('a death after a relog counts although the session reused an earlier death number',function()
+ local saved={}
+ local playerFlags=0x00000040+0x00000400
+ local recap={{{sourceName='Enemy',sourceFlags=playerFlags,overkill=3}}}
+ local first=fixture(saved)
+ assert(first:DeathRecap(recap,'none','1'))
+ eq(first:DeathRecap(recap,'none','1'),false)
+ local second=fixture(saved)
+ assert(second:DeathRecap(recap,'none','1'))
+ assert(second:DeathRecap(recap,'none','2'))
+ eq(second:Snapshot('a').deaths.world,3)
+end)
+test('an honorable kill after a relog counts although the chat line number repeats',function()
+ local saved={}
+ local spot={mapID=141,x=.4,y=.6,context='none',eventToken='7'}
+ local message='Enemy dies, honorable kill Rank: Private (Estimated Honor Points: 42)'
+ local first=fixture(saved)
+ assert(first:HonorMessage(message,spot))
+ eq(first:HonorMessage(message,spot),nil)
+ assert(fixture(saved):HonorMessage(message,spot))
+ eq(fixture(saved):Snapshot('a').worldKills,2)
+end)
+test('saved duplicate guards from older versions are dropped',function()
+ local saved={schema=1,characters={a={deaths={world=1,battleground=0,arena=0},recent={['1']=true},order={'1'}}}}
+ fixture(saved)
+ eq(saved.characters.a.recent,nil);eq(saved.characters.a.order,nil)
+end)
 test('outdoor honor receipt counts an eligible assist and preserves its location',function()
  local p,s=fixture()
  local accepted=p:HonorMessage('Enemy dies, honorable kill Rank: Private (Estimated Honor Points: 42)',
