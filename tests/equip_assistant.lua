@@ -124,8 +124,10 @@ C_Timer = { After = function(_, callback) queue[#queue + 1] = callback end }
 local function drain() while #queue > 0 do table.remove(queue, 1)() end end
 local function plain(text) return ((text or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''):gsub('|T.-|t', '')) end
 local function frame()
-    local self = { events = {}, hidden = false }
-    function self:SetPoint(...) self.point = {...} end
+    local self = { events = {}, hidden = false, points = {} }
+    function self:SetPoint(...) self.point = {...}; self.points = self.points or {}; self.points[#self.points + 1] = {...} end
+    function self:ClearAllPoints() self.points = {} end
+    function self:GetHeight() return rawget(self, 'height') or 520 end
     function self:SetText(text) self.text = text end
     function self:GetText() return self.text end
     function self:SetFrameLevel(level) self.level = level end
@@ -179,13 +181,17 @@ gear.frame:OnEvent('AUCTION_HOUSE_SHOW')
 assert(gear.button and gear.button.parent == AuctionHouseFrame and gear.button:IsShown())
 AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Sell)
 assert(not gear.button:IsShown(), 'the button belongs to Buy')
+AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.ItemBuy)
+assert(not gear.button:IsShown(), 'the listings of one item keep their own Buyout button free')
 AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
 
 -- The button opens one small panel docked to the right of the Auction House.
 gear.button:OnClick()
 local panel = gear.panel
 assert(panel and panel:IsShown())
-assert(panel.point[1] == 'TOPLEFT' and panel.point[2] == AuctionHouseFrame and panel.point[3] == 'TOPRIGHT')
+local top, bottom = panel.points[1], panel.points[2]
+assert(top[1] == 'TOPLEFT' and top[2] == AuctionHouseFrame and top[3] == 'TOPRIGHT', 'docked to the right')
+assert(bottom and bottom[1] == 'BOTTOMLEFT' and bottom[2] == AuctionHouseFrame and bottom[3] == 'BOTTOMRIGHT', 'full height')
 assert(panel.width and panel.width <= 380, 'small panel')
 assert(not rawget(panel, 'modes') and not rawget(panel, 'armor') and not rawget(panel, 'more'), 'no modes, armor choice or Search more')
 -- Only real slots: a live search needs one.
@@ -217,6 +223,25 @@ assert(first.price:GetText() == 'coin300')
 assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+4 Agility')
 assert(panel.rows[3]:IsShown() == false, 'the weaker item is not an upgrade')
 assert(plain(panel.status:GetText()):find('2 upgrades', 1, true), plain(panel.status:GetText()))
+
+-- The list fills the height of the Auction House.
+panel.height = 520
+local many = {}
+for index = 1, 30 do
+    local link = 'item:9' .. index
+    items[link] = upgrade(9 + index, link)
+    many[index] = { itemID = 900 + index, link = link, variant = link, price = 1000 + index }
+end
+local saved = snapshot.listings
+snapshot.listings = many
+gear.LiveChanged(snapshot)
+drain()
+local shown = 0
+for _, line in ipairs(panel.rows) do if line:IsShown() then shown = shown + 1 end end
+assert(shown == math.floor((520 - 110) / 20), 'rows that fit: ' .. shown)
+snapshot.listings = saved
+gear.LiveChanged(snapshot)
+drain()
 
 -- A row opens its item in Buy.
 first:OnClick()

@@ -2,6 +2,16 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear upgrades leaves the Buyout button free, 0.6.86
+
+### Fixed
+
+- **Buyout button covered.** On the listings of one item the Gear upgrades button sat over the game's Buyout button in the bottom right corner, so an upgrade could not be bought. The button now shows on the Buy list only; the panel stays open beside the listings.
+
+### Changed
+
+- The Gear upgrades panel runs the full height of the Auction House and shows as many rows as fit (about 20 instead of 12).
+
 ## Gear upgrades finds items you can wear, 0.6.85
 
 ### Fixed

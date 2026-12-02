@@ -6,7 +6,8 @@ local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 -- presses Find upgrades; the live search reads that slot (LiveSearch.lua) and the panel lists every item the
 -- character can wear now with more of that stat than the worn one, cheapest first. The level comes from the
 -- character and the armor type from the worn item. Clicking a row opens the item in the Buy tab.
-local WIDTH, ROWS, ROW_HEIGHT, TOP = 360, 12, 20, -96
+-- The panel runs the full height of the Auction House; the list shows as many rows as fit (MAX_ROWS at most).
+local WIDTH, MAX_ROWS, ROW_HEIGHT, TOP, BOTTOM = 360, 40, 20, -96, 14
 local panel
 local results, itemCache, requested = {}, {}, {}
 local generation, pending, comparing, offset = 0, 0, false, 0
@@ -104,13 +105,20 @@ local function openListing(row)
     end
 end
 
+local function visibleRows()
+    local height = panel.GetHeight and panel:GetHeight() or 0
+    local fit = math.floor((height + TOP - BOTTOM) / ROW_HEIGHT)
+    return math.max(1, math.min(MAX_ROWS, fit))
+end
+
 local function showRows()
     if not panel then return end
+    local rows = visibleRows()
     panel.status:SetText(status())
     if panel.find then panel.find:SetText((Live and (Live.active or Live.autoContinue)) and 'Stop' or 'Find upgrades') end
-    offset = math.max(0, math.min(offset, #results - ROWS))
+    offset = math.max(0, math.min(offset, #results - rows))
     for index, line in ipairs(panel.rows) do
-        local row = results[index + offset]
+        local row = index <= rows and results[index + offset] or nil
         line.row = row
         if row then
             line.name:SetText(row.item.link and row.item.link:match('^|c%x+') and (row.item.link:match('^(|c%x+)') .. row.item.name .. '|r')
@@ -235,8 +243,9 @@ local function build(auction)
     Gear.panel = panel
     panel:Hide()
     panel.width = WIDTH
-    panel:SetSize(WIDTH, -TOP + ROWS * ROW_HEIGHT + 14)
-    panel:SetPoint('TOPLEFT', auction, 'TOPRIGHT', 3, -42)
+    panel:SetWidth(WIDTH)
+    panel:SetPoint('TOPLEFT', auction, 'TOPRIGHT', 3, 0)
+    panel:SetPoint('BOTTOMLEFT', auction, 'BOTTOMRIGHT', 3, 0)
     panel:SetClampedToScreen(true)
     panel:SetFrameLevel(auction:GetFrameLevel() + 30)
     panel:EnableMouse(true)
@@ -269,7 +278,7 @@ local function build(auction)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -72, WIDTH - 32)
     panel.rows = {}
-    for index = 1, ROWS do
+    for index = 1, MAX_ROWS do
         local line = CreateFrame('Button', nil, panel)
         line:SetSize(WIDTH - 28, ROW_HEIGHT)
         line:SetPoint('TOPLEFT', panel, 'TOPLEFT', 14, TOP - (index - 1) * ROW_HEIGHT)
@@ -287,6 +296,7 @@ local function build(auction)
         offset = offset - delta * 3
         showRows()
     end)
+    panel:SetScript('OnSizeChanged', showRows)
     panel:HookScript('OnHide', function() if Live and (Live.active or Live.autoContinue) then Live.Cancel() end end)
 end
 
@@ -301,13 +311,14 @@ function Gear.Open()
     Gear.Refresh()
 end
 
+-- The button shows on the Buy list only. The listings of one item (ItemBuy, CommoditiesBuy) have the game's own
+-- Buyout button in the same corner.
 local function onBuyTab(auction)
     local mode = AuctionHouseFrameDisplayMode
     if mode and mode.Buy and auction.GetDisplayMode then
         local current = auction:GetDisplayMode()
         if current == nil then return true end
-        return current == mode.Buy or (mode.ItemBuy ~= nil and current == mode.ItemBuy)
-            or (mode.CommoditiesBuy ~= nil and current == mode.CommoditiesBuy)
+        return current == mode.Buy
     end
     local browse = auction.BrowseResultsFrame
     return not browse or browse:IsShown()
