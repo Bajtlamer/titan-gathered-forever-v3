@@ -3,17 +3,19 @@ local Gear = ns.EquipAssistant
 local Live = {}
 Gear.Live = Live
 
-local armor = {
-    [1] = {'Head'}, [2] = {'Neck'}, [3] = {'Shoulder'}, [5] = {'Chest', 'Robe'}, [6] = {'Waist'},
-    [7] = {'Legs'}, [8] = {'Feet'}, [9] = {'Wrist'}, [10] = {'Hand'},
-    [11] = {'Finger'}, [12] = {'Finger'}, [13] = {'Trinket'}, [14] = {'Trinket'}, [15] = {'Cloak'},
-    [17] = {'Shield', 'Holdable'}, [18] = {'Relic'},
+-- Build the same class, subclass and inventory type triples as the native Classic armor categories.
+local armorTypes = {
+    [1] = 'Head', [3] = 'Shoulder', [5] = 'Chest', [6] = 'Waist',
+    [7] = 'Legs', [8] = 'Feet', [9] = 'Wrist', [10] = 'Hand', [15] = 'Cloak',
 }
-local weapon = {
-    [16] = {'Weapon', 'Weaponmainhand', '2Hweapon'},
-    [17] = {'Weapon', 'Weaponoffhand'},
-    [18] = {'Ranged', 'Rangedright', 'Thrown'},
+local miscTypes = {
+    [1] = 'Head', [2] = 'Neck', [11] = 'Finger', [12] = 'Finger',
+    [13] = 'Trinket', [14] = 'Trinket', [17] = 'Holdable',
 }
+local armorSubclasses = {'Cloth', 'Leather', 'Mail', 'Plate'}
+local meleeSubclasses = {'Axe1H', 'Axe2H', 'Dagger', 'Mace1H', 'Mace2H', 'Polearm',
+    'Sword1H', 'Sword2H', 'Staff', 'Unarmed', 'Generic', 'Fishingpole'}
+local rangedSubclasses = {'Bows', 'Guns', 'Crossbow', 'Thrown', 'Wand'}
 local MAX_KEYS, MAX_BROWSE_PAGES = 24, 3
 local SEND_INTERVAL, WAIT_LIMIT = 0.8, 8
 
@@ -32,16 +34,30 @@ function Live.Query(slot)
     if not (enums and enums.InventoryType and enums.ItemClass and enums.AuctionHouseFilter
         and enums.AuctionHouseSortOrder) then return end
     local filters = {}
-    local function append(classes, classID)
-        for _, name in ipairs(classes or {}) do
-            local kind = enums.InventoryType['Index' .. name .. 'Type']
-            if kind ~= nil and classID ~= nil then
-                filters[#filters + 1] = { classID = classID, inventoryType = kind }
-            end
+    local function add(classID, subclasses, subclass, name)
+        local id = subclasses and subclasses[subclass]
+        local kind = name and enums.InventoryType['Index' .. name .. 'Type']
+        if classID ~= nil and id ~= nil and (not name or kind ~= nil) then
+            filters[#filters + 1] = { classID = classID, subClassID = id, inventoryType = kind }
         end
     end
-    append(armor[slot], enums.ItemClass.Armor)
-    append(weapon[slot], enums.ItemClass.Weapon)
+    local function addArmor(subclass, name)
+        add(enums.ItemClass.Armor, enums.ItemArmorSubclass, subclass, name)
+    end
+    local armorType = armorTypes[slot]
+    if armorType then
+        for _, subclass in ipairs(armorType == 'Cloak' and {'Cloth'} or armorSubclasses) do
+            addArmor(subclass, armorType)
+            if armorType == 'Chest' then addArmor(subclass, 'Robe') end
+        end
+    end
+    if miscTypes[slot] then addArmor('Generic', miscTypes[slot]) end
+    if slot == 17 then addArmor('Shield') end
+    if slot == 18 then
+        for _, subclass in ipairs({'Libram', 'Idol', 'Totem', 'Relic'}) do addArmor(subclass) end
+    end
+    local weapons = ((slot == 16 or slot == 17) and meleeSubclasses) or (slot == 18 and rangedSubclasses)
+    for _, subclass in ipairs(weapons or {}) do add(enums.ItemClass.Weapon, enums.ItemWeaponSubclass, subclass) end
     if #filters == 0 then return end
     return {
         searchString = '', itemClassFilters = filters,
@@ -69,10 +85,15 @@ local function complete(job)
     if Live.active ~= job then return end
     Live.active, Live.message = nil, nil
     job.snapshot.at = time()
+    local stats = job.snapshot.diagnostics
+    stats.groups = #job.keys
+    stats.variants = #job.snapshot.listings
     job.snapshot.byVariant, job.snapshot.equipment = nil, nil
     Live.snapshot = job.snapshot
     changed(Live.snapshot)
 end
+
+local nextKey
 
 -- Wait until the normal AH request queue is ready. This delay is shared across searches.
 local function send(job, phase, fn, ...)
@@ -108,7 +129,9 @@ local function send(job, phase, fn, ...)
             job.phase = nil
             if phase == 'detail' then
                 job.snapshot.partial = true
-                complete(job)
+                job.snapshot.diagnostics.timeouts = job.snapshot.diagnostics.timeouts + 1
+                job.consecutiveTimeouts = job.consecutiveTimeouts + 1
+                if job.consecutiveTimeouts < 3 then nextKey(job) else complete(job) end
             else
                 Live.Cancel('The Auction House did not return results. Try Search live again.')
             end
@@ -118,7 +141,7 @@ local function send(job, phase, fn, ...)
     attempt()
 end
 
-local function nextKey(job)
+nextKey = function(job)
     job.index = job.index + 1
     local key = job.keys[job.index]
     if job.index > MAX_KEYS or not key then complete(job); return end
@@ -136,6 +159,7 @@ local function receiveBrowse(job)
         return
     end
     job.snapshot.partial = C_AuctionHouse.HasFullBrowseResults() ~= true
+    job.snapshot.diagnostics.browse = #rows
     local seen = {}
     for _, row in ipairs(rows) do
         if public(row, 'table') and public(row.itemKey, 'table') then
@@ -144,7 +168,9 @@ local function receiveBrowse(job)
             if id and not seen[id] then
                 seen[id] = true
                 local levelOK, level = pcall(C_AuctionHouse.GetItemKeyRequiredLevel, key)
-                if not levelOK or not public(level, 'number') or level <= job.character.level then
+                local equip = Gear.Client.EquipLocation(key.itemID)
+                local slotOK = equip == nil or Gear.SlotMatches(equip, job.slot)
+                if slotOK and (not levelOK or not public(level, 'number') or level <= job.character.level) then
                     local priority = 1
                     -- Sample links can prioritize requests, but only actual listing links supply results.
                     local linkOK, link = pcall(C_AuctionHouse.GetItemKeySampleLink, key)
@@ -179,8 +205,13 @@ local function receiveDetail(job, itemKey)
     local key = job.keys[job.index]
     if keyID(itemKey) ~= key.id then return end
     local count = C_AuctionHouse.GetNumItemSearchResults(key.itemKey)
-    if not public(count, 'number') then job.snapshot.partial = true; nextKey(job); return end
-    if C_AuctionHouse.HasFullItemSearchResults(key.itemKey) ~= true then job.snapshot.partial = true end
+    if not public(count, 'number') then return end
+    local full = C_AuctionHouse.HasFullItemSearchResults(key.itemKey) == true
+    if count == 0 and not full then return end
+    job.consecutiveTimeouts = 0
+    local stats = job.snapshot.diagnostics
+    stats.checked, stats.listings = stats.checked + 1, stats.listings + count
+    if not full then job.snapshot.partial = true end
     for index = 1, count do
         local listing = C_AuctionHouse.GetItemSearchResultInfo(key.itemKey, index)
         if not public(listing, 'table') or not ns.IsPublic(listing.buyoutAmount) then
@@ -214,8 +245,10 @@ function Live.Start(slot, stat)
     if not token then return end
     local snapshot = Gear.NewSnapshot()
     snapshot.slot, snapshot.source = slot, 'live'
+    snapshot.nativeUsable = query.filters[1] ~= nil
+    snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, equipped = equipped, character = Gear.Client.Character(equipped),
-        query = query, snapshot = snapshot, keys = {}, index = 0, pages = 1, request = 0 }
+        query = query, snapshot = snapshot, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
     Live.active, Live.message = job, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
@@ -229,11 +262,13 @@ function Live.Status()
 end
 
 function Live.OnEvent(event, itemKey)
+    local detailResponse = event == 'ITEM_SEARCH_RESULTS_UPDATED' or event == 'ITEM_SEARCH_RESULTS_ADDED'
+        or (event == 'AUCTION_HOUSE_NEW_RESULTS_RECEIVED' and public(itemKey, 'table'))
     local browseResponse = event == 'AUCTION_HOUSE_BROWSE_RESULTS_UPDATED'
         or event == 'AUCTION_HOUSE_BROWSE_RESULTS_ADDED' or event == 'AUCTION_HOUSE_BROWSE_FAILURE'
     local retired = Live.retired
     if retired and ((retired.phase == 'browse' and browseResponse)
-        or (retired.phase == 'detail' and event == 'ITEM_SEARCH_RESULTS_UPDATED' and keyID(itemKey) == retired.key)) then
+        or (retired.phase == 'detail' and detailResponse and keyID(itemKey) == retired.key)) then
         Live.retired = nil
         return
     end
@@ -247,5 +282,5 @@ function Live.OnEvent(event, itemKey)
         else
             receiveBrowse(job)
         end
-    elseif job.phase == 'detail' and event == 'ITEM_SEARCH_RESULTS_UPDATED' then receiveDetail(job, itemKey) end
+    elseif job.phase == 'detail' and detailResponse then receiveDetail(job, itemKey) end
 end

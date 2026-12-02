@@ -53,6 +53,11 @@ local function footer()
             .. Style.Label(' (') .. Style.Value(comparison.done) .. Style.Label(' of ')
             .. Style.Value(comparison.total) .. Style.Label(' variants)')
     end
+    local diagnostics = snapshot.diagnostics
+    if diagnostics then
+        note = note .. Style.Label('  |  Groups ') .. Style.Value(diagnostics.checked .. '/' .. diagnostics.groups)
+            .. Style.Label('  |  Variants ') .. Style.Value(diagnostics.variants)
+    end
     if pending > 0 then
         note = note .. Style.Label('  |  Unavailable or unreadable: ') .. Style.Value(pending)
     end
@@ -97,7 +102,9 @@ function Gear.Refresh()
                 itemCache[listing.variant] = item
             end
             if item then
-                item.usable = Client.Usable(listing.link)
+                -- The live Buy search already asked the client for usable items. Test required level and the actual
+                -- replacement again below. IsUsableItem is still needed for the unfiltered full scan.
+                item.usable = snapshot.nativeUsable or Client.Usable(listing.link)
                 local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price)
                 if row then row.stat = stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
@@ -216,6 +223,12 @@ local function mode(value, label, note)
             local current, snapshot = active.Current(), currentSnapshot()
             if comparison then current.empty = 'Comparing gear from the available listings.'
             elseif not snapshot then current.empty = 'Select one slot and use Search live, or use Scan prices.'
+            elseif snapshot.diagnostics and snapshot.diagnostics.browse == 0 then
+                current.empty = 'The Auction House returned no item groups for this slot.'
+            elseif snapshot.diagnostics and snapshot.diagnostics.groups == 0 then
+                current.empty = 'No item groups match this slot and character level.'
+            elseif snapshot.diagnostics and snapshot.diagnostics.variants == 0 then
+                current.empty = 'The Auction House returned no readable buyout links for this search.'
             elseif pending > 0 or snapshot.partial then current.empty = 'No confirmed upgrades in the readable listings.'
             else current.empty = 'No upgrades match the current filters.' end
             return results
@@ -357,5 +370,6 @@ function Gear.Initialize()
     end)
     for _, event in ipairs({ 'AUCTION_HOUSE_SHOW', 'AUCTION_HOUSE_CLOSED', 'PLAYER_EQUIPMENT_CHANGED',
         'PLAYER_LEVEL_UP', 'SKILL_LINES_CHANGED', 'ITEM_DATA_LOAD_RESULT', 'AUCTION_HOUSE_BROWSE_RESULTS_UPDATED',
-        'AUCTION_HOUSE_BROWSE_RESULTS_ADDED', 'AUCTION_HOUSE_BROWSE_FAILURE', 'ITEM_SEARCH_RESULTS_UPDATED' }) do frame:RegisterEvent(event) end
+        'AUCTION_HOUSE_BROWSE_RESULTS_ADDED', 'AUCTION_HOUSE_BROWSE_FAILURE', 'ITEM_SEARCH_RESULTS_UPDATED',
+        'ITEM_SEARCH_RESULTS_ADDED', 'AUCTION_HOUSE_NEW_RESULTS_RECEIVED' }) do frame:RegisterEvent(event) end
 end

@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear Upgrades live result handling, 0.6.75
+
+- Match the native Classic Auction House armor and weapon category filters, including armor subclasses and robes.
+- Use the live Usable Only filter for eligibility. Keep checking required character level, occupied slots and legal replacements before showing upgrades.
+- Accept both item result event forms and allow later groups to be checked after a missing response. Show the checked group and variant counts and distinguish an empty browse from missing listing links.
+
 ## Targeted live Gear Upgrades search, 0.6.74
 
 - Choose a stat and a specific slot, then click **Search live** to use the normal Auction House browse filters and listing queries.

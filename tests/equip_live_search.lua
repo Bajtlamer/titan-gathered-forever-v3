@@ -19,6 +19,7 @@ end
 Enum = {
     InventoryType = { IndexChestType = 5, IndexRobeType = 20 },
     ItemClass = { Armor = 4, Weapon = 2 },
+    ItemArmorSubclass = { Cloth = 1, Leather = 2, Mail = 3, Plate = 4 },
     AuctionHouseFilter = { UsableOnly = 2 }, AuctionHouseSortOrder = { Price = 0 },
 }
 gear.Client.Equipped = function() return {[5] = { stats = { agility = 8 } }} end
@@ -32,8 +33,11 @@ C_Item = { GetItemStats = function(link) return { ITEM_MOD_AGILITY_SHORT = link 
 C_AuctionHouse = {
     IsThrottledMessageSystemReady = function() return ready end,
     SendBrowseQuery = function(query)
-        assert(#query.itemClassFilters == 2 and query.itemClassFilters[1].inventoryType == 5
-            and query.itemClassFilters[2].inventoryType == 20 and query.filters[1] == 2)
+        assert(#query.itemClassFilters == 8 and query.filters[1] == 2)
+        for i, filter in ipairs(query.itemClassFilters) do
+            assert(filter.classID == 4 and filter.subClassID == math.ceil(i / 2))
+            assert(filter.inventoryType == (i % 2 == 1 and 5 or 20))
+        end
         browseCount = browseCount + 1
     end,
     GetBrowseResults = function() return {
@@ -69,12 +73,14 @@ runUntil(2.2)
 assert(detailCount == 1 and live.Status():find('1 of 2'))
 live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
 assert(live.active and not published)
-live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', better)
+live.OnEvent('ITEM_SEARCH_RESULTS_ADDED', better)
 runUntil(3.2)
 assert(detailCount == 2)
 live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
 assert(not live.active and published and published.source == 'live' and published.slot == 5)
-assert(published.partial and published.missingLinks == 1 and #published.listings == 3)
+assert(published.partial and published.nativeUsable and published.missingLinks == 1 and #published.listings == 3)
+local counts = published.diagnostics
+assert(counts.browse == 3 and counts.groups == 2 and counts.checked == 2 and counts.listings == 4 and counts.variants == 3)
 assert(published.listings[1].variant == 'item:20:0:1' and published.listings[2].variant == 'item:20:0:2')
 
 live.Start(5, 'agility')
@@ -84,4 +90,15 @@ assert(not live.active and live.snapshot == published)
 live.Start(5, 'agility')
 runUntil(22)
 assert(not live.active and live.Status():find('did not return', 1, true) and live.snapshot == published)
+-- A missing first detail response leaves the search able to recover the next item group.
+detailCount = 0
+live.Start(5, 'agility')
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+runUntil(24)
+assert(detailCount == 1 and live.active)
+runUntil(32)
+assert(detailCount == 2 and live.active)
+live.OnEvent('AUCTION_HOUSE_NEW_RESULTS_RECEIVED', cheap)
+assert(not live.active and live.snapshot.partial and live.snapshot.diagnostics.timeouts == 1)
+assert(#live.snapshot.listings == 1 and live.snapshot.listings[1].itemID == 10)
 print('Equip Assistant live search: slot filters, throttle, paging, variants, partial results and cancellation passed.')

@@ -227,3 +227,19 @@ assert(#window.results == 119 and not footerText():find('Comparing gear', 1, tru
 while #queue > 0 do table.remove(queue, 1)() end
 assert(#window.results == 120 and not footerText():find('Comparing gear', 1, true))
 print('Equip Assistant: comparison progress and deferred item refresh passed.')
+
+
+-- Use the native Usable Only result for live eligibility. The generic item usability call used by
+-- the full scan must not turn a verified live upgrade into an empty result.
+window.SetMode('stat')
+window.spec.filters[2].set(1)
+while #queue > 0 do table.remove(queue, 1)() end
+local listing = { itemID = 26, link = 'item:26:verified', variant = 'item:26:verified', price = 100 }
+gear.Live.snapshot = { slot = 1, source = 'live', nativeUsable = true, at = now, missingLinks = 0,
+    listings = {listing}, diagnostics = {browse = 1, groups = 1, checked = 1, variants = 1} }
+gear.Client.Usable = function() return false end
+gear.LiveChanged(gear.Live.snapshot)
+while #queue > 0 do table.remove(queue, 1)() end
+assert(#window.results == 1 and window.results[1].gain == 4)
+assert(footerText():find('Groups 1/1', 1, true) and footerText():find('Variants 1', 1, true))
+print('Equip Assistant: native usability and live result counts passed.')

@@ -26,6 +26,13 @@ local slotsByEquip = {
     INVTYPE_RANGEDRIGHT = {18}, INVTYPE_THROWN = {18}, INVTYPE_RELIC = {18},
 }
 
+function Gear.SlotMatches(equip, slot)
+    for _, target in ipairs(slotsByEquip[equip] or {}) do
+        if target == slot then return true end
+    end
+    return false
+end
+
 local function public(value, kind)
     if ns.IsPublic(value) and type(value) == kind then return value end
 end
