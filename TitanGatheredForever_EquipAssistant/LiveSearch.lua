@@ -12,7 +12,6 @@ local miscTypes = {
     [1] = 'Head', [2] = 'Neck', [11] = 'Finger', [12] = 'Finger',
     [13] = 'Trinket', [14] = 'Trinket', [17] = 'Holdable',
 }
-local armorSubclasses = {'Cloth', 'Leather', 'Mail', 'Plate'}
 local meleeSubclasses = {'Axe1H', 'Axe2H', 'Dagger', 'Mace1H', 'Mace2H', 'Polearm',
     'Sword1H', 'Sword2H', 'Staff', 'Unarmed', 'Generic', 'Fishingpole'}
 local rangedSubclasses = {'Bows', 'Guns', 'Crossbow', 'Thrown', 'Wand'}
@@ -29,7 +28,7 @@ local function keyID(key)
     return key.itemID .. ':' .. key.itemLevel .. ':' .. key.itemSuffix
 end
 
-function Live.Query(slot)
+function Live.Query(slot, wantedArmor)
     local enums = Enum
     if not (enums and enums.InventoryType and enums.ItemClass and enums.AuctionHouseFilter
         and enums.AuctionHouseSortOrder) then return end
@@ -46,12 +45,13 @@ function Live.Query(slot)
     end
     local armorType = armorTypes[slot]
     if armorType then
-        for _, subclass in ipairs(armorType == 'Cloak' and {'Cloth'} or armorSubclasses) do
+        local subclasses = wantedArmor and {wantedArmor} or (armorType == 'Cloak' and {'Cloth'} or Gear.armorKinds)
+        for _, subclass in ipairs(subclasses) do
             addArmor(subclass, armorType)
             if armorType == 'Chest' then addArmor(subclass, 'Robe') end
         end
     end
-    if miscTypes[slot] then addArmor('Generic', miscTypes[slot]) end
+    if miscTypes[slot] and not wantedArmor then addArmor('Generic', miscTypes[slot]) end
     if slot == 17 then addArmor('Shield') end
     if slot == 18 then
         for _, subclass in ipairs({'Libram', 'Idol', 'Totem', 'Relic'}) do addArmor(subclass) end
@@ -88,7 +88,9 @@ local function complete(job)
     local stats = job.snapshot.diagnostics
     stats.groups = #job.keys
     stats.variants = #job.snapshot.listings
+    job.snapshot.more = job.index < #job.keys
     job.snapshot.byVariant, job.snapshot.equipment = nil, nil
+    Live.continuation = job.snapshot.more and job or nil
     Live.snapshot = job.snapshot
     changed(Live.snapshot)
 end
@@ -144,9 +146,9 @@ local function send(job, phase, fn, ...)
 end
 
 nextKey = function(job)
+    local key = job.keys[job.index + 1]
+    if job.index >= job.limit or not key then complete(job); return end
     job.index = job.index + 1
-    local key = job.keys[job.index]
-    if job.index > MAX_KEYS or not key then complete(job); return end
     changed()
     send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false,
         job.query.minLevel, job.query.maxLevel)
@@ -165,9 +167,10 @@ prepareKeys = function(job, full)
                 seen[id] = true
                 local levelOK, level = pcall(C_AuctionHouse.GetItemKeyRequiredLevel, key)
                 local required = levelOK and public(level, 'number') and level or nil
-                local equip = Gear.Client.EquipLocation(key.itemID)
+                local equip, armor = Gear.Client.EquipLocation(key.itemID)
                 local slotOK = equip == nil or Gear.SlotMatches(equip, job.slot)
-                if slotOK and (not required or required <= job.query.maxLevel) then
+                local armorOK = not job.wantedArmor or not armor or armor == job.wantedArmor
+                if slotOK and armorOK and (not required or required <= job.query.maxLevel) then
                     local priority = 1
                     -- Sample links can prioritize requests, but only actual listing links supply results.
                     local linkOK, link = pcall(C_AuctionHouse.GetItemKeySampleLink, key)
@@ -194,7 +197,8 @@ prepareKeys = function(job, full)
         if a.price ~= b.price then return a.price < b.price end
         return a.id < b.id
     end)
-    if #job.keys > MAX_KEYS then job.snapshot.partial = true end
+    job.limit = math.min(MAX_KEYS, #job.keys)
+    job.browseRows = nil
     nextKey(job)
 end
 
@@ -265,9 +269,13 @@ local function receiveDetail(job, itemKey)
     nextKey(job)
 end
 
-function Live.Start(slot, stat)
+function Live.Start(slot, stat, armorChoice)
     if Live.active then return end
-    local query = Live.Query(slot)
+    local equipped = Gear.Client.Equipped()
+    if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
+    if equipped[slot] == false then Live.Cancel('The equipped item is still loading. Try again shortly.'); return end
+    local wantedArmor = Gear.ArmorType(slot, armorChoice, equipped[slot])
+    local query = Live.Query(slot, wantedArmor)
     local ah = C_AuctionHouse
     if not (query and ah and ah.SendBrowseQuery and ah.GetBrowseResults and ah.HasFullBrowseResults
         and ah.SendSearchQuery and ah.GetNumItemSearchResults and ah.GetItemSearchResultInfo
@@ -275,9 +283,6 @@ function Live.Start(slot, stat)
         Live.Cancel('Live search is unavailable for this slot on this client.')
         return
     end
-    local equipped = Gear.Client.Equipped()
-    if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
-    if equipped[slot] == false then Live.Cancel('The equipped item is still loading. Try again shortly.'); return end
     local token
     for _, definition in ipairs(Gear.stats) do if definition.value == stat then token = definition.token; break end end
     if not token then return end
@@ -285,14 +290,47 @@ function Live.Start(slot, stat)
     if character.level <= 0 then Live.Cancel('Your character level is still loading. Try again shortly.'); return end
     query.maxLevel = character.level
     local snapshot = Gear.NewSnapshot()
-    snapshot.slot, snapshot.source = slot, 'live'
+    snapshot.slot, snapshot.source, snapshot.armorChoice, snapshot.wantedArmor = slot, 'live', armorChoice, wantedArmor
+    snapshot.maxLevel = character.level
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
-    local job = { slot = slot, stat = stat, token = token, equipped = equipped,
+    local job = { slot = slot, stat = stat, token = token, equipped = equipped, wantedArmor = wantedArmor,
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
-    Live.active, Live.message = job, nil
+    Live.active, Live.message, Live.continuation = job, nil, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
+end
+
+function Live.CanContinue(slot, stat, armorChoice)
+    local job = Live.continuation
+    return not Live.active and job and job.slot == slot and job.stat == stat
+        and job.snapshot.armorChoice == armorChoice
+end
+
+function Live.More(slot, stat, armorChoice)
+    if not Live.CanContinue(slot, stat, armorChoice) then return end
+    local job = Live.continuation
+    local equipped = Gear.Client.Equipped()
+    local character = Gear.Client.Character(equipped)
+    if character.level ~= job.query.maxLevel or Gear.ArmorType(slot, armorChoice, equipped[slot]) ~= job.wantedArmor then
+        Live.Start(slot, stat, armorChoice)
+        return
+    end
+    -- Publish a replacement snapshot only when this batch completes, leaving the shown rows stable.
+    local previous = job.snapshot
+    local snapshot = Gear.NewSnapshot()
+    for key, value in pairs(previous) do
+        if key ~= 'listings' and key ~= 'diagnostics' then snapshot[key] = value end
+    end
+    snapshot.diagnostics = {}
+    for key, value in pairs(previous.diagnostics) do snapshot.diagnostics[key] = value end
+    for _, listing in ipairs(previous.listings) do
+        Gear.AddListing(snapshot, listing.itemID, listing.link, listing.price, listing.required)
+    end
+    job.snapshot, job.consecutiveTimeouts = snapshot, 0
+    job.limit = math.min(#job.keys, job.index + MAX_KEYS)
+    Live.active, Live.message, Live.continuation = job, nil, nil
+    nextKey(job)
 end
 
 function Live.Status()
@@ -303,7 +341,7 @@ function Live.Status()
         if not job.snapshot.nativeUsable then return 'Retrying with local equipment checks...' end
         return 'Searching the live Auction House for ' .. Gear.slots[job.slot] .. ' gear...'
     end
-    return string.format('Checking live listings: %d of %d item groups', job.index, math.min(MAX_KEYS, #job.keys))
+    return string.format('Checking live listings: %d of %d item groups', job.index, job.limit)
 end
 
 function Live.OnEvent(event, itemKey)

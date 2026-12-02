@@ -33,6 +33,24 @@ function Gear.SlotMatches(equip, slot)
     return false
 end
 
+Gear.armorKinds = { 'Cloth', 'Leather', 'Mail', 'Plate' }
+local armorSlots = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true, [8] = true,
+    [9] = true, [10] = true, [15] = true }
+function Gear.IsArmorSlot(slot) return armorSlots[slot] == true end
+
+function Gear.ArmorType(slot, choice, equipped)
+    if not Gear.IsArmorSlot(slot) or choice == 'any' then return end
+    if choice == 'match' then return equipped and equipped.armor end
+    return choice
+end
+
+local function armorKind(classID, subclassID)
+    if not (Enum and Enum.ItemClass and Enum.ItemArmorSubclass) or classID ~= Enum.ItemClass.Armor then return end
+    for _, kind in ipairs(Gear.armorKinds) do
+        if Enum.ItemArmorSubclass[kind] == subclassID then return kind end
+    end
+end
+
 local function public(value, kind)
     if ns.IsPublic(value) and type(value) == kind then return value end
 end
@@ -115,7 +133,7 @@ local function compare(stat, candidate, current, extra, delta)
     return delta[stat], previous, incoming
 end
 
-function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired)
+function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice)
     local slots = slotsByEquip[candidate.equip]
     local required = math.max(candidate.required, auctionRequired or 0)
     if not slots or not candidate.usable or required > character.level then return end
@@ -128,9 +146,11 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
         local allowed = slot ~= 17 or (mainHand ~= false and (not mainHand or mainHand.equip ~= 'INVTYPE_2HWEAPON')
             and (candidate.equip ~= 'INVTYPE_WEAPON' and candidate.equip ~= 'INVTYPE_WEAPONOFFHAND' or character.dualWield))
         if (not selectedSlot or selectedSlot == slot) and allowed and current ~= nil then
+            local armor = Gear.ArmorType(slot, armorChoice, current)
             if current == false or (twoHand and offHand == false) then
                 unknown = true
-            elseif not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
+            elseif (not armor or candidate.armor == armor)
+                and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
                 local extra = twoHand and offHand or nil
                 local delta, gain, before, after = {}, nil, nil, nil
                 if stat then
@@ -160,8 +180,12 @@ local Client = {}
 Gear.Client = Client
 
 function Client.EquipLocation(itemID)
-    local ok, _, _, _, equip = call(C_Item and C_Item.GetItemInfoInstant, itemID)
-    if ok then return public(equip, 'string') end
+    local ok, _, _, _, equip, _, classID, subclassID = call(C_Item and C_Item.GetItemInfoInstant, itemID)
+    if not ok then return end
+    if public(classID, 'number') and public(subclassID, 'number') then
+        return public(equip, 'string'), armorKind(classID, subclassID)
+    end
+    return public(equip, 'string')
 end
 
 function Client.AuctionLink(index)
@@ -190,7 +214,8 @@ end
 function Client.Item(link)
     local variant = Gear.Variant(link)
     if not variant then return end
-    local ok, name, _, _, level, required, _, _, _, equip = call(C_Item and C_Item.GetItemInfo, link)
+    local ok, name, _, _, level, required, _, _, _, equip, _, _, classID, subclassID =
+        call(C_Item and C_Item.GetItemInfo, link)
     if not ok or not public(name, 'string') or not public(level, 'number') or not public(required, 'number')
         or not public(equip, 'string') then return end
     if not slotsByEquip[equip] then return false end
@@ -199,6 +224,12 @@ function Client.Item(link)
     local itemID = tonumber(variant:match('^item:(%d+)'))
     local displayName = link:match('|h%[(.-)%]|h') or name
     local item = { itemID = itemID, link = link, name = displayName, level = level, required = required, equip = equip, stats = {} }
+    if public(classID, 'number') and public(subclassID, 'number') then
+        item.armor = armorKind(classID, subclassID)
+    else
+        local _, armor = Client.EquipLocation(itemID)
+        item.armor = armor
+    end
     for _, stat in ipairs(Gear.stats) do
         local value = stats[stat.token]
         if ns.IsPublic(value) then

@@ -139,4 +139,47 @@ live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
 runUntil(46)
 live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', cheap)
 assert(not live.active and live.snapshot.partial and #live.snapshot.listings == 1)
+-- Match-equipped searches send Leather Chest and Robe categories and continue past the first batch.
+local leak = { itemID = 60, itemLevel = 24, itemSuffix = 0 }
+local family = { {itemKey = leak, minPrice = 1} }
+for index = 1, 26 do
+    family[#family + 1] = { itemKey = {itemID = 100 + index, itemLevel = 24, itemSuffix = 0}, minPrice = index * 10 }
+end
+gear.Client.Equipped = function() return {[5] = { armor = 'Leather', stats = { agility = 8 } }} end
+gear.Client.EquipLocation = function(id) return 'INVTYPE_CHEST', id == 60 and 'Cloth' or 'Leather' end
+C_AuctionHouse.SendBrowseQuery = function(query)
+    assert(#query.itemClassFilters == 2 and query.itemClassFilters[1].subClassID == 2)
+    assert(query.itemClassFilters[2].subClassID == 2 and query.maxLevel == 24)
+end
+fullBrowse = true
+C_AuctionHouse.GetBrowseResults = function() return family end
+C_AuctionHouse.GetItemKeySampleLink = function() end
+C_AuctionHouse.GetItemKeyRequiredLevel = function() return 24 end
+local sentKey
+C_AuctionHouse.SendSearchQuery = function(key) sentKey = key end
+C_AuctionHouse.GetNumItemSearchResults = function() return 1 end
+C_AuctionHouse.HasFullItemSearchResults = function() return true end
+C_AuctionHouse.GetItemSearchResultInfo = function(key) return {
+    itemLink = 'item:' .. key.itemID .. ':0:0', buyoutAmount = key.itemID * 10,
+} end
+local function answerDetails(count)
+    for _ = 1, count do
+        runUntil(elapsed + 1.1)
+        assert(sentKey and sentKey.itemID ~= 60, 'Expected a live Leather item group')
+        local response = sentKey
+        sentKey = nil
+        live.OnEvent('ITEM_SEARCH_RESULTS_UPDATED', response)
+    end
+end
+live.Start(5, 'agility', 'match')
+runUntil(48)
+live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+answerDetails(24)
+local firstBatch = live.snapshot
+assert(not live.active and firstBatch.more and #firstBatch.listings == 24)
+assert(live.CanContinue(5, 'agility', 'match') and not live.CanContinue(5, 'stamina', 'match'))
+live.More(5, 'agility', 'match')
+assert(live.snapshot == firstBatch and #firstBatch.listings == 24)
+answerDetails(2)
+assert(not live.active and not live.snapshot.more and #live.snapshot.listings == 26 and #firstBatch.listings == 24)
 print('Equip Assistant live search: slot filters, throttle, paging, variants, partial results and cancellation passed.')

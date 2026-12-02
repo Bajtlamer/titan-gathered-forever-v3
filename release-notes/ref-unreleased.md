@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear Upgrades armor and buyout filters, 0.6.78
+
+- Match equipped armor type by default, with choices for Cloth, Leather, Mail, Plate and any usable type. Apply armor type and character level before comparing the chosen stat.
+- Show a Type column and sort upgrades by lowest buyout by default.
+- Continue through the remaining browsed item groups with Search more and preserve earlier results.
+
 ## Gear Upgrades required level filter, 0.6.77
 
 - Bound live browse and listing queries to the character's current level.

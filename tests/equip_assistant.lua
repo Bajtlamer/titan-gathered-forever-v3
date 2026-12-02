@@ -38,6 +38,16 @@ assert(not gear.Evaluate(better, {[1] = head}, character, 'agility'))
 better.required, better.usable = 10, false
 assert(not gear.Evaluate(better, {[1] = head}, character, 'agility'))
 
+local equippedChest = item('INVTYPE_CHEST', 8, 8)
+local leatherChest = item('INVTYPE_CHEST', 12, 8)
+local clothRobe = item('INVTYPE_ROBE', 15, 8)
+equippedChest.armor, leatherChest.armor, clothRobe.armor = 'Leather', 'Leather', 'Cloth'
+assert(gear.Evaluate(leatherChest, {[5] = equippedChest}, character, 'agility', 5, 500, 20, 'match').gain == 4)
+assert(not gear.Evaluate(clothRobe, {[5] = equippedChest}, character, 'agility', 5, 500, 20, 'match'))
+assert(gear.Evaluate(clothRobe, {[5] = equippedChest}, character, 'agility', 5, 500, 20, 'any').gain == 7)
+assert(gear.Evaluate(clothRobe, {[5] = equippedChest}, character, 'agility', 5, 500, 20, 'Cloth').gain == 7)
+assert(not gear.Evaluate(clothRobe, {[5] = equippedChest}, character, 'agility', 5, 500, 31, 'Cloth'))
+
 local weaker = item('INVTYPE_FINGER', 3, 0, 20)
 local stronger = item('INVTYPE_FINGER', 9, 0, 21)
 local ring = item('INVTYPE_FINGER', 10, 0, 21)
@@ -73,8 +83,10 @@ gear.Publish(draft, 123)
 assert(gear.snapshot.at == 123 and gear.snapshot.byVariant == nil)
 
 -- The client reads the exact variant link and distinguishes unavailable data from an absent stat.
+Enum = { ItemClass = { Armor = 4 }, ItemArmorSubclass = { Cloth = 1, Leather = 2, Mail = 3, Plate = 4 } }
 C_Item = {
-    GetItemInfo = function() return 'Helmet', nil, 2, 20, 15, nil, nil, nil, 'INVTYPE_HEAD' end,
+    GetItemInfo = function() return 'Helmet', nil, 2, 20, 15, nil, nil, nil, 'INVTYPE_HEAD', nil, nil, 4, 2 end,
+    GetItemInfoInstant = function() return 25, nil, nil, 'INVTYPE_HEAD', nil, 4, 2 end,
     GetItemStats = function(link) if link == 'item:25:0:1' then return { ITEM_MOD_AGILITY_SHORT = 4 } end end,
     GetItemUniquenessByID = function() return false end, GetItemUniqueness = function() return 0, 0 end,
 }
@@ -82,7 +94,9 @@ C_TooltipInfo = { GetHyperlink = function() return { lines = {{ leftText = '64 A
 RESISTANCE0_NAME = 'Armor'
 local metadata = gear.Client.Item('item:25:0:1')
 assert(metadata.required == 15 and metadata.level == 20 and metadata.stats.agility == 4)
-assert(metadata.stats.stamina == 0 and metadata.stats.armor == 64)
+assert(metadata.stats.stamina == 0 and metadata.stats.armor == 64 and metadata.armor == 'Leather')
+local equipLocation, armorType = gear.Client.EquipLocation(25)
+assert(equipLocation == 'INVTYPE_HEAD' and armorType == 'Leather')
 assert(not gear.Client.Item('item:25:0:2'))
 
 -- Exercise the scanner callback without changing price aggregation or publishing a cancelled scan.
@@ -172,10 +186,11 @@ ns.ListWindow = { Create = function(spec)
     window.SetMode = function(value) window.mode = value end
     return window
 end }
-local liveSlot, liveStat
+local liveSlot, liveStat, liveArmor
 gear.Live = {
     Status = function() end, OnEvent = function() end, Cancel = function() end,
-    Start = function(slot, stat) liveSlot, liveStat = slot, stat end,
+    CanContinue = function() return false end,
+    Start = function(slot, stat, armor) liveSlot, liveStat, liveArmor = slot, stat, armor end,
 }
 assert(loadfile('TitanGatheredForever_EquipAssistant/View.lua'))('TitanGatheredForever_EquipAssistant', ns)
 gear.Initialize()
@@ -193,7 +208,13 @@ while #queue > 0 do table.remove(queue, 1)() end
 assert(window.spec.standalone and #window.results == 2 and window.results[1].gain == 4)
 window.spec.filters[2].set(1)
 window.window.liveButton:OnClick()
-assert(liveSlot == 1 and liveStat == 'agility')
+assert(liveSlot == 1 and liveStat == 'agility' and liveArmor == 'match')
+assert(window.Current().default.column == 8 and not window.Current().default.descending)
+assert(window.Current().columns[8][1] == 'Buyout')
+window.spec.filters[3].set('Cloth')
+window.window.liveButton:OnClick()
+assert(liveArmor == 'Cloth')
+window.spec.filters[3].set('match')
 while #queue > 0 do table.remove(queue, 1)() end
 window.SetMode('all')
 while #queue > 0 do table.remove(queue, 1)() end
@@ -242,7 +263,7 @@ window.SetMode('stat')
 window.spec.filters[2].set(1)
 while #queue > 0 do table.remove(queue, 1)() end
 local listing = { itemID = 26, link = 'item:26:verified', variant = 'item:26:verified', price = 100 }
-gear.Live.snapshot = { slot = 1, source = 'live', nativeUsable = true, at = now, missingLinks = 0,
+gear.Live.snapshot = { slot = 1, source = 'live', armorChoice = 'match', nativeUsable = true, at = now, missingLinks = 0,
     listings = {listing}, diagnostics = {browse = 1, groups = 1, checked = 1, variants = 1} }
 gear.Client.Usable = function() return false end
 gear.LiveChanged(gear.Live.snapshot)

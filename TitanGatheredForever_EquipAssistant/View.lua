@@ -16,6 +16,18 @@ local function selectedStat()
     return Gear.stats[1].value
 end
 
+local armorChoices = {
+    { label = 'Match equipped type', value = 'match' },
+    { label = 'Any usable type', value = 'any' },
+}
+for _, kind in ipairs(Gear.armorKinds) do armorChoices[#armorChoices + 1] = { label = kind, value = kind } end
+
+local function selectedArmor()
+    local saved = ns.settings and ns.settings.equipAssistantArmor
+    for _, choice in ipairs(armorChoices) do if choice.value == saved then return saved end end
+    return 'match'
+end
+
 local function formattedGains(row)
     if row.stat then
         return Style.Value(row.before .. ' to ' .. row.after) .. ' ' .. Style.Text(Style.green, '+' .. row.gain)
@@ -29,7 +41,8 @@ end
 
 local function currentSnapshot()
     local snapshot = Live and Live.snapshot
-    if view and view.mode == 'stat' and snapshot and snapshot.slot == selectedSlot then return snapshot end
+    if view and view.mode == 'stat' and snapshot and snapshot.slot == selectedSlot
+        and (not Gear.IsArmorSlot(selectedSlot) or snapshot.armorChoice == selectedArmor()) then return snapshot end
     return Gear.snapshot
 end
 
@@ -47,7 +60,8 @@ local function footer()
     local note = Style.Label(snapshot.source == 'live' and 'Live search at ' or 'Scanned ')
         .. Style.Date(date('%Y-%m-%d %H:%M', snapshot.at))
         .. Style.Label('  |  Age ') .. Style.Value(age) .. Style.Label(' min')
-    if snapshot.partial then note = note .. Style.Label('  |  Partial results') end
+    if snapshot.partial or snapshot.more then note = note .. Style.Label('  |  Partial results') end
+    if snapshot.maxLevel then note = note .. Style.Label('  |  Max level ') .. Style.Value(snapshot.maxLevel) end
     if comparison then
         return note .. Style.Label('  |  Comparing gear: ') .. Style.Value(comparison.percent .. '%')
             .. Style.Label(' (') .. Style.Value(comparison.done) .. Style.Label(' of ')
@@ -89,6 +103,7 @@ function Gear.Refresh()
     for _, itemID in ipairs(loading) do requestItem(itemID) end
     local character = Client.Character(equipped)
     local slot = selectedSlot
+    local armorChoice = stat and selectedArmor() or 'match'
     local index, matches, unavailable = 1, {}, snapshot.missingLinks
     local function step()
         if revision ~= generation or not view.window:IsShown() then return end
@@ -105,7 +120,7 @@ function Gear.Refresh()
                 -- The live Buy search already asked the client for usable items. Test required level and the actual
                 -- replacement again below. IsUsableItem is still needed for the unfiltered full scan.
                 item.usable = snapshot.nativeUsable or Client.Usable(listing.link)
-                local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required)
+                local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required, armorChoice)
                 if row then row.stat = stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
             elseif item == nil then
@@ -139,6 +154,8 @@ function Gear.RefreshStatus()
         view.window.footer:SetText(footer())
         local button = view.window.liveButton
         if button then button:SetText(Live.active and 'Cancel search' or 'Search live') end
+        local more = view.window.moreButton
+        if more then more:SetShown(view.mode == 'stat' and Live.CanContinue(selectedSlot, selectedStat(), selectedArmor()) == true) end
     end
 end
 
@@ -182,13 +199,14 @@ local function tooltip(tip, row)
     tip:SetHyperlink(row.item.link)
     Style.Note(tip, Style.Label('Replaces ') .. row.current.link)
     if row.extra then Style.Note(tip, Style.Label('Also removes ') .. row.extra.link) end
+    if row.item.armor then Style.Note(tip, Style.Label('Armor type: ') .. Style.Value(row.item.armor)) end
     Style.Note(tip, Style.Label('Stat change: ') .. formattedGains(row))
     Style.Note(tip, Style.Label('Scanned buyout: ') .. ns.Economy.Coin(row.price))
 end
 
 local function rowCells(row)
     return {
-        Gear.slots[row.slot], row.item.name, row.current.name, formattedGains(row),
+        Gear.slots[row.slot], row.item.name, row.current.name, row.item.armor or '', formattedGains(row),
         row.required, row.item.level, ns.Economy.Coin(row.price),
     }
 end
@@ -197,9 +215,10 @@ local function sortValue(row, column)
     if column == 1 then return row.slot end
     if column == 2 then return row.item.name end
     if column == 3 then return row.current.name end
-    if column == 4 then return row.gain end
-    if column == 5 then return row.required end
-    if column == 6 then return row.item.level end
+    if column == 4 then return row.item.armor end
+    if column == 5 then return row.gain end
+    if column == 6 then return row.required end
+    if column == 7 then return row.item.level end
     return row.price
 end
 
@@ -212,11 +231,11 @@ end
 
 local function mode(value, label, note)
     return {
-        value = value, label = label, note = note, sortKey = 'equipAssistant' .. value,
-        default = value == 'stat' and { column = 4, descending = true } or { column = 1, descending = false },
+        value = value, label = label, note = note, sortKey = 'equipAssistantBuyout' .. value,
+        default = { column = 8, descending = false },
         columns = {
-            {'Slot', 0, 76, 'number'}, {'Auction item', 77, 188, 'text'}, {'Equipped item', 266, 176, 'text'},
-            {'Stat gain', 443, 226, 'number'}, {'Req. level', 670, 65, 'number'},
+            {'Slot', 0, 70, 'number'}, {'Auction item', 71, 174, 'text'}, {'Equipped item', 246, 165, 'text'},
+            {'Type', 412, 60, 'text'}, {'Stat gain', 473, 196, 'number'}, {'Req. level', 670, 65, 'number'},
             {'Item level', 736, 64, 'number'}, {'Buyout', 802, 107, 'number'},
         },
         rows = function(active)
@@ -229,7 +248,7 @@ local function mode(value, label, note)
                 current.empty = 'No item groups match this slot and character level.'
             elseif snapshot.diagnostics and snapshot.diagnostics.variants == 0 then
                 current.empty = 'The Auction House returned no readable buyout links for this search.'
-            elseif pending > 0 or snapshot.partial then current.empty = 'No confirmed upgrades in the readable listings.'
+            elseif pending > 0 or snapshot.partial or snapshot.more then current.empty = 'No confirmed upgrades in the readable listings.'
             else current.empty = 'No upgrades match the current filters.' end
             return results
         end,
@@ -250,12 +269,20 @@ function Gear.Open()
             id = 'equipAssistant', standalone = true, frameName = 'TitanGatheredForeverGearUpgrades', title = 'Gear Upgrades',
             filters = {
                 { width = 115, modes = { stat = true }, options = function() return Gear.stats end,
-                  get = selectedStat, set = function(value) ns.settings.equipAssistantStat = value; Gear.Refresh() end },
+                  get = selectedStat, set = function(value) ns.settings.equipAssistantStat = value; Gear.Refresh(); Gear.RefreshStatus() end },
                 { width = 115, modes = { stat = true }, options = function() return slotChoices end,
                   get = function() return selectedSlot end, set = function(value)
                       if Live then Live.Cancel() end
                       selectedSlot = value
                       Gear.Refresh()
+                      Gear.RefreshStatus()
+                  end },
+                { width = 155, modes = { stat = true }, options = function() return armorChoices end,
+                  get = selectedArmor, set = function(value)
+                      if Live then Live.Cancel() end
+                      ns.settings.equipAssistantArmor = value
+                      Gear.Refresh()
+                      Gear.RefreshStatus()
                   end },
             },
             modes = {
@@ -269,6 +296,7 @@ function Gear.Open()
             if value == 'all' then selectedSlot = false end
             setMode(value)
             Gear.Refresh()
+            Gear.RefreshStatus()
         end
     end
     view.Show()
@@ -285,8 +313,14 @@ function Gear.Open()
             end
             local scan = ns.AuctionScan.instance
             if scan and scan.scanning then Live.Cancel('Wait for the current full scan to finish.'); return end
-            Live.Start(selectedSlot, selectedStat())
+            Live.Start(selectedSlot, selectedStat(), selectedArmor())
         end)
+        local more = CreateFrame('Button', nil, view.window, 'UIPanelButtonTemplate')
+        view.window.moreButton = more
+        more:SetSize(135, 22)
+        more:SetPoint('RIGHT', button, 'LEFT', -8, 0)
+        more:SetText('Search more')
+        more:SetScript('OnClick', function() Live.More(selectedSlot, selectedStat(), selectedArmor()) end)
         view.window:HookScript('OnHide', function() if Live.active then Live.Cancel() end end)
     end
     Gear.Refresh()
