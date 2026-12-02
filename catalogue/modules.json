@@ -54,6 +54,15 @@
     "bookCount": 245
   },
   {
+    "id": "EquipAssistant",
+    "label": "Equip Assistant",
+    "kind": "equipment",
+    "folder": "TitanGatheredForever_EquipAssistant",
+    "itemCount": 0,
+    "recipeCount": 0,
+    "bookCount": 0
+  },
+  {
     "id": "FirstAid",
     "label": "First Aid",
     "kind": "profession",

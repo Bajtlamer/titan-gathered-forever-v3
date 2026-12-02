@@ -61,6 +61,7 @@ commands = [
     [runtime, 'tests/profession_button.lua'],
     [runtime, 'tests/movable.lua'],
     [runtime, 'tests/auction_scan.lua'],
+    [runtime, 'tests/equip_assistant.lua'],
     [runtime, 'tests/auction_undercut.lua'],
     [runtime, 'tests/auction_history.lua'],
     [runtime, 'tests/legacy_folders.lua'],

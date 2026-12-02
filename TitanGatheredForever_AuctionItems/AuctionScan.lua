@@ -134,6 +134,8 @@ function Scan:Updated()
     self:Progress('reading', 0, total)
     local milestone = 25
     local generation = self.generation
+    local gear = self.api.GearConsumer and self.api.GearConsumer()
+    local snapshot = gear and gear.NewSnapshot()
     local items, index, started = {}, 1, self.api.Clock()
     local function step()
         if not self.reading or self.generation ~= generation then return end
@@ -144,6 +146,7 @@ function Scan:Updated()
             for position = last + 1, chunkEnd do
                 local itemID, count, buyout = self.api.Item(position)
                 if itemID and count and buyout and count > 0 and buyout > 0 and self.api.Keep(itemID) then
+                    if gear then gear.Capture(snapshot, position, itemID, buyout) end
                     local unit = math.max(1, math.floor(buyout / count + 0.5))
                     local entry = items[itemID]
                     if not entry then entry = { min = unit, qty = 0, n = 0 }; items[itemID] = entry end
@@ -178,6 +181,7 @@ function Scan:Updated()
         self.api.Save({ at = self.api.Now(), entries = total, items = kept, others = others, distinct = distinct })
         self.scanning, self.reading = false, false
         self:Progress(nil)
+        if gear then gear.Publish(snapshot, self.api.Now()) end
         self:Log('done', { entries = total, items = found, distinct = distinct, seconds = self.api.Clock() - started })
         self.api.Say(string.format('Auction scan done: %d auctions, %d items priced (%d reagents).',
             total, distinct, found))
@@ -266,6 +270,7 @@ function Scan.DefaultAPI()
     -- Every item with a buyout is priced: the Sell tab and its market history can offer any item the player owns. The
     -- items outside the catalogue are packed into one number each, so the saved file stays small.
     api.Keep = function(itemID) return type(itemID) == 'number' end
+    api.GearConsumer = function() return ns.EquipAssistant end
     api.Save = function(result)
         if not ns.db then return end
         local realm = GetRealmName and GetRealmName() or nil
@@ -274,7 +279,10 @@ function Scan.DefaultAPI()
             items = result.items, others = result.others, distinct = result.distinct }
     end
     api.Say = function(message) ns.Print(message) end
-    api.Progress = function() if Scan.RefreshButton then Scan.RefreshButton() end end
+    api.Progress = function()
+        if Scan.RefreshButton then Scan.RefreshButton() end
+        if ns.EquipAssistant and ns.EquipAssistant.RefreshStatus then ns.EquipAssistant.RefreshStatus() end
+    end
     api.Changed = function()
         if ns.CraftingView and ns.CraftingView.Refresh then ns.CraftingView.Refresh() end
         if ns.ProfitBrowser and ns.ProfitBrowser.Refresh then ns.ProfitBrowser.Refresh() end

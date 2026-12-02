@@ -173,7 +173,7 @@ function ListWindow.Create(spec)
             if UISpecialFrames then table.insert(UISpecialFrames, spec.frameName) end
             w:SetPoint('CENTER', UIParent, 'CENTER', 0, 0)
             w:SetClampedToScreen(true); w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag('LeftButton')
-            ns.Nav.Frame(w, spec.id)
+            ns.Nav.Frame(w, spec.id, spec.standalone)
             w:SetScript('OnHide', function() GameTooltip:Hide() end)
             w.TitleText:SetText(spec.title)
             w.note = text(w, 'GameFontNormalSmall', 15, -33, 950)
@@ -269,7 +269,7 @@ function ListWindow.Create(spec)
             if view.mode == nil then view.mode = 1 end
             layout()
         end
-        ns.Nav.Activate(spec.id, w)
+        if not spec.standalone then ns.Nav.Activate(spec.id, w) end
         w:Show()
         view.Refresh()
     end
@@ -278,8 +278,10 @@ function ListWindow.Create(spec)
         if view.window and view.window:IsShown() then view.window:Hide() else view.Show() end
     end
 
-    ns.Nav.views = ns.Nav.views or {}
-    ns.Nav.views[spec.id] = view
+    if not spec.standalone then
+        ns.Nav.views = ns.Nav.views or {}
+        ns.Nav.views[spec.id] = view
+    end
     return view
 end
 

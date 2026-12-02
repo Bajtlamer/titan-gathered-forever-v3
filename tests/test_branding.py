@@ -30,7 +30,7 @@ class BrandingTests(unittest.TestCase):
         self.assertNotIn('## Dependencies:', toc)
         self.assertIn('## Category: Professions\n', toc)        # the AddOns list section of the whole family
         modules = json.loads((ROOT / 'catalogue/modules.json').read_text())
-        self.assertEqual(len(modules), 14)
+        self.assertEqual(len(modules), 15)
         for module in modules:
             folder = module['folder']
             self.assertTrue(folder.startswith(NAME + '_'))

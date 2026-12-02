@@ -94,7 +94,9 @@ def stage_release(root, version, output=None):
     records.extend({'id': row['folder'], 'label': row['label'],
                     'type': 'profession' if row['kind'] == 'profession' else 'additional',
                     'file': f'{row["folder"]}-{version}.zip',
-                    'requires': ['Titan', 'TitanGatheredForever']} for row in modules)
+                    'requires': ['Titan', 'TitanGatheredForever'] +
+                        (['TitanGatheredForever_AuctionItems'] if row['id'] == 'EquipAssistant' else [])}
+                   for row in modules)
     with tempfile.TemporaryDirectory(prefix='.release-', dir=target.parent) as directory:
         staged = Path(directory) / 'upload'
         staged.mkdir()

@@ -309,6 +309,7 @@ local function start()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.
     if ns.AuctionScan then ns.AuctionScan.Initialize() end
+    if ns.EquipAssistant and ns.AuctionScan then ns.EquipAssistant.Initialize() end
     if ns.AuctionUndercut then ns.AuctionUndercut.Initialize() end
     if ns.AuctionHistory then ns.AuctionHistory.Initialize() end
     ns.LootIncome.Initialize()

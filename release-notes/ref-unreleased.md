@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Equip Assistant, 0.6.71
+
+- Optional Buy-tab Gear Upgrades panel with one-stat and direct-stat all-gear searches, equipment eligibility, gain and buyout sorting.
+- Reuses the Auction house scan with a session-only gear snapshot keyed by full item variant. Compares ring and trinket slots and accounts for the off-hand item displaced by a two-handed weapon.
+- Native Auction House search remains the source for purchase-time prices and availability. Confirm live random suffix stats, eligibility, scan performance and Buy search routing before release.
+
 ## The map options button says Gathered Forever, 0.6.70
 
 ### Changed

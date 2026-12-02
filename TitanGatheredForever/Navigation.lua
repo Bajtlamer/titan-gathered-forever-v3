@@ -148,14 +148,14 @@ end
 
 local fitted = {}
 -- Dragging, size and the tab strip common to all tab windows.
-function Nav.Frame(window, id)
+function Nav.Frame(window, id, standalone)
     window:SetSize(Nav.WIDTH, Nav.HEIGHT)
     if window.SetClampRectInsets then window:SetClampRectInsets(0, 0, 0, -Nav.TAB_DEPTH) end
     Nav.FitToScreen(window)
     fitted[#fitted + 1] = window
     if window.HookScript then window:HookScript('OnShow', function(self) Nav.FitToScreen(self) end) end
-    Nav.Draggable(window, 'nav')
-    Nav.Tabs(window, id)
+    Nav.Draggable(window, standalone and id or 'nav')
+    if not standalone then Nav.Tabs(window, id) end
 end
 
 -- A changed resolution or UI scale refits the windows already made.
