@@ -222,9 +222,24 @@ function Client.Item(link)
     return item
 end
 
+-- Whether the character can wear the item: the game prints what blocks it (armor or weapon type, level, class) in red
+-- in the item tooltip. IsUsableItem is not used: it answers whether an item can be clicked, false for all armor.
+-- nil when the tooltip cannot be read.
+local function red(color)
+    if type(color) ~= 'table' then return false end
+    local r, g, b = color.r, color.g, color.b
+    if not (ns.IsPublic(r) and ns.IsPublic(g) and ns.IsPublic(b)) then return false end
+    return type(r) == 'number' and type(g) == 'number' and type(b) == 'number' and r > 0.9 and g < 0.3 and b < 0.3
+end
+
 function Client.Usable(link)
-    local ok, usable = call(C_Item and C_Item.IsUsableItem, link)
-    if ok then return public(usable, 'boolean') end
+    local ok, tooltip = call(C_TooltipInfo and C_TooltipInfo.GetHyperlink, link)
+    if not ok or not public(tooltip, 'table') or not public(tooltip.lines, 'table') or #tooltip.lines == 0 then return end
+    for _, line in ipairs(tooltip.lines) do
+        if not public(line, 'table') then return end
+        if red(line.leftColor) or red(line.rightColor) then return false end
+    end
+    return true
 end
 
 function Client.Character(equipped)

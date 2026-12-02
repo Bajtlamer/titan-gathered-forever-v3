@@ -2,6 +2,12 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear upgrades finds items you can wear, 0.6.85
+
+### Fixed
+
+- **No upgrades found.** Gear upgrades said No upgrades for your Shoulder although Dervish Spaulders of the Monkey adds 5 Agility over Hillman's Shoulders with none. The saved comparison showed every listing, even the worn shoulders, marked not usable: the module asked the game IsUsableItem, which tells whether an item can be clicked and is false for armor. It decided only when the Auction House filter Usable only returned nothing, which it does on WoW Forever. Whether the character can wear an item now comes from its tooltip: the game prints the armor or weapon type, level or class that blocks it in red, so an item without a red line is wearable.
+
 ## Gear upgrades saves what each comparison saw, 0.6.84
 
 ### Changed

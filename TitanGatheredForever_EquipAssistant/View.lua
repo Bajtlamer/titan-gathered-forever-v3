@@ -156,7 +156,7 @@ function Gear.Refresh()
             end
             if item then
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
-                item.usable = snapshot.nativeUsable or Client.Usable(listing.link)
+                item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link)
                 local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required, 'match')
                 if row then row.stat = stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end

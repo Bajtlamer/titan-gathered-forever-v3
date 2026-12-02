@@ -92,6 +92,23 @@ assert(metadata.stats.stamina == 0 and metadata.stats.armor == 64 and metadata.a
 local equipLocation, armorType = gear.Client.EquipLocation(25)
 assert(equipLocation == 'INVTYPE_HEAD' and armorType == 'Leather')
 assert(not gear.Client.Item('item:25:0:2'))
+-- Wearable means no red line in the item tooltip (armor or weapon type, level, class): IsUsableItem answers
+-- whether an item can be clicked, which is false for armor.
+local lines = {}
+C_TooltipInfo = { GetHyperlink = function() return { lines = lines } end }
+C_Item.IsUsableItem = function() return false end
+lines = { { leftText = 'Dervish Spaulders of the Monkey', leftColor = { r = 0.1, g = 1, b = 0 } },
+          { leftText = 'Shoulder', rightText = 'Leather', leftColor = { r = 1, g = 1, b = 1 }, rightColor = { r = 1, g = 1, b = 1 } },
+          { leftText = 'Requires Level 24', leftColor = { r = 1, g = 1, b = 1 } } }
+assert(gear.Client.Usable('item:7415') == true, 'white tooltip: wearable')
+lines[2].rightColor = { r = 1, g = 0.125, b = 0.125 }
+assert(gear.Client.Usable('item:7415') == false, 'red armor type: not wearable')
+lines[2].rightColor = { r = 1, g = 1, b = 1 }; lines[3].leftColor = { r = 1, g = 0.125, b = 0.125 }
+assert(gear.Client.Usable('item:7415') == false, 'red level: not wearable')
+lines = {}
+assert(gear.Client.Usable('item:7415') == nil, 'no tooltip: unknown')
+C_TooltipInfo = nil
+assert(gear.Client.Usable('item:7415') == nil)
 print('Equip Assistant: eligible replacements, client item data and level, armor and slot rules passed.')
 
 -- The small panel beside the Auction House: stat, slot, Find upgrades, and a short list of real upgrades.
