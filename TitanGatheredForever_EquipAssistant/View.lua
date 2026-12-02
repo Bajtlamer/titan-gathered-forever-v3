@@ -3,7 +3,8 @@ local Gear = ns.EquipAssistant
 local Client, Style = Gear.Client, ns.Style
 local view
 local results, itemCache, requested = {}, {}, {}
-local selectedSlot, generation, pending, comparing = false, 0, 0, false
+local selectedSlot, generation, pending = false, 0, 0
+local comparison
 local slotChoices = { { label = 'All slots', value = false } }
 for slot = 1, 18 do
     if Gear.slots[slot] then slotChoices[#slotChoices + 1] = { label = Gear.slots[slot], value = slot } end
@@ -36,7 +37,11 @@ local function footer()
     local age = math.max(0, math.floor((time() - Gear.snapshot.at) / 60))
     local note = Style.Label('Scanned ') .. Style.Date(date('%Y-%m-%d %H:%M', Gear.snapshot.at))
         .. Style.Label('  |  Age ') .. Style.Value(age) .. Style.Label(' min')
-    if comparing then return note .. Style.Label('  |  Comparing gear...') end
+    if comparison then
+        return note .. Style.Label('  |  Comparing gear: ') .. Style.Value(comparison.percent .. '%')
+            .. Style.Label(' (') .. Style.Value(comparison.done) .. Style.Label(' of ')
+            .. Style.Value(comparison.total) .. Style.Label(' variants)')
+    end
     if pending > 0 then
         note = note .. Style.Label('  |  Unavailable or unreadable: ') .. Style.Value(pending)
     end
@@ -56,9 +61,11 @@ function Gear.Refresh()
     generation = generation + 1
     local revision = generation
     local snapshot = Gear.snapshot
-    results, pending, comparing = {}, 0, snapshot ~= nil
+    local total = snapshot and #snapshot.listings or 0
+    local progress = total > 0 and { done = 0, total = total, percent = 0 } or nil
+    results, pending, comparison = {}, (snapshot and snapshot.missingLinks or 0), progress
     view.Refresh()
-    if not snapshot then return end
+    if not progress then return end
 
     local stat
     if view.mode == 'stat' then stat = selectedStat() end
@@ -70,7 +77,7 @@ function Gear.Refresh()
     local function step()
         if revision ~= generation or not view.window:IsShown() then return end
         local deadline = debugprofilestop and debugprofilestop() + 5
-        local last = math.min(index + 49, #snapshot.listings)
+        local last = math.min(index + 49, total)
         while index <= last do
             local listing = snapshot.listings[index]
             local item = itemCache[listing.variant]
@@ -90,11 +97,20 @@ function Gear.Refresh()
             index = index + 1
             if deadline and debugprofilestop() >= deadline then break end
         end
-        if index <= #snapshot.listings then
+        if index <= total then
+            progress.done = index - 1
+            local percent = math.floor(progress.done * 100 / total)
+            if percent ~= progress.percent then
+                progress.percent = percent
+                Gear.RefreshStatus()
+            end
             C_Timer.After(0, step)
-        else
-            results, pending, comparing = matches, unavailable, false
-            view.Refresh()
+            return
+        end
+        results, pending, comparison = matches, unavailable, nil
+        view.Refresh()
+        if progress.needsRefresh then
+            C_Timer.After(0, function() if revision == generation then Gear.Refresh() end end)
         end
     end
     C_Timer.After(0, step)
@@ -177,7 +193,7 @@ local function mode(value, label, note)
         },
         rows = function(active)
             local current = active.Current()
-            if comparing then current.empty = 'Comparing gear from the last scan.'
+            if comparison then current.empty = 'Comparing gear from the last scan.'
             elseif not Gear.snapshot then current.empty = 'Run Scan prices to look for gear upgrades.'
             elseif pending > 0 then current.empty = 'No confirmed upgrades in the readable listings.'
             else current.empty = 'No upgrades match the current filters.' end
@@ -266,8 +282,14 @@ function Gear.Initialize()
             C_Timer.After(0, attach)
         elseif event == 'AUCTION_HOUSE_CLOSED' then
             generation = generation + 1
+            comparison = nil
             if view and view.window then view.window:Hide() end
-        elseif event ~= 'ITEM_DATA_LOAD_RESULT' or (ns.IsPublic(itemID) and requested[itemID]) then
+        else
+            if event == 'ITEM_DATA_LOAD_RESULT' then
+                if not ns.IsPublic(itemID) or requested[itemID] ~= true then return end
+                requested[itemID] = 'answered'
+                if comparison then comparison.needsRefresh = true; return end
+            end
             if refreshQueued or not (view and view.window and view.window:IsShown()) then return end
             refreshQueued = true
             C_Timer.After(0.25, function()

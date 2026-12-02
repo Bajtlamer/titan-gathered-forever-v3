@@ -4,6 +4,11 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Gear comparison progress, 0.6.73
+
+- Show the percentage and processed variant count while comparing equipped gear with the scanned auctions.
+- Finish the current comparison before refreshing newly loaded item data so the count can reach completion.
+
 ## Auction House Gear Upgrades button, 0.6.72
 
 - Place the button in the Buy footer above Scan prices and keep it visible on the Buy screens.

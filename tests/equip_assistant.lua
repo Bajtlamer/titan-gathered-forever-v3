@@ -120,7 +120,7 @@ C_Timer = { After = function(_, callback) queue[#queue + 1] = callback end }
 local function frame()
     return {
         events = {}, SetSize = function() end, SetPoint = function(self, ...) self.point = {...} end,
-        SetText = function() end, SetFrameLevel = function(self, level) self.level = level end,
+        SetText = function(self, text) self.text = text end, SetFrameLevel = function(self, level) self.level = level end,
         GetFrameLevel = function() return 1 end, SetShown = function(self, shown) self.hidden = not shown end,
         SetScript = function(self, name, fn) self[name] = fn end,
         RegisterEvent = function(self, name) self.events[name] = true end,
@@ -156,7 +156,11 @@ ns.ListWindow = { Create = function(spec)
     window.window.footer = frame()
     window.Current = function() return spec.modes[window.mode == 'stat' and 1 or 2] end
     window.Show = function() window.window.hidden = false end
-    window.Refresh = function() window.results = window.Current().rows(window) end
+    window.Refresh = function()
+        local mode = window.Current()
+        window.results = mode.rows(window)
+        window.window.footer:SetText(mode.footer())
+    end
     window.SetMode = function(value) window.mode = value end
     return window
 end }
@@ -182,3 +186,34 @@ assert(searchText == 'New helmet' and searches == 1 and window.window.hidden and
 gear.Open()
 assert(window.window:IsShown())
 print('Equip Assistant: Buy panel, both filter modes and native search handoff passed.')
+
+-- Progress counts distinct variants and continues when an item loads during a comparison.
+while #queue > 0 do table.remove(queue, 1)() end
+local function footerText()
+    return (window.window.footer.text:gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''))
+end
+local refreshed, requestedID = false, nil
+C_Item.RequestLoadItemDataByID = function(id) requestedID = id end
+gear.Client.Item = function(link)
+    if link == 'item:26:1' and not refreshed then return nil end
+    return upgrade
+end
+local snapshot = gear.NewSnapshot()
+for index = 1, 120 do
+    local link = 'item:26:' .. index
+    snapshot.listings[index] = { itemID = 26, link = link, variant = link, price = 100 }
+end
+gear.Publish(snapshot, now)
+assert(footerText():find('Comparing gear: 0% (0 of 120 variants)', 1, true))
+table.remove(queue, 1)()
+assert(requestedID == 26 and footerText():find('41% (50 of 120 variants)', 1, true))
+refreshed = true
+gear.frame:OnEvent('ITEM_DATA_LOAD_RESULT', 26)
+assert(#queue == 1, 'Item arrival must not interrupt the comparison')
+table.remove(queue, 1)()
+assert(footerText():find('83% (100 of 120 variants)', 1, true))
+table.remove(queue, 1)()
+assert(#window.results == 119 and not footerText():find('Comparing gear', 1, true))
+while #queue > 0 do table.remove(queue, 1)() end
+assert(#window.results == 120 and not footerText():find('Comparing gear', 1, true))
+print('Equip Assistant: comparison progress and deferred item refresh passed.')
