@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 PROFESSIONS = {'Alchemy', 'Blacksmithing', 'Cooking', 'Enchanting', 'Engineering',
                'First Aid', 'Fishing', 'Herbalism', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'}
 MODULE_IDS = {'First Aid': 'FirstAid', 'Herbalism': 'Herbs'}
-VERSION = '0.6.73'
+VERSION = '0.6.74'
 MINING_ORES = {2770, 2771, 2772, 2775, 2776, 3858, 7911, 10620, 11370, 18562}
 SCARCE_MINERALS = {249391, 249425, 249426}
 SCARCE_HERBS = {249274, 249399, 249424}
@@ -428,7 +428,7 @@ MODULE_EXTRAS = {
     },
     'EquipAssistant': {
         'notes': 'Optional gear upgrades panel for Titan Gathered Forever. Requires the Auction house module to search.',
-        'files': ['Gear.lua', 'View.lua'],
+        'files': ['Gear.lua', 'LiveSearch.lua', 'View.lua'],
     },
     # Since 0.6.12 the quest features: the Quests tab, the quest database, the turn-in evidence, the quest map pins and
     # the quest tracker. The core keeps recording quests (accepted, turned in, abandoned, money) without it.

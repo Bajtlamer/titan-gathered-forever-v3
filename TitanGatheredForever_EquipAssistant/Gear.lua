@@ -61,6 +61,12 @@ function Gear.Capture(snapshot, index, itemID, buyout, api)
         snapshot.missingLinks = snapshot.missingLinks + 1
         return
     end
+    Gear.AddListing(snapshot, itemID, link, buyout)
+end
+
+function Gear.AddListing(snapshot, itemID, link, buyout)
+    local variant = Gear.Variant(link)
+    if not variant then return end
     local existing = snapshot.byVariant[variant]
     if existing then
         if buyout < existing.price then existing.price, existing.link = buyout, link end

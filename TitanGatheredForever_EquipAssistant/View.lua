@@ -1,6 +1,6 @@
 local ns = TitanGatheredForever or select(2, ...)
 local Gear = ns.EquipAssistant
-local Client, Style = Gear.Client, ns.Style
+local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 local view
 local results, itemCache, requested = {}, {}, {}
 local selectedSlot, generation, pending = false, 0, 0
@@ -27,16 +27,27 @@ local function formattedGains(row)
     return Style.Text(Style.green, table.concat(parts, ', '))
 end
 
+local function currentSnapshot()
+    local snapshot = Live and Live.snapshot
+    if view and view.mode == 'stat' and snapshot and snapshot.slot == selectedSlot then return snapshot end
+    return Gear.snapshot
+end
+
 local function footer()
+    local liveStatus = Live and Live.Status()
+    if liveStatus then return Style.Label(liveStatus) end
+    local snapshot = currentSnapshot()
     local scan = ns.AuctionScan.instance
     local progress = scan and scan:Describe()
-    if progress then return Style.Label(progress) end
-    if not Gear.snapshot then
-        return Style.Label('Use Scan prices at the Auction House to build a gear snapshot.')
+    if progress and (not snapshot or snapshot.source ~= 'live') then return Style.Label(progress) end
+    if not snapshot then
+        return Style.Label('Choose a slot and use Search live, or use Scan prices to search every slot.')
     end
-    local age = math.max(0, math.floor((time() - Gear.snapshot.at) / 60))
-    local note = Style.Label('Scanned ') .. Style.Date(date('%Y-%m-%d %H:%M', Gear.snapshot.at))
+    local age = math.max(0, math.floor((time() - snapshot.at) / 60))
+    local note = Style.Label(snapshot.source == 'live' and 'Live search at ' or 'Scanned ')
+        .. Style.Date(date('%Y-%m-%d %H:%M', snapshot.at))
         .. Style.Label('  |  Age ') .. Style.Value(age) .. Style.Label(' min')
+    if snapshot.partial then note = note .. Style.Label('  |  Partial results') end
     if comparison then
         return note .. Style.Label('  |  Comparing gear: ') .. Style.Value(comparison.percent .. '%')
             .. Style.Label(' (') .. Style.Value(comparison.done) .. Style.Label(' of ')
@@ -60,7 +71,7 @@ function Gear.Refresh()
     if not (view and view.window and view.window:IsShown()) then return end
     generation = generation + 1
     local revision = generation
-    local snapshot = Gear.snapshot
+    local snapshot = currentSnapshot()
     local total = snapshot and #snapshot.listings or 0
     local progress = total > 0 and { done = 0, total = total, percent = 0 } or nil
     results, pending, comparison = {}, (snapshot and snapshot.missingLinks or 0), progress
@@ -117,7 +128,16 @@ function Gear.Refresh()
 end
 
 function Gear.RefreshStatus()
-    if view and view.window and view.window:IsShown() then view.window.footer:SetText(footer()) end
+    if view and view.window and view.window:IsShown() then
+        view.window.footer:SetText(footer())
+        local button = view.window.liveButton
+        if button then button:SetText(Live.active and 'Cancel search' or 'Search live') end
+    end
+end
+
+function Gear.LiveChanged(snapshot)
+    if snapshot then Gear.Refresh() end
+    Gear.RefreshStatus()
 end
 
 function Gear.Changed()
@@ -138,6 +158,7 @@ local function openListing(row)
         ns.Print(Style.Label('The Auction House is busy. Try again in a moment.'))
         return
     end
+    if Live and Live.active then Live.Cancel() end
     auction:SetDisplayMode(mode)
     local categories = auction.GetCategoriesList and auction:GetCategoriesList()
     if categories and categories.SetSelectedCategory then categories:SetSelectedCategory(nil) end
@@ -192,10 +213,10 @@ local function mode(value, label, note)
             {'Item level', 736, 64, 'number'}, {'Buyout', 802, 107, 'number'},
         },
         rows = function(active)
-            local current = active.Current()
-            if comparison then current.empty = 'Comparing gear from the last scan.'
-            elseif not Gear.snapshot then current.empty = 'Run Scan prices to look for gear upgrades.'
-            elseif pending > 0 then current.empty = 'No confirmed upgrades in the readable listings.'
+            local current, snapshot = active.Current(), currentSnapshot()
+            if comparison then current.empty = 'Comparing gear from the available listings.'
+            elseif not snapshot then current.empty = 'Select one slot and use Search live, or use Scan prices.'
+            elseif pending > 0 or snapshot.partial then current.empty = 'No confirmed upgrades in the readable listings.'
             else current.empty = 'No upgrades match the current filters.' end
             return results
         end,
@@ -218,7 +239,11 @@ function Gear.Open()
                 { width = 115, modes = { stat = true }, options = function() return Gear.stats end,
                   get = selectedStat, set = function(value) ns.settings.equipAssistantStat = value; Gear.Refresh() end },
                 { width = 115, modes = { stat = true }, options = function() return slotChoices end,
-                  get = function() return selectedSlot end, set = function(value) selectedSlot = value; Gear.Refresh() end },
+                  get = function() return selectedSlot end, set = function(value)
+                      if Live then Live.Cancel() end
+                      selectedSlot = value
+                      Gear.Refresh()
+                  end },
             },
             modes = {
                 mode('stat', 'One stat', 'Find equipable gear that increases the selected stat over your equipped gear.'),
@@ -227,13 +252,32 @@ function Gear.Open()
         }
         local setMode = view.SetMode
         view.SetMode = function(value)
+            if Live then Live.Cancel() end
             if value == 'all' then selectedSlot = false end
             setMode(value)
             Gear.Refresh()
         end
     end
     view.Show()
+    if Live and not view.window.liveButton then
+        local button = CreateFrame('Button', nil, view.window, 'UIPanelButtonTemplate')
+        view.window.liveButton = button
+        button:SetSize(135, 22)
+        button:SetPoint('TOPRIGHT', view.window, 'TOPRIGHT', -20, -35)
+        button:SetScript('OnClick', function()
+            if Live.active then Live.Cancel('Live search cancelled.'); return end
+            if view.mode ~= 'stat' or not selectedSlot then
+                Live.Cancel('Choose One stat and a specific slot to search live.')
+                return
+            end
+            local scan = ns.AuctionScan.instance
+            if scan and scan.scanning then Live.Cancel('Wait for the current full scan to finish.'); return end
+            Live.Start(selectedSlot, selectedStat())
+        end)
+        view.window:HookScript('OnHide', function() if Live.active then Live.Cancel() end end)
+    end
     Gear.Refresh()
+    Gear.RefreshStatus()
 end
 
 local function onBuyTab(auction)
@@ -265,7 +309,18 @@ local function attach()
             else Gear.Open() end
         end)
         if hooksecurefunc and auction.SetDisplayMode then
-            hooksecurefunc(auction, 'SetDisplayMode', function() button:SetShown(onBuyTab(auction)) end)
+            hooksecurefunc(auction, 'SetDisplayMode', function()
+                local buy = onBuyTab(auction)
+                button:SetShown(buy)
+                if not buy and Live and Live.active then Live.Cancel() end
+            end)
+            for _, method in ipairs({ 'SendBrowseQueryInternal', 'QueryItem', 'QueryAll' }) do
+                if auction[method] then
+                    hooksecurefunc(auction, method, function()
+                        if Live and Live.active then Live.Cancel('Live search stopped when you used the native Auction House.') end
+                    end)
+                end
+            end
         end
     end
     button:SetShown(onBuyTab(auction))
@@ -277,6 +332,7 @@ function Gear.Initialize()
     Gear.frame = frame
     local refreshQueued
     frame:SetScript('OnEvent', function(_, event, itemID)
+        if Live then Live.OnEvent(event, itemID) end
         if event == 'AUCTION_HOUSE_SHOW' then
             attach()
             C_Timer.After(0, attach)
@@ -284,7 +340,8 @@ function Gear.Initialize()
             generation = generation + 1
             comparison = nil
             if view and view.window then view.window:Hide() end
-        else
+        elseif event == 'ITEM_DATA_LOAD_RESULT' or event == 'PLAYER_EQUIPMENT_CHANGED'
+            or event == 'PLAYER_LEVEL_UP' or event == 'SKILL_LINES_CHANGED' then
             if event == 'ITEM_DATA_LOAD_RESULT' then
                 if not ns.IsPublic(itemID) or requested[itemID] ~= true then return end
                 requested[itemID] = 'answered'
@@ -299,5 +356,6 @@ function Gear.Initialize()
         end
     end)
     for _, event in ipairs({ 'AUCTION_HOUSE_SHOW', 'AUCTION_HOUSE_CLOSED', 'PLAYER_EQUIPMENT_CHANGED',
-        'PLAYER_LEVEL_UP', 'SKILL_LINES_CHANGED', 'ITEM_DATA_LOAD_RESULT' }) do frame:RegisterEvent(event) end
+        'PLAYER_LEVEL_UP', 'SKILL_LINES_CHANGED', 'ITEM_DATA_LOAD_RESULT', 'AUCTION_HOUSE_BROWSE_RESULTS_UPDATED',
+        'AUCTION_HOUSE_BROWSE_RESULTS_ADDED', 'AUCTION_HOUSE_BROWSE_FAILURE', 'ITEM_SEARCH_RESULTS_UPDATED' }) do frame:RegisterEvent(event) end
 end

@@ -1,0 +1,251 @@
+local ns = TitanGatheredForever or select(2, ...)
+local Gear = ns.EquipAssistant
+local Live = {}
+Gear.Live = Live
+
+local armor = {
+    [1] = {'Head'}, [2] = {'Neck'}, [3] = {'Shoulder'}, [5] = {'Chest', 'Robe'}, [6] = {'Waist'},
+    [7] = {'Legs'}, [8] = {'Feet'}, [9] = {'Wrist'}, [10] = {'Hand'},
+    [11] = {'Finger'}, [12] = {'Finger'}, [13] = {'Trinket'}, [14] = {'Trinket'}, [15] = {'Cloak'},
+    [17] = {'Shield', 'Holdable'}, [18] = {'Relic'},
+}
+local weapon = {
+    [16] = {'Weapon', 'Weaponmainhand', '2Hweapon'},
+    [17] = {'Weapon', 'Weaponoffhand'},
+    [18] = {'Ranged', 'Rangedright', 'Thrown'},
+}
+local MAX_KEYS, MAX_BROWSE_PAGES = 24, 3
+local SEND_INTERVAL, WAIT_LIMIT = 0.8, 8
+
+local function public(value, kind)
+    return ns.IsPublic(value) and type(value) == kind
+end
+
+local function keyID(key)
+    if not public(key, 'table') or not public(key.itemID, 'number')
+        or not public(key.itemLevel, 'number') or not public(key.itemSuffix, 'number') then return end
+    return key.itemID .. ':' .. key.itemLevel .. ':' .. key.itemSuffix
+end
+
+function Live.Query(slot)
+    local enums = Enum
+    if not (enums and enums.InventoryType and enums.ItemClass and enums.AuctionHouseFilter
+        and enums.AuctionHouseSortOrder) then return end
+    local filters = {}
+    local function append(classes, classID)
+        for _, name in ipairs(classes or {}) do
+            local kind = enums.InventoryType['Index' .. name .. 'Type']
+            if kind ~= nil and classID ~= nil then
+                filters[#filters + 1] = { classID = classID, inventoryType = kind }
+            end
+        end
+    end
+    append(armor[slot], enums.ItemClass.Armor)
+    append(weapon[slot], enums.ItemClass.Weapon)
+    if #filters == 0 then return end
+    return {
+        searchString = '', itemClassFilters = filters,
+        filters = { enums.AuctionHouseFilter.UsableOnly },
+        sorts = { { sortOrder = enums.AuctionHouseSortOrder.Price, reverseSort = false } },
+    }
+end
+
+local function changed(snapshot)
+    if Gear.LiveChanged then Gear.LiveChanged(snapshot) end
+end
+
+function Live.Cancel(message)
+    local job = Live.active
+    if job and (job.phase == 'browse' or job.phase == 'detail') then
+        local key = job.keys[job.index]
+        Live.retired = { phase = job.phase, key = key and key.id, untilTime = GetTime() + WAIT_LIMIT }
+    end
+    Live.active = nil
+    Live.message = message
+    changed()
+end
+
+local function complete(job)
+    if Live.active ~= job then return end
+    Live.active, Live.message = nil, nil
+    job.snapshot.at = time()
+    job.snapshot.byVariant, job.snapshot.equipment = nil, nil
+    Live.snapshot = job.snapshot
+    changed(Live.snapshot)
+end
+
+-- Wait until the normal AH request queue is ready. This delay is shared across searches.
+local function send(job, phase, fn, ...)
+    local args = {...}
+    local retired = Live.retired
+    local deadline = math.max(GetTime(), retired and retired.untilTime or 0) + WAIT_LIMIT
+    local function attempt()
+        if Live.active ~= job then return end
+        if GetTime() >= deadline then
+            Live.Cancel('The Auction House is busy. Try Search live again.')
+            return
+        end
+        local scan = ns.AuctionScan and ns.AuctionScan.instance
+        if scan and scan.scanning then Live.Cancel('Live search stopped for the full Auction House scan.'); return end
+        local ready = C_AuctionHouse.IsThrottledMessageSystemReady()
+        local waitingForReply = Live.retired and Live.retired.untilTime > GetTime()
+        if waitingForReply or (Live.nextSend or 0) > GetTime() or not public(ready, 'boolean') or ready ~= true then
+            C_Timer.After(0.2, attempt)
+            return
+        end
+        Live.retired = nil
+        Live.nextSend = GetTime() + SEND_INTERVAL
+        job.phase = phase
+        job.request = job.request + 1
+        local request = job.request
+        if not pcall(fn, unpack(args)) then
+            job.phase = nil
+            Live.Cancel('This client could not run the live Auction House query.')
+            return
+        end
+        C_Timer.After(WAIT_LIMIT, function()
+            if Live.active ~= job or job.request ~= request or job.phase ~= phase then return end
+            job.phase = nil
+            if phase == 'detail' then
+                job.snapshot.partial = true
+                complete(job)
+            else
+                Live.Cancel('The Auction House did not return results. Try Search live again.')
+            end
+        end)
+    end
+    job.phase = 'waiting'
+    attempt()
+end
+
+local function nextKey(job)
+    job.index = job.index + 1
+    local key = job.keys[job.index]
+    if job.index > MAX_KEYS or not key then complete(job); return end
+    changed()
+    send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false)
+end
+
+local function receiveBrowse(job)
+    local rows = C_AuctionHouse.GetBrowseResults()
+    if not public(rows, 'table') then Live.Cancel('Live browse results could not be read.'); return end
+    if C_AuctionHouse.HasFullBrowseResults() ~= true and job.pages < MAX_BROWSE_PAGES
+        and C_AuctionHouse.RequestMoreBrowseResults then
+        job.pages = job.pages + 1
+        send(job, 'browse', C_AuctionHouse.RequestMoreBrowseResults)
+        return
+    end
+    job.snapshot.partial = C_AuctionHouse.HasFullBrowseResults() ~= true
+    local seen = {}
+    for _, row in ipairs(rows) do
+        if public(row, 'table') and public(row.itemKey, 'table') then
+            local key = row.itemKey
+            local id = keyID(key)
+            if id and not seen[id] then
+                seen[id] = true
+                local levelOK, level = pcall(C_AuctionHouse.GetItemKeyRequiredLevel, key)
+                if not levelOK or not public(level, 'number') or level <= job.character.level then
+                    local priority = 1
+                    -- Sample links can prioritize requests, but only actual listing links supply results.
+                    local linkOK, link = pcall(C_AuctionHouse.GetItemKeySampleLink, key)
+                    if linkOK and public(link, 'string') then
+                        local statOK, values = pcall(C_Item and C_Item.GetItemStats, link)
+                        local before = job.equipped[job.slot].stats[job.stat]
+                        if statOK and public(values, 'table') and before ~= nil then
+                            local amount = values[job.token]
+                            if public(amount, 'number') then priority = amount > before and 0 or 2 end
+                        end
+                    end
+                    job.keys[#job.keys + 1] = { itemKey = key, id = id, priority = priority,
+                        price = public(row.minPrice, 'number') and row.minPrice or math.huge }
+                end
+            else
+                if not id then job.snapshot.partial = true end
+            end
+        else
+            job.snapshot.partial = true
+        end
+    end
+    table.sort(job.keys, function(a, b)
+        if a.priority ~= b.priority then return a.priority < b.priority end
+        if a.price ~= b.price then return a.price < b.price end
+        return a.id < b.id
+    end)
+    if #job.keys > MAX_KEYS then job.snapshot.partial = true end
+    nextKey(job)
+end
+
+local function receiveDetail(job, itemKey)
+    local key = job.keys[job.index]
+    if keyID(itemKey) ~= key.id then return end
+    local count = C_AuctionHouse.GetNumItemSearchResults(key.itemKey)
+    if not public(count, 'number') then job.snapshot.partial = true; nextKey(job); return end
+    if C_AuctionHouse.HasFullItemSearchResults(key.itemKey) ~= true then job.snapshot.partial = true end
+    for index = 1, count do
+        local listing = C_AuctionHouse.GetItemSearchResultInfo(key.itemKey, index)
+        if not public(listing, 'table') or not ns.IsPublic(listing.buyoutAmount) then
+            job.snapshot.partial = true
+        elseif public(listing.buyoutAmount, 'number') and listing.buyoutAmount > 0 then
+            if public(listing.itemLink, 'string') and Gear.Variant(listing.itemLink) then
+                Gear.AddListing(job.snapshot, key.itemKey.itemID, listing.itemLink, listing.buyoutAmount)
+            else
+                job.snapshot.missingLinks = job.snapshot.missingLinks + 1
+            end
+        end
+    end
+    nextKey(job)
+end
+
+function Live.Start(slot, stat)
+    if Live.active then return end
+    local query = Live.Query(slot)
+    local ah = C_AuctionHouse
+    if not (query and ah and ah.SendBrowseQuery and ah.GetBrowseResults and ah.HasFullBrowseResults
+        and ah.SendSearchQuery and ah.GetNumItemSearchResults and ah.GetItemSearchResultInfo
+        and ah.HasFullItemSearchResults and ah.IsThrottledMessageSystemReady) then
+        Live.Cancel('Live search is unavailable for this slot on this client.')
+        return
+    end
+    local equipped = Gear.Client.Equipped()
+    if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
+    if equipped[slot] == false then Live.Cancel('The equipped item is still loading. Try again shortly.'); return end
+    local token
+    for _, definition in ipairs(Gear.stats) do if definition.value == stat then token = definition.token; break end end
+    if not token then return end
+    local snapshot = Gear.NewSnapshot()
+    snapshot.slot, snapshot.source = slot, 'live'
+    local job = { slot = slot, stat = stat, token = token, equipped = equipped, character = Gear.Client.Character(equipped),
+        query = query, snapshot = snapshot, keys = {}, index = 0, pages = 1, request = 0 }
+    Live.active, Live.message = job, nil
+    changed()
+    send(job, 'browse', ah.SendBrowseQuery, query)
+end
+
+function Live.Status()
+    local job = Live.active
+    if not job then return Live.message end
+    if job.index == 0 then return 'Searching the live Auction House for ' .. Gear.slots[job.slot] .. ' gear...' end
+    return string.format('Checking live listings: %d of %d item groups', job.index, math.min(MAX_KEYS, #job.keys))
+end
+
+function Live.OnEvent(event, itemKey)
+    local browseResponse = event == 'AUCTION_HOUSE_BROWSE_RESULTS_UPDATED'
+        or event == 'AUCTION_HOUSE_BROWSE_RESULTS_ADDED' or event == 'AUCTION_HOUSE_BROWSE_FAILURE'
+    local retired = Live.retired
+    if retired and ((retired.phase == 'browse' and browseResponse)
+        or (retired.phase == 'detail' and event == 'ITEM_SEARCH_RESULTS_UPDATED' and keyID(itemKey) == retired.key)) then
+        Live.retired = nil
+        return
+    end
+    local job = Live.active
+    if not job then return end
+    if event == 'AUCTION_HOUSE_CLOSED' then Live.Cancel()
+    elseif job.phase == 'browse' and browseResponse then
+        if event == 'AUCTION_HOUSE_BROWSE_FAILURE' then
+            job.phase = nil
+            Live.Cancel('Live browse failed. Try Search live again.')
+        else
+            receiveBrowse(job)
+        end
+    elseif job.phase == 'detail' and event == 'ITEM_SEARCH_RESULTS_UPDATED' then receiveDetail(job, itemKey) end
+end

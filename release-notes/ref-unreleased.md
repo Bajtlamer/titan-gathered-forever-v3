@@ -4,6 +4,12 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Targeted live Gear Upgrades search, 0.6.74
+
+- Choose a stat and a specific slot, then click **Search live** to use the normal Auction House browse filters and listing queries.
+- Compare exact item links from up to 24 item groups. Label partial coverage and show the live search timestamp.
+- The full price scan remains available for All slots and All gear. Targeted requests use the normal Auction House throttle.
+
 ## Gear comparison progress, 0.6.73
 
 - Show the percentage and processed variant count while comparing equipped gear with the scanned auctions.

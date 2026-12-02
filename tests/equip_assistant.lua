@@ -123,6 +123,7 @@ local function frame()
         SetText = function(self, text) self.text = text end, SetFrameLevel = function(self, level) self.level = level end,
         GetFrameLevel = function() return 1 end, SetShown = function(self, shown) self.hidden = not shown end,
         SetScript = function(self, name, fn) self[name] = fn end,
+        HookScript = function(self, name, fn) self[name] = fn end,
         RegisterEvent = function(self, name) self.events[name] = true end,
         IsShown = function(self) return not self.hidden end, Hide = function(self) self.hidden = true end,
     }
@@ -164,6 +165,11 @@ ns.ListWindow = { Create = function(spec)
     window.SetMode = function(value) window.mode = value end
     return window
 end }
+local liveSlot, liveStat
+gear.Live = {
+    Status = function() end, OnEvent = function() end, Cancel = function() end,
+    Start = function(slot, stat) liveSlot, liveStat = slot, stat end,
+}
 assert(loadfile('TitanGatheredForever_EquipAssistant/View.lua'))('TitanGatheredForever_EquipAssistant', ns)
 gear.Initialize()
 gear.frame:OnEvent('AUCTION_HOUSE_SHOW')
@@ -178,6 +184,10 @@ assert(gear.button:IsShown())
 gear.button:OnClick()
 while #queue > 0 do table.remove(queue, 1)() end
 assert(window.spec.standalone and #window.results == 2 and window.results[1].gain == 4)
+window.spec.filters[2].set(1)
+window.window.liveButton:OnClick()
+assert(liveSlot == 1 and liveStat == 'agility')
+while #queue > 0 do table.remove(queue, 1)() end
 window.SetMode('all')
 while #queue > 0 do table.remove(queue, 1)() end
 assert(#window.results == 2 and window.results[1].delta.agility == 4)
