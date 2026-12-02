@@ -1,5 +1,7 @@
 # Plan for Titan Gathered Forever Equip Assistant
 
+> **Superseded in part (2026-12-02, 0.6.83).** After the live tests the owner chose a small panel docked beside the Auction House: one stat, one slot, Find upgrades, and a list of item, gain and price. The All gear mode, the All slots choice, the armor type choice, Search more and the full price scan consumer below were removed; the level comes from the character and the armor type from the worn item. Search live learns which bonus each browse row stands for (WoW Forever gives random items their stats through a bonus ID in the listing link) and saves it in equipLinks. The rest of this plan is kept as the original design record.
+
 ## Goal
 
 Help players find auction listings that upgrade their equipped gear in WoW Forever 1.60.1 (interface 16001). Equip Assistant is an optional addon in the Titan Gathered Forever family. The player searches from the Auction House and reviews the listing in the game's Buy tab.

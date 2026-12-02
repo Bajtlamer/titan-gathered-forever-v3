@@ -2,6 +2,14 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gear upgrades in a small panel beside the Auction House, 0.6.83
+
+### Changed
+
+- **Small panel instead of a large window.** Gear upgrades opens a panel about 360 pixels wide docked to the right of the Auction House: a stat, a slot, Find upgrades, a one-line status in plain words and a list of item, gain (such as +4 Agility) and lowest buyout, cheapest first. Pointing at a row shows what it replaces and the stat before and after; clicking opens the item in Buy.
+- **Fewer choices.** The level comes from your character and the armor type from the item you wear. Only items with more of the chosen stat than the worn one are listed. The All gear mode, All slots, the armor type list, Search more (the search goes on by itself), the eight columns and the technical counters are gone; the counters stay in equipAssistantLog.
+- **The price scan no longer collects gear.** Search live is fast now, so the full Auction House scan is back to prices only, as in 0.6.70.
+
 ## Gear Upgrades logs stopped searches, 0.6.82
 
 ### Changed

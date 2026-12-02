@@ -65,28 +65,7 @@ function Gear.Variant(link)
 end
 
 function Gear.NewSnapshot()
-    return { listings = {}, byVariant = {}, equipment = {}, missingLinks = 0 }
-end
-
--- Classification by ID is cheap and independent of the auction item's suffix. Only equipment needs a full link.
-function Gear.Capture(snapshot, index, itemID, buyout, api)
-    api = api or Gear.Client
-    local equipment = snapshot.equipment[itemID]
-    if equipment == nil then
-        local equip = api.EquipLocation(itemID)
-        if equip then
-            equipment = slotsByEquip[equip] ~= nil
-            snapshot.equipment[itemID] = equipment
-        end
-    end
-    if equipment == false then return end
-    local link = api.AuctionLink(index)
-    local variant = Gear.Variant(link)
-    if not variant then
-        snapshot.missingLinks = snapshot.missingLinks + 1
-        return
-    end
-    Gear.AddListing(snapshot, itemID, link, buyout)
+    return { listings = {}, byVariant = {}, missingLinks = 0 }
 end
 
 function Gear.AddListing(snapshot, itemID, link, buyout, required)
@@ -101,13 +80,6 @@ function Gear.AddListing(snapshot, itemID, link, buyout, required)
         snapshot.listings[#snapshot.listings + 1] = listing
         snapshot.byVariant[variant] = listing
     end
-end
-
-function Gear.Publish(snapshot, at)
-    snapshot.at = at
-    snapshot.byVariant, snapshot.equipment = nil, nil
-    Gear.snapshot = snapshot
-    if Gear.Changed then Gear.Changed() end
 end
 
 -- false means an occupied slot whose link or item data is still unavailable.
@@ -187,11 +159,6 @@ function Client.EquipLocation(itemID)
         return public(equip, 'string'), armorKind(classID, subclassID)
     end
     return public(equip, 'string')
-end
-
-function Client.AuctionLink(index)
-    local ok, link = call(C_AuctionHouse and C_AuctionHouse.GetReplicateItemLink, index)
-    if ok then return public(link, 'string') end
 end
 
 local function armorFromTooltip(link)
