@@ -2,6 +2,8 @@ local ns = { IsPublic = function(value) return value ~= 'secret' end }
 assert(loadfile('TitanGatheredForever_EquipAssistant/Gear.lua'))('EquipAssistant', ns)
 assert(loadfile('TitanGatheredForever_EquipAssistant/LiveSearch.lua'))('EquipAssistant', ns)
 local gear, live = ns.EquipAssistant, ns.EquipAssistant.Live
+-- These checks cover the item group requests: suffix items whose built links this session has not confirmed.
+live.suffixTrust = false
 local elapsed, timers, browseCount, detailCount, published = 0, {}, 0, 0, nil
 GetTime = function() return elapsed end
 time = function() return 1000 end
@@ -25,7 +27,7 @@ Enum = {
 gear.Client.Equipped = function() return {[5] = { stats = { agility = 8 } }} end
 gear.Client.Character = function() return { level = 24 } end
 gear.LiveChanged = function(snapshot) if snapshot then published = snapshot end end
-local cheap = { itemID = 10, itemLevel = 30, itemSuffix = 0 }
+local cheap = { itemID = 10, itemLevel = 30, itemSuffix = 3 }
 local better = { itemID = 20, itemLevel = 31, itemSuffix = 4 }
 local high = { itemID = 30, itemLevel = 80, itemSuffix = 0 }
 local fullBrowse, ready = false, false
@@ -143,7 +145,7 @@ assert(not live.active and live.snapshot.partial and #live.snapshot.listings == 
 local leak = { itemID = 60, itemLevel = 24, itemSuffix = 0 }
 local family = { {itemKey = leak, minPrice = 1} }
 for index = 1, 26 do
-    family[#family + 1] = { itemKey = {itemID = 100 + index, itemLevel = 24, itemSuffix = 0}, minPrice = index * 10 }
+    family[#family + 1] = { itemKey = {itemID = 100 + index, itemLevel = 24, itemSuffix = 1}, minPrice = index * 10 }
 end
 gear.Client.Equipped = function() return {[5] = { armor = 'Leather', stats = { agility = 8 } }} end
 gear.Client.EquipLocation = function(id) return 'INVTYPE_CHEST', id == 60 and 'Cloth' or 'Leather' end
@@ -153,7 +155,7 @@ C_AuctionHouse.SendBrowseQuery = function(query)
 end
 fullBrowse = true
 C_AuctionHouse.GetBrowseResults = function() return family end
-C_AuctionHouse.GetItemKeySampleLink = function() end
+C_AuctionHouse.GetItemKeySampleLink = function(key) return 'item:' .. key.itemID end
 C_AuctionHouse.GetItemKeyRequiredLevel = function() return 24 end
 C_Item.GetItemInfo = function(id) return 'Shoulders', 'item:' .. id end
 C_Item.GetItemStats = function(link) return { ITEM_MOD_AGILITY_SHORT = link == 'item:126' and 15 or 2 } end

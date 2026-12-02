@@ -15,7 +15,7 @@ local miscTypes = {
 local meleeSubclasses = {'Axe1H', 'Axe2H', 'Dagger', 'Mace1H', 'Mace2H', 'Polearm',
     'Sword1H', 'Sword2H', 'Staff', 'Unarmed', 'Generic', 'Fishingpole'}
 local rangedSubclasses = {'Bows', 'Guns', 'Crossbow', 'Thrown', 'Wand'}
-local MAX_KEYS, MAX_BROWSE_PAGES = 24, 3
+local MAX_KEYS, MAX_BROWSE_PAGES = 24, 10
 local SEND_INTERVAL, WAIT_LIMIT = 0.8, 8
 
 local function public(value, kind)
@@ -66,6 +66,47 @@ function Live.Query(slot, wantedArmor)
     }
 end
 
+-- A browse row names the item and its random suffix. Plain items have fixed stats, so a link built from the row reads
+-- the same stats as the listing. A suffix item is trusted the same way only after one exact listing confirmed it in
+-- this session (Live.suffixTrust): until then, and when the check disagrees, suffix items keep the item group request.
+local function builtLink(key)
+    if key.itemSuffix == 0 then return 'item:' .. key.itemID end
+    return 'item:' .. key.itemID .. '::::::' .. key.itemSuffix
+end
+
+local function readStats(link)
+    local ok, values = pcall(C_Item and C_Item.GetItemStats, link)
+    if not ok or not public(values, 'table') then return end
+    local stats = {}
+    for _, stat in ipairs(Gear.stats) do
+        local value = values[stat.token]
+        if not ns.IsPublic(value) then return end
+        stats[stat.value] = type(value) == 'number' and value or 0
+    end
+    return stats
+end
+
+local function sameStats(a, b)
+    for _, stat in ipairs(Gear.stats) do if a[stat.value] ~= b[stat.value] then return false end end
+    return true
+end
+
+local function direct(key)
+    return key.price ~= math.huge and (key.itemKey.itemSuffix == 0 or Live.suffixTrust == true)
+end
+
+local function record(job)
+    local db = ns.db
+    if type(db) ~= 'table' then return end
+    if type(db.equipAssistantLog) ~= 'table' then db.equipAssistantLog = {} end
+    local log = db.equipAssistantLog
+    local stats = job.snapshot.diagnostics
+    log[#log + 1] = { at = time(), slot = job.slot, stat = job.stat, browse = stats.browse, groups = #job.keys,
+        direct = job.direct, details = job.details, timeouts = stats.timeouts, variants = #job.snapshot.listings,
+        trust = Live.suffixTrust, check = Live.suffixCheck }
+    while #log > 12 do table.remove(log, 1) end
+end
+
 local function changed(snapshot)
     if Gear.LiveChanged then Gear.LiveChanged(snapshot) end
 end
@@ -89,6 +130,7 @@ local function complete(job)
     stats.groups = #job.keys
     stats.variants = #job.snapshot.listings
     job.snapshot.more = job.index < #job.keys
+    record(job)
     job.snapshot.byVariant, job.snapshot.equipment = nil, nil
     Live.continuation = job.snapshot.more and job or nil
     Live.snapshot = job.snapshot
@@ -152,12 +194,25 @@ local function send(job, phase, fn, ...)
 end
 
 nextKey = function(job)
-    local key = job.keys[job.index + 1]
-    if job.index >= job.limit or not key then complete(job); return end
-    job.index = job.index + 1
-    changed()
-    send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false,
-        job.query.minLevel, job.query.maxLevel)
+    while true do
+        local key = job.keys[job.index + 1]
+        if not key then complete(job); return end
+        if direct(key) then
+            job.index = job.index + 1
+            job.direct = job.direct + 1
+            local stats = job.snapshot.diagnostics
+            stats.checked = stats.checked + 1
+            Gear.AddListing(job.snapshot, key.itemKey.itemID, builtLink(key.itemKey), key.price, key.required)
+        else
+            if job.details >= job.detailLimit then complete(job); return end
+            job.index = job.index + 1
+            job.details = job.details + 1
+            changed()
+            send(job, 'detail', C_AuctionHouse.SendSearchQuery, key.itemKey, job.query.sorts, false,
+                job.query.minLevel, job.query.maxLevel)
+            return
+        end
+    end
 end
 
 prepareKeys = function(job, full)
@@ -209,7 +264,6 @@ prepareKeys = function(job, full)
         if a.price ~= b.price then return a.price < b.price end
         return a.id < b.id
     end)
-    job.limit = math.min(MAX_KEYS, #job.keys)
     job.browseRows = nil
     nextKey(job)
 end
@@ -272,6 +326,14 @@ local function receiveDetail(job, itemKey)
             job.snapshot.partial = true
         elseif public(listing.buyoutAmount, 'number') and listing.buyoutAmount > 0 then
             if public(listing.itemLink, 'string') and Gear.Variant(listing.itemLink) then
+                if Live.suffixTrust == nil and key.itemKey.itemSuffix ~= 0 then
+                    local exact, built = readStats(listing.itemLink), readStats(builtLink(key.itemKey))
+                    if exact and built then
+                        Live.suffixTrust = sameStats(exact, built)
+                        Live.suffixCheck = { itemID = key.itemKey.itemID, suffix = key.itemKey.itemSuffix,
+                            link = Gear.Variant(listing.itemLink), exact = exact[job.stat], built = built[job.stat] }
+                    end
+                end
                 Gear.AddListing(job.snapshot, key.itemKey.itemID, listing.itemLink, listing.buyoutAmount, key.required)
             else
                 job.snapshot.missingLinks = job.snapshot.missingLinks + 1
@@ -307,7 +369,8 @@ function Live.Start(slot, stat, armorChoice)
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, equipped = equipped, wantedArmor = wantedArmor,
-        query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0 }
+        query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0,
+        direct = 0, details = 0, detailLimit = MAX_KEYS }
     Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
     changed()
     send(job, 'browse', ah.SendBrowseQuery, query)
@@ -340,7 +403,7 @@ function Live.More(slot, stat, armorChoice)
         Gear.AddListing(snapshot, listing.itemID, listing.link, listing.price, listing.required)
     end
     job.snapshot, job.consecutiveTimeouts = snapshot, 0
-    job.limit = math.min(#job.keys, job.index + MAX_KEYS)
+    job.detailLimit = job.details + MAX_KEYS
     Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
     nextKey(job)
 end
@@ -353,7 +416,7 @@ function Live.Status()
         if not job.snapshot.nativeUsable then return 'Retrying with local equipment checks...' end
         return 'Searching the live Auction House for ' .. Gear.slots[job.slot] .. ' gear...'
     end
-    return string.format('Checking live listings: %d of %d item groups', job.index, job.limit)
+    return string.format('Checking live listings: %d of %d item groups', job.index, #job.keys)
 end
 
 function Live.OnEvent(event, itemKey)

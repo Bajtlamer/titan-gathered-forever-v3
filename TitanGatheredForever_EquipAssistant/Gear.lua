@@ -215,7 +215,7 @@ end
 function Client.Item(link)
     local variant = Gear.Variant(link)
     if not variant then return end
-    local ok, name, _, _, level, required, _, _, _, equip, _, _, classID, subclassID =
+    local ok, name, fullLink, _, level, required, _, _, _, equip, _, _, classID, subclassID =
         call(C_Item and C_Item.GetItemInfo, link)
     if not ok or not public(name, 'string') or not public(level, 'number') or not public(required, 'number')
         or not public(equip, 'string') then return end
@@ -223,6 +223,8 @@ function Client.Item(link)
     local read, stats = call(C_Item and C_Item.GetItemStats, link)
     if not read or not public(stats, 'table') then return end
     local itemID = tonumber(variant:match('^item:(%d+)'))
+    -- A link built from a live browse row is bare; the game's own link shows the item in chat and in tooltips.
+    if not link:find('|H', 1, true) and public(fullLink, 'string') and fullLink:find('|H', 1, true) then link = fullLink end
     local displayName = link:match('|h%[(.-)%]|h') or name
     local item = { itemID = itemID, link = link, name = displayName, level = level, required = required, equip = equip, stats = {} }
     if public(classID, 'number') and public(subclassID, 'number') then
