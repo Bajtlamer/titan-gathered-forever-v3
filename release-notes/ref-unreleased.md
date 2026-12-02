@@ -4,6 +4,11 @@ Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6
 
 
 
+## Auction House Gear Upgrades button, 0.6.72
+
+- Place the button in the Buy footer above Scan prices and keep it visible on the Buy screens.
+- Add `/tgf gear` to open the panel or identify the optional addon that needs enabling.
+
 ## Equip Assistant, 0.6.71
 
 - Optional Buy-tab Gear Upgrades panel with one-stat and direct-stat all-gear searches, equipment eligibility, gain and buyout sorting.

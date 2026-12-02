@@ -189,7 +189,12 @@ local function mode(value, label, note)
     }
 end
 
-local function show()
+function Gear.Open()
+    local auction = AuctionHouseFrame
+    if not auction or not auction:IsShown() then
+        ns.Print(Style.Label('Open the Auction House first.'))
+        return
+    end
     if not view then
         view = ns.ListWindow.Create {
             id = 'equipAssistant', standalone = true, frameName = 'TitanGatheredForeverGearUpgrades', title = 'Gear Upgrades',
@@ -211,22 +216,43 @@ local function show()
             Gear.Refresh()
         end
     end
-    if view.window and view.window:IsShown() then view.window:Hide(); return end
     view.Show()
     Gear.Refresh()
 end
 
+local function onBuyTab(auction)
+    local mode = AuctionHouseFrameDisplayMode
+    if mode and mode.Buy and auction.GetDisplayMode then
+        local current = auction:GetDisplayMode()
+        if current == nil then return true end
+        return current == mode.Buy or (mode.ItemBuy ~= nil and current == mode.ItemBuy)
+            or (mode.CommoditiesBuy ~= nil and current == mode.CommoditiesBuy)
+    end
+    local browse = auction.BrowseResultsFrame
+    return not browse or browse:IsShown()
+end
+
 local function attach()
     local auction = AuctionHouseFrame
-    local browse = auction and auction.BrowseResultsFrame
-    if not browse or Gear.button then return end
-    -- The browse frame is visible on Buy only. Use the title strip next to the native close button.
-    local button = CreateFrame('Button', nil, browse, 'UIPanelButtonTemplate')
-    button:SetSize(135, 22)
-    button:SetPoint('TOPRIGHT', auction, 'TOPRIGHT', -31, -2)
-    button:SetText('Gear Upgrades')
-    button:SetScript('OnClick', show)
-    Gear.button = button
+    if not auction then return end
+    local button = Gear.button
+    if not button then
+        -- The Auction House itself owns the button so other pane artwork cannot cover it.
+        button = CreateFrame('Button', nil, auction, 'UIPanelButtonTemplate')
+        Gear.button = button
+        button:SetSize(135, 22)
+        button:SetPoint('BOTTOMRIGHT', auction, 'BOTTOMRIGHT', -12, 6)
+        button:SetFrameLevel(auction:GetFrameLevel() + 15)
+        button:SetText('Gear Upgrades')
+        button:SetScript('OnClick', function()
+            if view and view.window and view.window:IsShown() then view.window:Hide()
+            else Gear.Open() end
+        end)
+        if hooksecurefunc and auction.SetDisplayMode then
+            hooksecurefunc(auction, 'SetDisplayMode', function() button:SetShown(onBuyTab(auction)) end)
+        end
+    end
+    button:SetShown(onBuyTab(auction))
 end
 
 function Gear.Initialize()
@@ -237,6 +263,7 @@ function Gear.Initialize()
     frame:SetScript('OnEvent', function(_, event, itemID)
         if event == 'AUCTION_HOUSE_SHOW' then
             attach()
+            C_Timer.After(0, attach)
         elseif event == 'AUCTION_HOUSE_CLOSED' then
             generation = generation + 1
             if view and view.window then view.window:Hide() end

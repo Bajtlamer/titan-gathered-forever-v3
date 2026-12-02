@@ -119,17 +119,24 @@ date = os.date
 C_Timer = { After = function(_, callback) queue[#queue + 1] = callback end }
 local function frame()
     return {
-        events = {}, SetSize = function() end, SetPoint = function() end, SetText = function() end,
+        events = {}, SetSize = function() end, SetPoint = function(self, ...) self.point = {...} end,
+        SetText = function() end, SetFrameLevel = function(self, level) self.level = level end,
+        GetFrameLevel = function() return 1 end, SetShown = function(self, shown) self.hidden = not shown end,
         SetScript = function(self, name, fn) self[name] = fn end,
         RegisterEvent = function(self, name) self.events[name] = true end,
         IsShown = function(self) return not self.hidden end, Hide = function(self) self.hidden = true end,
     }
 end
-CreateFrame = frame
-AuctionHouseFrameDisplayMode = { Buy = 1 }
+CreateFrame = function(_, _, parent) local result = frame(); result.parent = parent; return result end
+hooksecurefunc = function(object, method, handler)
+    local original = object[method]
+    object[method] = function(...) original(...); handler(...) end
+end
+AuctionHouseFrameDisplayMode = { Buy = 1, Sell = 2, ItemBuy = 3 }
 AuctionHouseFrame = frame()
-AuctionHouseFrame.BrowseResultsFrame = frame()
-AuctionHouseFrame.SetDisplayMode = function(_, mode) assert(mode == 1) end
+AuctionHouseFrame.SetDisplayMode = function(self, mode) self.mode = mode end
+AuctionHouseFrame.GetDisplayMode = function(self) return self.mode end
+AuctionHouseFrame:SetDisplayMode(1)
 AuctionHouseFrame.SetSearchText = function(_, value) searchText = value; return true end
 AuctionHouseFrame.SearchBar = { SearchButton = {
     IsEnabled = function() return true end, Click = function() searches = searches + 1 end,
@@ -157,6 +164,13 @@ assert(loadfile('TitanGatheredForever_EquipAssistant/View.lua'))('TitanGatheredF
 gear.Initialize()
 gear.frame:OnEvent('AUCTION_HOUSE_SHOW')
 assert(gear.button and gear.frame.events.PLAYER_EQUIPMENT_CHANGED)
+assert(gear.button.parent == AuctionHouseFrame and gear.button.point[1] == 'BOTTOMRIGHT'
+    and gear.button.level > AuctionHouseFrame:GetFrameLevel())
+assert(gear.button:IsShown(), 'Buy must expose the button even without a browse-result child')
+AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Sell)
+assert(not gear.button:IsShown())
+AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.ItemBuy)
+assert(gear.button:IsShown())
 gear.button:OnClick()
 while #queue > 0 do table.remove(queue, 1)() end
 assert(window.spec.standalone and #window.results == 2 and window.results[1].gain == 4)
@@ -165,4 +179,6 @@ while #queue > 0 do table.remove(queue, 1)() end
 assert(#window.results == 2 and window.results[1].delta.agility == 4)
 window.Current().click(window.results[1])
 assert(searchText == 'New helmet' and searches == 1 and window.window.hidden and #printed == 1)
+gear.Open()
+assert(window.window:IsShown())
 print('Equip Assistant: Buy panel, both filter modes and native search handoff passed.')

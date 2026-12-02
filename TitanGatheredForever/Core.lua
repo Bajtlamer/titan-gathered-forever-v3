@@ -309,7 +309,7 @@ local function start()
     ns.Movable.Initialize()
     -- The auction features come with the Auction house module (TitanGatheredForever_AuctionItems); without it they are absent.
     if ns.AuctionScan then ns.AuctionScan.Initialize() end
-    if ns.EquipAssistant and ns.AuctionScan then ns.EquipAssistant.Initialize() end
+    if ns.EquipAssistant and ns.EquipAssistant.Initialize and ns.AuctionScan then ns.EquipAssistant.Initialize() end
     if ns.AuctionUndercut then ns.AuctionUndercut.Initialize() end
     if ns.AuctionHistory then ns.AuctionHistory.Initialize() end
     ns.LootIncome.Initialize()
@@ -440,6 +440,16 @@ local function start()
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
+            return
+        end
+        if command == 'gear' then
+            if not (ns.EquipAssistant and ns.EquipAssistant.Open) then
+                ns.Print('Enable Titan Gathered Forever: Equip Assistant in the AddOns list.')
+            elseif not ns.AuctionScan then
+                ns.Print(ns.AUCTION_MODULE_MISSING)
+            else
+                ns.EquipAssistant.Open()
+            end
             return
         end
         if command == 'sales' then
