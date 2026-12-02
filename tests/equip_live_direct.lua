@@ -163,4 +163,20 @@ test('a stopped search is logged with its reason', function()
     assert(ns.db.equipAssistantLog[#ns.db.equipAssistantLog] == entry, 'no entry without a search')
 end)
 
+test('a damage search for the main hand asks only for the worn weapon type', function()
+    setup(); ns.db = { equipLinks = { plain = true } }
+    Enum.ItemWeaponSubclass = { Dagger = 15, Sword1H = 7 }
+    Enum.ItemArmorSubclass.Shield = 6
+    gear.Client.Equipped = function() return {[16] = { kind = '2:15', equip = 'INVTYPE_WEAPON', stats = { dps = 10 } }} end
+    local sent
+    C_AuctionHouse.SendBrowseQuery = function(query) sent = query end
+    rows = { row(70, 0, 100) }
+    live.Start(16, 'damage', 'match')
+    runUntil(elapsed + 1)
+    assert(live.active, 'the damage score starts a search')
+    assert(sent and #sent.itemClassFilters == 1, 'one weapon type')
+    assert(sent.itemClassFilters[1].classID == 2 and sent.itemClassFilters[1].subClassID == 15)
+    live.Cancel()
+end)
+
 print('PASS ' .. passed .. ' Equip Assistant learned live search checks')

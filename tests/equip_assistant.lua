@@ -4,7 +4,7 @@ local gear = ns.EquipAssistant
 local function item(equip, agility, stamina, itemID)
     return {
         equip = equip, itemID = itemID or 1, usable = true, required = 10,
-        stats = { agility = agility, stamina = stamina, strength = 0, intellect = 0, spirit = 0, armor = 0 },
+        stats = { agility = agility, stamina = stamina, strength = 0, intellect = 0, spirit = 0, armor = 0, dps = 0, ap = 0, rap = 0, spell = 0 },
     }
 end
 local character = { level = 30, dualWield = true }
@@ -76,6 +76,44 @@ assert(not gear.Evaluate(offhand, {[16] = weapon, [17] = shield}, character, 'ag
 assert(gear.Evaluate(offhand, {[16] = sword, [17] = shield}, character, 'agility').slot == 17)
 
 
+-- One damage score: weapon DPS plus attack power / 14 by the class rules of Titan Approx DPS; spell damage for casters.
+local function gearItem(equip, kind, fields)
+    local stats = { agility = 0, stamina = 0, strength = 0, intellect = 0, spirit = 0, armor = 0, dps = 0, ap = 0, rap = 0, spell = 0 }
+    for key, value in pairs(fields or {}) do stats[key] = value end
+    return { equip = equip, kind = kind, itemID = 1, usable = true, required = 10, stats = stats }
+end
+local function near(a, b) return math.abs(a - b) < 0.001 end
+local rogue = { level = 30, class = 'ROGUE', dualWield = true }
+local worn = gearItem('INVTYPE_SHOULDER', '4:2', { stamina = 5 })
+local function score(candidate, equipped, who, slot) return gear.Evaluate(candidate, equipped, who, 'damage', slot, 100, nil, 'match') end
+local r = score(gearItem('INVTYPE_SHOULDER', '4:2', { agility = 5 }), { [3] = worn }, rogue, 3)
+assert(r and near(r.gain, 5 / 14), 'rogue: Agility is attack power')
+assert(r.delta.stamina == -5 and r.delta.agility == 5, 'the trade-off is kept for the tooltip')
+assert(near(score(gearItem('INVTYPE_SHOULDER', '4:2', { ap = 14 }), { [3] = worn }, rogue, 3).gain, 1))
+assert(not score(gearItem('INVTYPE_SHOULDER', '4:2', { stamina = 12 }), { [3] = worn }, rogue, 3), 'Stamina adds no damage')
+local dagger = gearItem('INVTYPE_WEAPON', '2:15', { dps = 10 })
+r = score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 12, agility = 2 }), { [16] = dagger, [17] = dagger }, rogue, 16)
+assert(r and near(r.gain, 2 + 2 / 14), 'main hand: weapon DPS in full')
+assert(not score(gearItem('INVTYPE_WEAPON', '2:7', { dps = 20 }), { [16] = dagger, [17] = dagger }, rogue, 16), 'same weapon type only')
+r = score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 12 }), { [16] = dagger, [17] = dagger }, rogue, 17)
+assert(r and near(r.gain, 1), 'off hand: weapon DPS counts half')
+local warrior = { level = 30, class = 'WARRIOR', dualWield = false }
+assert(near(score(gearItem('INVTYPE_SHOULDER', '4:4', { strength = 7 }), { [3] = gearItem('INVTYPE_SHOULDER', '4:4') }, warrior, 3).gain, 1))
+local hunter = { level = 30, class = 'HUNTER', dualWield = true }
+local bow = gearItem('INVTYPE_RANGED', '2:2', { dps = 8 })
+assert(near(score(gearItem('INVTYPE_RANGED', '2:2', { dps = 11, agility = 1 }), { [18] = bow }, hunter, 18).gain, 3 + 2 / 14))
+assert(near(score(gearItem('INVTYPE_SHOULDER', '4:3', { agility = 7 }), { [3] = gearItem('INVTYPE_SHOULDER', '4:3') }, hunter, 3).gain, 1))
+local mage = { level = 30, class = 'MAGE', dualWield = false }
+local robe = gearItem('INVTYPE_ROBE', '4:1')
+assert(score(gearItem('INVTYPE_ROBE', '4:1', { spell = 10 }), { [5] = robe }, mage, 5).gain == 10, 'casters: spell damage')
+assert(not score(gearItem('INVTYPE_ROBE', '4:1', { agility = 10 }), { [5] = robe }, mage, 5))
+local wand = gearItem('INVTYPE_RANGEDRIGHT', '2:19', { dps = 9 })
+assert(score(gearItem('INVTYPE_RANGEDRIGHT', '2:19', { dps = 12 }), { [18] = wand }, mage, 18).gain == 3, 'wand DPS')
+local unreadable = gearItem('INVTYPE_SHOULDER', '4:2'); unreadable.stats.ap = nil
+local none, unknownScore = score(unreadable, { [3] = worn }, rogue, 3)
+assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zero')
+assert(gear.DamageUnit(rogue, 3) == 'DPS' and gear.DamageUnit(mage, 5) == 'spell damage' and gear.DamageUnit(mage, 18) == 'DPS')
+
 -- The client reads the exact variant link and distinguishes unavailable data from an absent stat.
 Enum = { ItemClass = { Armor = 4 }, ItemArmorSubclass = { Cloth = 1, Leather = 2, Mail = 3, Plate = 4 } }
 C_Item = {
@@ -92,6 +130,12 @@ assert(metadata.stats.stamina == 0 and metadata.stats.armor == 64 and metadata.a
 local equipLocation, armorType = gear.Client.EquipLocation(25)
 assert(equipLocation == 'INVTYPE_HEAD' and armorType == 'Leather')
 assert(not gear.Client.Item('item:25:0:2'))
+assert(metadata.kind == '4:2' and metadata.stats.dps == 0 and metadata.stats.ap == 0 and metadata.stats.spell == 0)
+C_Item.GetItemStats = function() return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 12.5, ITEM_MOD_ATTACK_POWER_SHORT = 20,
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = 6, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9 } end
+local weaponData = gear.Client.Item('item:25:0:1')
+assert(weaponData.stats.dps == 12.5 and weaponData.stats.ap == 20 and weaponData.stats.rap == 6 and weaponData.stats.spell == 9)
+C_Item.GetItemStats = function(link) if link == 'item:25:0:1' then return { ITEM_MOD_AGILITY_SHORT = 4 } end end
 -- Wearable means no red line in the item tooltip (armor or weapon type, level, class): IsUsableItem answers
 -- whether an item can be clicked, which is false for armor.
 local lines = {}
@@ -176,6 +220,7 @@ local function upgrade(agility, link)
 end
 local items = { ['item:26'] = upgrade(12, 'item:26'), ['item:27'] = upgrade(10, 'item:27'), ['item:28'] = upgrade(6, 'item:28') }
 gear.Client.Equipped = function() return { [1] = helmet }, {} end
+character.class = 'ROGUE'
 gear.Client.Character = function() return character end
 gear.Client.Item = function(link) return items[link] end
 gear.Client.Usable = function() return true end
@@ -201,18 +246,25 @@ local top, bottom = panel.points[1], panel.points[2]
 assert(top[1] == 'TOPLEFT' and top[2] == AuctionHouseFrame and top[3] == 'TOPRIGHT', 'docked to the right')
 assert(bottom and bottom[1] == 'BOTTOMLEFT' and bottom[2] == AuctionHouseFrame and bottom[3] == 'BOTTOMRIGHT', 'full height')
 assert(panel.width and panel.width <= 380, 'small panel')
-assert(not rawget(panel, 'modes') and not rawget(panel, 'armor') and not rawget(panel, 'more'), 'no modes, armor choice or Search more')
--- Only real slots: a live search needs one.
-for _, option in ipairs(panel.slot.options()) do assert(option.value ~= false) end
-assert(plain(panel.status:GetText()):find('Pick a stat and a slot', 1, true))
+assert(not rawget(panel, 'modes') and not rawget(panel, 'armor') and not rawget(panel, 'more') and not rawget(panel, 'stat'),
+    'no modes, stat or armor choice, no Search more')
+-- The header says where the help comes from and what it looks for.
+assert(plain(panel.title:GetText()) == 'Gathered Equip Assistant' and plain(panel.subtitle:GetText()) == 'Gear upgrades')
+-- Only the slots the character wears something in.
+local options = panel.slot.options()
+assert(#options == 1 and options[1].value == 1, 'only equipped slots')
+assert(plain(panel.status:GetText()):find('Pick a slot', 1, true), plain(panel.status:GetText()))
 
 -- Find upgrades without a slot asks for one; with a slot it searches with the worn armor type.
 panel.find:OnClick()
 assert(not started and plain(panel.status:GetText()):find('slot', 1, true))
-panel.stat.set('agility'); panel.slot.set(1)
-assert(ns.settings.equipAssistantStat == 'agility' and ns.settings.equipAssistantSlot == 1)
+panel.slot.set(1)
+assert(ns.settings.equipAssistantSlot == 1)
+local criteria = plain(panel.criteria:GetText())
+assert(criteria:find('Head', 1, true) and criteria:find('level 30', 1, true) and criteria:find('14 attack power = 1 DPS', 1, true), criteria)
+assert(criteria:find('Agility and Strength', 1, true), criteria)
 panel.find:OnClick()
-assert(started.slot == 1 and started.stat == 'agility' and started.armor == 'match')
+assert(started.slot == 1 and started.stat == 'damage' and started.armor == 'match')
 
 -- Results: only items with more Agility than the worn one, cheapest first, as item, gain and price.
 local snapshot = gear.NewSnapshot()
@@ -226,9 +278,9 @@ gear.Live.snapshot = snapshot
 gear.LiveChanged(snapshot)
 drain()
 local first, second = panel.rows[1], panel.rows[2]
-assert(plain(first.name:GetText()) == 'Helmet +10' and plain(first.gain:GetText()) == '+2 Agility', plain(first.gain:GetText()))
+assert(plain(first.name:GetText()) == 'Helmet +10' and plain(first.gain:GetText()) == '+0.1 DPS', plain(first.gain:GetText()))
 assert(first.price:GetText() == 'coin300')
-assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+4 Agility')
+assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+0.3 DPS')
 assert(panel.rows[3]:IsShown() == false, 'the weaker item is not an upgrade')
 assert(plain(panel.status:GetText()):find('2 upgrades', 1, true), plain(panel.status:GetText()))
 
@@ -246,7 +298,7 @@ gear.LiveChanged(snapshot)
 drain()
 local shown = 0
 for _, line in ipairs(panel.rows) do if line:IsShown() then shown = shown + 1 end end
-assert(shown == math.floor((520 - 130) / 20), 'rows that fit below the headers: ' .. shown)
+assert(shown == math.floor((520 - 172) / 20), 'rows that fit below the header and column titles: ' .. shown)
 -- More results than rows: a scrollbar shows and the status says which part is shown.
 assert(panel.scroll and panel.scroll:IsShown() and panel.scroll.max == 30 - shown, 'scrollbar for the rest')
 assert(plain(panel.status:GetText()):find('Showing 1-' .. shown .. ' of 30 upgrades', 1, true), plain(panel.status:GetText()))
@@ -273,7 +325,7 @@ assert(ns.settings.columnSort.equipAssistant.column == 3 and ns.settings.columnS
 headers.price:OnClick()
 assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('cheapest first', 1, true))
 headers.gain:OnClick()
-assert(plain(panel.rows[1].gain:GetText()) == '+4 Agility' and plain(panel.status:GetText()):find('biggest gain first', 1, true))
+assert(plain(panel.rows[1].gain:GetText()) == '+0.3 DPS' and plain(panel.status:GetText()):find('biggest gain first', 1, true))
 headers.name:OnClick()
 assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('by name', 1, true))
 headers.price:OnClick(); headers.price:OnClick()
@@ -308,8 +360,6 @@ snapshot.listings = { { itemID = 26, link = 'item:26', variant = 'item:26', pric
 gear.LiveChanged(snapshot)
 drain()
 local check = ns.db.equipAssistantCheck
-assert(check and check.slot == 1 and check.stat == 'agility' and check.level == 30)
-assert(check.worn.agility == 8 and check.worn.armor == nil)
-assert(#check.rows == 2 and check.rows[1].result == 'upgrade' and check.rows[1].agility == 12)
-assert(check.rows[2].result == 'no gain' and check.rows[2].agility == 6)
+assert(check and check.slot == 1 and check.stat == 'damage' and check.level == 30)
+assert(#check.rows == 2 and check.rows[1].result == 'upgrade' and check.rows[2].result == 'no gain')
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

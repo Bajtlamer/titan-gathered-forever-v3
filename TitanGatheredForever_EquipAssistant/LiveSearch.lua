@@ -28,7 +28,7 @@ local function keyID(key)
     return key.itemID .. ':' .. key.itemLevel .. ':' .. key.itemSuffix
 end
 
-function Live.Query(slot, wantedArmor)
+function Live.Query(slot, wantedArmor, wantedKind)
     local enums = Enum
     if not (enums and enums.InventoryType and enums.ItemClass and enums.AuctionHouseFilter
         and enums.AuctionHouseSortOrder) then return end
@@ -58,6 +58,11 @@ function Live.Query(slot, wantedArmor)
     end
     local weapons = ((slot == 16 or slot == 17) and meleeSubclasses) or (slot == 18 and rangedSubclasses)
     for _, subclass in ipairs(weapons or {}) do add(enums.ItemClass.Weapon, enums.ItemWeaponSubclass, subclass) end
+    -- A weapon slot asks only for the kind worn there (a dagger, a shield), which the comparison requires anyway.
+    local classID, subClassID = tostring(wantedKind or ''):match('^(%d+):(%d+)$')
+    if classID and (slot == 16 or slot == 17 or slot == 18) then
+        filters = { { classID = tonumber(classID), subClassID = tonumber(subClassID) } }
+    end
     if #filters == 0 then return end
     return {
         searchString = '', minLevel = 0, maxLevel = 0, itemClassFilters = filters,
@@ -432,7 +437,8 @@ function Live.Start(slot, stat, armorChoice)
     if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
     if equipped[slot] == false then Live.Cancel('The equipped item is still loading. Try again shortly.'); return end
     local wantedArmor = Gear.ArmorType(slot, armorChoice, equipped[slot])
-    local query = Live.Query(slot, wantedArmor)
+    local wantedKind = armorChoice == 'match' and equipped[slot].kind or nil
+    local query = Live.Query(slot, wantedArmor, wantedKind)
     local ah = C_AuctionHouse
     if not (query and ah and ah.SendBrowseQuery and ah.GetBrowseResults and ah.HasFullBrowseResults
         and ah.SendSearchQuery and ah.GetNumItemSearchResults and ah.GetItemSearchResultInfo
@@ -440,9 +446,10 @@ function Live.Start(slot, stat, armorChoice)
         Live.Cancel('Live search is unavailable for this slot on this client.')
         return
     end
+    -- A named stat orders the item groups by a likely gain; the damage score has no single stat to order by.
     local token
     for _, definition in ipairs(Gear.stats) do if definition.value == stat then token = definition.token; break end end
-    if not token then return end
+    if not token and stat ~= 'damage' then return end
     local character = Gear.Client.Character(equipped)
     if character.level <= 0 then Live.Cancel('Your character level is still loading. Try again shortly.'); return end
     query.maxLevel = character.level

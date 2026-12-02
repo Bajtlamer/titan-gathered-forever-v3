@@ -2,6 +2,15 @@
 
 Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Gathered Equip Assistant ranks gear by damage, 0.6.89
+
+### Changed
+
+- **One damage score instead of a chosen stat.** A listed item adds damage over the worn one: weapon DPS plus attack power from Strength and Agility by class, 14 attack power = 1 DPS, the rules of Titan Approx DPS (a rogue gets 1 attack power from each point of Agility and Strength, a warrior, paladin, shaman or druid 2 from Strength, a hunter 2 ranged attack power from Agility). The off hand weapon counts half its DPS, a melee class's ranged weapon only its stats. Mages, priests and warlocks count spell damage, a wand its DPS. Crit and hit are not counted. The gain shows as +0.4 DPS, and the row tooltip lists every other stat change, losses in red. The stat list is gone.
+- **Same weapon type.** A weapon slot compares the kind worn there only (a dagger with daggers, a shield with shields, a two-handed weapon with two-handed ones), as armor slots keep the worn armor type, and the search asks the Auction House for that kind alone.
+- **Only worn slots.** The slot list shows the slots you wear something in.
+- **A header that explains.** The panel is titled Gathered Equip Assistant, then Gear upgrades, then one line of what the search looks for, set from the character and the worn item, such as Leather Shoulder for level 24 that adds damage, with how damage is counted for that slot.
+
 ## Gear upgrades sorts by its column headers, 0.6.88
 
 ### Added

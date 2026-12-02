@@ -96,6 +96,44 @@ local function conflicts(candidate, equipped, slot, second)
     return candidate.category ~= nil and count >= candidate.limit
 end
 
+-- One damage score per item, the uncalibrated core of Titan Approx DPS: damage per second = weapon DPS + attack power
+-- / 14, attack power from Strength and Agility by class (its ItemEffects rules). Casters count spell damage, a wand its
+-- DPS. In the off hand weapon DPS counts half; a melee class's ranged weapon adds only its stats. Crit and hit are not
+-- counted. nil when a stat the score needs cannot be read.
+local MELEE = { WARRIOR = { strength = 2 }, PALADIN = { strength = 2 }, SHAMAN = { strength = 2 }, DRUID = { strength = 2 },
+    ROGUE = { strength = 1, agility = 1 } }
+local CASTERS = { MAGE = true, PRIEST = true, WARLOCK = true }
+Gear.MELEE, Gear.CASTERS = MELEE, CASTERS
+
+function Gear.DamageKind(character, slot)
+    if CASTERS[character.class] then return slot == 18 and 'wand' or 'spell' end
+    if character.class == 'HUNTER' then return 'ranged' end
+    if MELEE[character.class] then return 'melee' end
+end
+
+function Gear.DamageUnit(character, slot)
+    return Gear.DamageKind(character, slot) == 'spell' and 'spell damage' or 'DPS'
+end
+
+function Gear.Damage(item, slot, character)
+    local s, kind = item.stats, Gear.DamageKind(character, slot)
+    if kind == 'spell' then return s.spell end
+    if kind == 'wand' then return s.dps end
+    if kind == 'ranged' then
+        if s.rap == nil or s.agility == nil or (slot == 18 and s.dps == nil) then return end
+        return (slot == 18 and s.dps or 0) + (s.rap + 2 * s.agility) / 14
+    end
+    local rule = MELEE[character.class]
+    if not rule or s.ap == nil or s.strength == nil or s.agility == nil then return end
+    local hand = slot == 16 and 1 or slot == 17 and 0.5 or 0
+    if hand > 0 and s.dps == nil then return end
+    return hand * (s.dps or 0) + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
+end
+
+local WEAPON_SLOTS = { [16] = true, [17] = true, [18] = true }
+Gear.DAMAGE_KEYS = { dps = { 'ITEM_MOD_DAMAGE_PER_SECOND_SHORT' }, ap = { 'ITEM_MOD_ATTACK_POWER_SHORT' },
+    rap = { 'ITEM_MOD_RANGED_ATTACK_POWER_SHORT' }, spell = { 'ITEM_MOD_SPELL_POWER_SHORT', 'ITEM_MOD_SPELL_DAMAGE_DONE_SHORT' } }
+
 local function compare(stat, candidate, current, extra, delta)
     local incoming, outgoing = candidate.stats[stat], current.stats[stat]
     local displaced = extra and extra.stats[stat] or 0
@@ -122,10 +160,20 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
             if current == false or (twoHand and offHand == false) then
                 unknown = true
             elseif (not armor or candidate.armor == armor)
+                and not (WEAPON_SLOTS[slot] and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
                 and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
                 local extra = twoHand and offHand or nil
                 local delta, gain, before, after = {}, nil, nil, nil
-                if stat then
+                if stat == 'damage' then
+                    after, before = Gear.Damage(candidate, slot, character), Gear.Damage(current, slot, character)
+                    local displaced = extra and Gear.Damage(extra, 17, character) or 0
+                    if after == nil or before == nil or displaced == nil then unknown = true
+                    else
+                        before = before + displaced
+                        gain = after - before
+                        for _, tracked in ipairs(Gear.stats) do compare(tracked.value, candidate, current, extra, delta) end
+                    end
+                elseif stat then
                     gain, before, after = compare(stat, candidate, current, extra, delta)
                     if gain == nil then unknown = true
                     elseif after <= 0 then gain = nil end
@@ -139,7 +187,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                     end
                     if valid then gain = total end
                 end
-                if gain and gain > 0 and (not best or gain > best.gain) then
+                if gain and gain > (stat == 'damage' and 0.005 or 0) and (not best or gain > best.gain) then
                     best = { slot = slot, item = candidate, current = current, extra = extra,
                         price = price, required = required, gain = gain, before = before, after = after, delta = delta }
                 end
@@ -182,7 +230,7 @@ end
 function Client.Item(link)
     local variant = Gear.Variant(link)
     if not variant then return end
-    local ok, name, fullLink, _, level, required, _, _, _, equip, _, _, classID, subclassID =
+    local ok, name, fullLink, _, level, required, _, subType, _, equip, _, _, classID, subclassID =
         call(C_Item and C_Item.GetItemInfo, link)
     if not ok or not public(name, 'string') or not public(level, 'number') or not public(required, 'number')
         or not public(equip, 'string') then return end
@@ -199,6 +247,9 @@ function Client.Item(link)
     for _ in pairs(stats) do item.statKeys = item.statKeys + 1 end
     if public(classID, 'number') and public(subclassID, 'number') then
         item.armor = armorKind(classID, subclassID)
+        -- Weapon slots compare the same kind only (a dagger with daggers, a shield with shields).
+        item.kind = classID .. ':' .. subclassID
+        item.subType = public(subType, 'string')
     else
         local _, armor = Client.EquipLocation(itemID)
         item.armor = armor
@@ -212,6 +263,16 @@ function Client.Item(link)
             elseif value == nil then value = 0 end
             item.stats[stat.value] = public(value, 'number')
         end
+    end
+    -- What the damage score reads; absent means 0, a hidden value unknown.
+    for field, keys in pairs(Gear.DAMAGE_KEYS) do
+        local value = 0
+        for _, key in ipairs(keys) do
+            local raw = stats[key]
+            if not ns.IsPublic(raw) then value = nil; break end
+            if type(raw) == 'number' then value = raw; break end
+        end
+        item.stats[field] = value
     end
     local uniqueOK, unique = call(C_Item.GetItemUniquenessByID, itemID)
     local categoryOK, category, limit = call(C_Item.GetItemUniqueness, link)
@@ -246,7 +307,8 @@ function Client.Character(equipped)
     local ok, dual = call(CanDualWield)
     local off = equipped[17]
     local usingOffHandWeapon = off and (off.equip == 'INVTYPE_WEAPON' or off.equip == 'INVTYPE_WEAPONOFFHAND')
-    return { level = public(UnitLevel('player'), 'number') or 0,
+    local classOK, _, class = call(UnitClass, 'player')
+    return { level = public(UnitLevel('player'), 'number') or 0, class = classOK and public(class, 'string') or nil,
         dualWield = (ok and public(dual, 'boolean') == true) or usingOffHandWeapon == true }
 end
 
