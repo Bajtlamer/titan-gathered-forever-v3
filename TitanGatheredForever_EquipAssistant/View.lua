@@ -527,7 +527,14 @@ local function build(auction)
     panel.scroll:Hide()
     buildOptions()
     panel:SetScript('OnSizeChanged', showRows)
-    panel:HookScript('OnHide', function() if Live and (Live.active or Live.autoContinue) then Live.Cancel() end end)
+    panel:HookScript('OnHide', function()
+        if Live and (Live.active or Live.autoContinue) then Live.Cancel() end
+        -- Our tooltip lives only with the panel; a tooltip of anything else is left alone.
+        local owner = GameTooltip.GetOwner and GameTooltip:GetOwner()
+        for _, line in ipairs(panel.rows) do
+            if owner == line then GameTooltip:Hide(); break end
+        end
+    end)
 end
 
 function Gear.Open()

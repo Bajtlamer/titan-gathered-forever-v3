@@ -520,6 +520,16 @@ gear.LiveChanged(snapshot); drain()
 panel.rows[1]:OnEnter()
 local tip = table.concat(tipLines, '\n')
 assert(tip:find('Effect on your character', 1, true), tip)
+-- The block belongs to the panel: when the panel hides (the Auction House closes) its tooltip goes with it, and a
+-- tooltip owned by anything else is left alone.
+GameTooltip.GetOwner = function() return panel.rows[1] end
+GameTooltip.hidden = false
+panel:OnHide()
+assert(GameTooltip.hidden == true, 'our tooltip closes with the panel')
+GameTooltip.GetOwner = function() return AuctionHouseFrame end
+GameTooltip.hidden = false
+panel:OnHide()
+assert(GameTooltip.hidden == false, 'a game tooltip stays')
 -- A divider and the module name separate the addon's lines from the item tooltip, before Replaces.
 local source, replaces
 for index, line in ipairs(tipLines) do

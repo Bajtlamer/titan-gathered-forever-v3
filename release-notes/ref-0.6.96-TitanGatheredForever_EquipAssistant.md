@@ -1,6 +1,6 @@
-# Titan Gathered Forever: Equip Assistant 0.6.95
+# Titan Gathered Forever: Equip Assistant 0.6.96
 
-First release. Requires the core 0.6.95 and the Auction house module 0.6.95.
+First release. Requires the core 0.6.96 and the Auction house module 0.6.96.
 
 ## What it does
 
@@ -17,7 +17,7 @@ Equip Assistant finds gear upgrades at the Auction House. In the Buy tab press *
   - **Max buyout** in gold: dearer items are hidden, and the status line says how many.
 - **The header says what it looks for**, for example: Leather Chest for level 24 with more Agility, your primary stat. For a main-hand weapon: Dagger for level 24 that adds damage. Damage: weapon DPS, plus Agility and Strength give 1 attack power each, 14 attack power = 1 DPS.
 - **The list**: item, gain (+3 Agility on armor, +1.2 DPS on a weapon) and lowest buyout, cheapest first. Click Item, Gain or Buyout to sort; the order is remembered. A scrollbar shows when there are more upgrades than rows.
-- **Tooltip**: under a divider and the title Gathered Equip Assistant, so you can tell it from the game's item text: what the item replaces, the gain, every other stat change (losses in red) and what that means for your character, each with its share of your current total: Damage +0.2 DPS (+0.5%), Attack power +3 (+1.5%), Health -40 (-5.0%), Mana, Armor, Spell damage, and Spirit (regeneration) as its share of your Spirit. Health is 10 per Stamina and mana 15 per Intellect above the first 20 points, by the rules of Titan Approx DPS; losses are red.
+- **Tooltip**: under a divider and the title Gathered Equip Assistant, so you can tell it from the game's item text, and only on the rows of the panel (other item tooltips are not changed): what the item replaces, the gain, every other stat change (losses in red) and what that means for your character, each with its share of your current total: Damage +0.2 DPS (+0.5%), Attack power +3 (+1.5%), Health -40 (-5.0%), Mana, Armor, Spell damage, and Spirit (regeneration) as its share of your Spirit. Health is 10 per Stamina and mana 15 per Intellect above the first 20 points, by the rules of Titan Approx DPS; losses are red.
 - **Click a row** to open the item in Buy and buy it there.
 
 ## How the search works
