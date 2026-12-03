@@ -111,8 +111,20 @@ function Gear.DamageKind(character, slot)
     if MELEE[character.class] then return 'melee' end
 end
 
+-- Whether the weapon's own DPS is part of the score in this slot (as in Gear.Damage): a melee class's main and off hand,
+-- a hunter's ranged weapon, a wand.
+function Gear.CountsWeaponDPS(character, slot)
+    local kind = Gear.DamageKind(character, slot)
+    return kind == 'wand' or (kind == 'melee' and (slot == 16 or slot == 17)) or (kind == 'ranged' and slot == 18)
+end
+
+-- The unit the gain is shown in. DPS only where a weapon's DPS counts; elsewhere the score is attack power / 14, so it
+-- is shown as the attack power it adds (gain * 14), the same order and no DPS on a chest or gloves.
 function Gear.DamageUnit(character, slot)
-    return Gear.DamageKind(character, slot) == 'spell' and 'spell damage' or 'DPS'
+    local kind = Gear.DamageKind(character, slot)
+    if kind == 'spell' then return 'spell damage' end
+    if Gear.CountsWeaponDPS(character, slot) then return 'DPS' end
+    return kind == 'ranged' and 'ranged attack power' or 'attack power'
 end
 
 function Gear.Damage(item, slot, character)

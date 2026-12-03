@@ -4,9 +4,9 @@
 Drawn procedurally with Pillow in the family of the other emblems, like Discovery's (tools/generate_discovery_art.py,
 whose background and frame it reuses): a dark midnight blue field, the antique gold bevel frame with clipped corners and
 one strong central subject, a steel breastplate with gold trim and a green arrow pointing up for a better piece of gear.
-The output is deterministic for one Pillow version and is written to artwork/v1/TitanGatheredForever_EquipAssistant/
-(master, 1024px logo, 400px avatar, 64px preview and Icon.tga). Run tools/generate_brand_icons.py afterwards to copy
-the icon into the runtime folder.
+The output is deterministic for one Pillow version. It was the first draft: the published emblem in
+artwork/v1/TitanGatheredForever_EquipAssistant/ is the owner's painted version, so this script writes to its procedural/
+subfolder (master, 1024px logo, 400px avatar, 64px preview and Icon.tga) and never overwrites the painted files.
 """
 import argparse
 import random
@@ -140,7 +140,7 @@ def write(output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'artwork/v1' / FOLDER)
+    parser.add_argument('--output', type=Path, default=ROOT / 'artwork/v1' / FOLDER / 'procedural')
     args = parser.parse_args()
     write(args.output)
     print(f'Wrote the emblem files to {args.output}')

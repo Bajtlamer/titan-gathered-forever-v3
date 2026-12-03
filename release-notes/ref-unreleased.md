@@ -1,13 +1,14 @@
 # Unreleased development updates
 
-Updated 2026-12-03. Versions up to 0.6.90 are published in release-notes/ref-0.6.90.md (0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-03. Versions up to 0.6.91 are published in release-notes/ref-0.6.91.md (0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Release candidate 0.6.90
+## Release candidate 0.6.91
 
 ### Changed
 
+- **Gear upgrades shows DPS only on weapons.** A chest, gloves, rings or any slot without a weapon whose DPS counts showed the gain as DPS (+0.4 DPS on a tunic), which read as weapon damage. Those slots now show the attack power the item adds (+6 attack power; ranged attack power for a hunter), and the header says it adds attack power instead of converting it to DPS. The order of the list is unchanged. A hunter's melee weapon and a melee class's ranged weapon, which count only for their stats, show attack power too, and the hunter's melee weapon header no longer claims weapon DPS.
 - The Equip Assistant keeps no test records: the search log (equipAssistantLog) and the comparison record (equipAssistantCheck) of 0.6.80 to 0.6.89 are no longer written, and existing ones are removed at start. The learned links (equipLinks) stay.
-- The Equip Assistant has its own emblem (a steel breastplate with a green arrow pointing up), drawn by tools/generate_equip_art.py; it replaced a copy of the Auction house icon.
+- The Equip Assistant has its own emblem (a steel breastplate with a green arrow pointing up); it replaced a copy of the Auction house icon. The emblem in artwork/v1/TitanGatheredForever_EquipAssistant/ is the owner's painted version; tools/generate_equip_art.py drew the first procedural draft and now writes to a separate procedural/ folder so it cannot overwrite the painted one.
 - tools/curseforge_upload.py knows the module's display name and its dependency on the Auction house module, and lists it as pending until its CurseForge project exists.
 
 ## Gathered Equip Assistant ranks gear by damage, 0.6.89

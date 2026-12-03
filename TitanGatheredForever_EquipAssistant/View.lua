@@ -41,7 +41,8 @@ end
 
 local function formatGain(row)
     local unit = Gear.DamageUnit(row.character, row.slot)
-    local amount = unit == 'DPS' and string.format('%.1f', row.gain) or tostring(math.floor(row.gain + 0.5))
+    local value = unit:find('attack power', 1, true) and row.gain * 14 or row.gain
+    local amount = unit == 'DPS' and string.format('%.1f', value) or tostring(math.floor(value + 0.5))
     return '+' .. amount .. ' ' .. unit
 end
 
@@ -63,9 +64,12 @@ local function criteria()
     if not kind then return head .. Style.Label('. Your class is still loading.') end
     if kind == 'spell' then return head .. Style.Label(' that adds spell damage. Intellect and Spirit are not counted.') end
     if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end
-    local weapon = ''
-    if slot == 16 or (slot == 18 and kind == 'ranged') then weapon = 'weapon DPS, plus '
-    elseif slot == 17 then weapon = 'half the weapon DPS, plus ' end
+    if not Gear.CountsWeaponDPS(character, slot) then
+        local unit = Gear.DamageUnit(character, slot)
+        return head .. Style.Label(' that adds ' .. unit .. '. ' .. AP_WORDS[character.class]
+            .. '. Crit and hit are not counted.')
+    end
+    local weapon = slot == 17 and 'half the weapon DPS, plus ' or 'weapon DPS, plus '
     local power = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
     return head .. Style.Label(' that adds damage. Damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. power
         .. '. Crit and hit are not counted.')

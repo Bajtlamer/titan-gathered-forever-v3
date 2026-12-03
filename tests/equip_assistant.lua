@@ -112,7 +112,12 @@ assert(score(gearItem('INVTYPE_RANGEDRIGHT', '2:19', { dps = 12 }), { [18] = wan
 local unreadable = gearItem('INVTYPE_SHOULDER', '4:2'); unreadable.stats.ap = nil
 local none, unknownScore = score(unreadable, { [3] = worn }, rogue, 3)
 assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zero')
-assert(gear.DamageUnit(rogue, 3) == 'DPS' and gear.DamageUnit(mage, 5) == 'spell damage' and gear.DamageUnit(mage, 18) == 'DPS')
+-- DPS only where a weapon's own DPS counts; armor, rings and a melee class's ranged slot show attack power.
+assert(gear.DamageUnit(rogue, 3) == 'attack power' and gear.DamageUnit(rogue, 16) == 'DPS' and gear.DamageUnit(rogue, 17) == 'DPS')
+assert(gear.DamageUnit(rogue, 18) == 'attack power', 'a melee class counts only the stats of its ranged weapon')
+local hunter = { level = 30, class = 'HUNTER' }
+assert(gear.DamageUnit(hunter, 5) == 'ranged attack power' and gear.DamageUnit(hunter, 18) == 'DPS' and gear.DamageUnit(hunter, 16) == 'ranged attack power')
+assert(gear.DamageUnit(mage, 5) == 'spell damage' and gear.DamageUnit(mage, 18) == 'DPS')
 
 -- The client reads the exact variant link and distinguishes unavailable data from an absent stat.
 Enum = { ItemClass = { Armor = 4 }, ItemArmorSubclass = { Cloth = 1, Leather = 2, Mail = 3, Plate = 4 } }
@@ -261,7 +266,7 @@ assert(not started and plain(panel.status:GetText()):find('slot', 1, true))
 panel.slot.set(1)
 assert(ns.settings.equipAssistantSlot == 1)
 local criteria = plain(panel.criteria:GetText())
-assert(criteria:find('Head', 1, true) and criteria:find('level 30', 1, true) and criteria:find('14 attack power = 1 DPS', 1, true), criteria)
+assert(criteria:find('Head', 1, true) and criteria:find('level 30', 1, true) and criteria:find('adds attack power', 1, true) and not criteria:find('DPS', 1, true), criteria)
 assert(criteria:find('Agility and Strength', 1, true), criteria)
 panel.find:OnClick()
 assert(started.slot == 1 and started.stat == 'damage' and started.armor == 'match')
@@ -278,9 +283,9 @@ gear.Live.snapshot = snapshot
 gear.LiveChanged(snapshot)
 drain()
 local first, second = panel.rows[1], panel.rows[2]
-assert(plain(first.name:GetText()) == 'Helmet +10' and plain(first.gain:GetText()) == '+0.1 DPS', plain(first.gain:GetText()))
+assert(plain(first.name:GetText()) == 'Helmet +10' and plain(first.gain:GetText()) == '+2 attack power', plain(first.gain:GetText()))
 assert(first.price:GetText() == 'coin300')
-assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+0.3 DPS')
+assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+4 attack power')
 assert(panel.rows[3]:IsShown() == false, 'the weaker item is not an upgrade')
 assert(plain(panel.status:GetText()):find('2 upgrades', 1, true), plain(panel.status:GetText()))
 
@@ -325,7 +330,7 @@ assert(ns.settings.columnSort.equipAssistant.column == 3 and ns.settings.columnS
 headers.price:OnClick()
 assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('cheapest first', 1, true))
 headers.gain:OnClick()
-assert(plain(panel.rows[1].gain:GetText()) == '+0.3 DPS' and plain(panel.status:GetText()):find('biggest gain first', 1, true))
+assert(plain(panel.rows[1].gain:GetText()) == '+4 attack power' and plain(panel.status:GetText()):find('biggest gain first', 1, true))
 headers.name:OnClick()
 assert(plain(panel.rows[1].name:GetText()) == 'Helmet +10' and plain(panel.status:GetText()):find('by name', 1, true))
 headers.price:OnClick(); headers.price:OnClick()
