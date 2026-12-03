@@ -305,6 +305,7 @@ local function tooltip(line)
     else GameTooltip:SetText(row.item.name) end
     -- A divider and the module name: the lines below come from the Equip Assistant, not from the game.
     Style.Section(GameTooltip, 'Gathered Equip Assistant')
+    Style.Note(GameTooltip, ' ')
     Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or ''))
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
     Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
@@ -320,10 +321,14 @@ local function tooltip(line)
     -- What that means for the character: health, mana, attack power, DPS and the rest, with the share of each total.
     local effects = Gear.Effects(row, row.character, Client.Totals())
     if #effects > 0 then
+        Style.Note(GameTooltip, ' ')
         Style.Note(GameTooltip, Style.Label('Effect on your character:'))
         for _, entry in ipairs(effects) do
-            Style.Note(GameTooltip, Style.Label(entry.label .. ': ')
-                .. Style.Text(entry.amount > 0 and Style.green or Style.red, Gear.FormatEffect(entry)))
+            local value = Style.Label(entry.label .. ': ')
+                .. Style.Text(entry.amount > 0 and Style.green or Style.red, Gear.FormatEffect(entry))
+            -- Damage is the line that matters most: it keeps the full tooltip size.
+            if entry.key == 'damage' or entry.key == 'rangedDamage' then GameTooltip:AddLine(value, 1, 1, 1, true)
+            else Style.Note(GameTooltip, value) end
         end
     end
     Style.Note(GameTooltip, Style.Label('Lowest buyout: ') .. ns.Economy.Coin(row.price))

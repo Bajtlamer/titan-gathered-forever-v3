@@ -144,13 +144,49 @@ assert(e.ap.amount == 3 and near(e.ap.percent, 1.5) and e.ap.label == 'Attack po
 assert(e.health.amount == -40 and near(e.health.percent, -5), 'four Stamina less is 40 health less')
 assert(e.armor.amount == 10 and near(e.armor.percent, 1))
 assert(not e.mana and not e.spirit and not e.spell, 'no mana for a rogue, nothing unchanged')
+assert(e.damage.label == 'Melee damage' and e.rap.amount == 6 and e.rap.percent == nil, 'a rogue: 2 ranged attack power per Agility')
+assert(not e.rangedDamage, 'no ranged weapon read: no ranged DPS')
+e = effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 8 }), gearItem('INVTYPE_CHEST', '4:2', { agility = 5 }), 5,
+    { rap = 100, rangedDps = 10 })
+assert(near(e.rangedDamage.amount, 6 / 14) and near(e.rangedDamage.percent, 6 / 14 / 10 * 100) and e.rangedDamage.label == 'Ranged damage')
+assert(near(e.rap.percent, 6))
+-- Every class by the table of Titan Approx DPS (ref-item-stat-effects.md).
+e = effects(warrior, gearItem('INVTYPE_CHEST', '4:4', { agility = 5, strength = 3 }), gearItem('INVTYPE_CHEST', '4:4'), 5, {})
+assert(e.ap.amount == 6 and e.rap.amount == 10, 'a warrior: 2 melee attack power per Strength, 2 ranged per Agility')
+local paladin = { level = 30, class = 'PALADIN' }
+e = effects(paladin, gearItem('INVTYPE_CHEST', '4:4', { agility = 5 }), gearItem('INVTYPE_CHEST', '4:4'), 5, {})
+assert(not e.ap and not e.rap, 'a paladin gets no attack power from Agility')
+local druid = { level = 30, class = 'DRUID' }
+e = effects(druid, gearItem('INVTYPE_CHEST', '4:2', { agility = 4 }), gearItem('INVTYPE_CHEST', '4:2'), 5, { catForm = true })
+assert(e.ap and e.ap.amount == 4, 'a druid in Cat Form: 1 attack power per Agility')
+e = effects(druid, gearItem('INVTYPE_CHEST', '4:2', { agility = 4 }), gearItem('INVTYPE_CHEST', '4:2'), 5, { catForm = false })
+assert(not e.ap, 'outside Cat Form Agility gives a druid no attack power')
+e = effects(mage, gearItem('INVTYPE_ROBE', '4:1', { strength = 2 }), gearItem('INVTYPE_ROBE', '4:1'), 5, {})
+assert(e.ap and e.ap.amount == 2, 'a mage: 1 melee attack power per Strength')
+e = effects(hunter, gearItem('INVTYPE_SHOULDER', '4:3', { agility = 7 }), gearItem('INVTYPE_SHOULDER', '4:3'), 3, {})
+assert(e.ap.amount == 7 and e.rap.amount == 14 and e.damage.label == 'Ranged damage', 'a hunter: 1 melee and 2 ranged per Agility')
+-- Crit is known at level 60 only.
+local rogue60 = { level = 60, class = 'ROGUE' }
+e = effects(rogue60, gearItem('INVTYPE_CHEST', '4:2', { agility = 29 }), gearItem('INVTYPE_CHEST', '4:2'), 5, {})
+assert(e.crit and near(e.crit.amount, 1) and e.crit.percent == nil, 'a rogue at 60: 29 Agility per 1% crit')
+assert(not effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 29 }), gearItem('INVTYPE_CHEST', '4:2'), 5, {}).crit)
+e = effects({ level = 60, class = 'MAGE' }, gearItem('INVTYPE_ROBE', '4:1', { intellect = 119 }), gearItem('INVTYPE_ROBE', '4:1'), 5, {})
+assert(e.spellCrit and near(e.spellCrit.amount, 2), 'a mage at 60: 59.5 Intellect per 1% spell crit')
+assert(gear.FormatEffect({ key = 'crit', amount = 1 }) == '+1.00%')
+-- Stats the item lists itself (defense, dodge, parry, block, hit) are shown as they are, never converted.
+ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 'Defense'
+local guard = gearItem('INVTYPE_SHIELD', '4:6'); guard.other = { ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 5, ITEM_MOD_BLOCK_VALUE_SHORT = 8 }
+local oldShield = gearItem('INVTYPE_SHIELD', '4:6'); oldShield.other = { ITEM_MOD_BLOCK_VALUE_SHORT = 10 }
+e = effects(warrior, guard, oldShield, 17, {})
+assert(e['other:ITEM_MOD_DEFENSE_SKILL_RATING_SHORT'].label == 'Defense' and e['other:ITEM_MOD_DEFENSE_SKILL_RATING_SHORT'].amount == 5)
+assert(e['other:ITEM_MOD_BLOCK_VALUE_SHORT'].amount == -2 and e['other:ITEM_MOD_BLOCK_VALUE_SHORT'].label == 'Block value', 'a name from the key when the game has none')
 local order = gear.Effects({ item = gearItem('INVTYPE_CHEST', '4:2', { agility = 8, stamina = 2, armor = 110 }),
     current = gearItem('INVTYPE_CHEST', '4:2', { agility = 5, stamina = 6, armor = 100 }), slot = 5 }, rogue, totals)
 assert(order[1].key == 'damage' and order[#order].key == 'armor', 'damage first')
 e = effects(hunter, gearItem('INVTYPE_SHOULDER', '4:3', { agility = 7 }), gearItem('INVTYPE_SHOULDER', '4:3'), 3,
     { rap = 140, rangedDps = 20 })
 assert(e.rap.amount == 14 and near(e.rap.percent, 10) and e.rap.label == 'Ranged attack power')
-assert(near(e.damage.amount, 1) and near(e.damage.percent, 5) and not e.ap)
+assert(near(e.damage.amount, 1) and near(e.damage.percent, 5))
 e = effects(mage, gearItem('INVTYPE_ROBE', '4:1', { intellect = 10, spirit = 5, spell = 10 }), gearItem('INVTYPE_ROBE', '4:1'), 5,
     { intellect = 15, mana = 800, spirit = 50, spell = 50 })
 assert(e.mana.amount == 80 and near(e.mana.percent, 10), 'five points to 20 give 1 mana each, five above give 15: ' .. e.mana.amount)
@@ -183,6 +219,10 @@ UnitPowerType = function() return 3 end
 assert(gear.Client.Totals().mana == nil, 'energy is not mana')
 UnitHealthMax = function() return 'secret' end
 assert(gear.Client.Totals().health == nil)
+GetShapeshiftFormID = function() return 1 end
+assert(gear.Client.Totals().catForm == true)
+GetShapeshiftFormID = function() return nil end
+assert(gear.Client.Totals().catForm == false)
 assert(gear.FormatGain('agility', 3) == '+3 Agility' and gear.FormatGain('intellect', 2) == '+2 Intellect')
 assert(gear.FormatGain('strength', 4) == '+4 Strength' and gear.FormatGain('damage', 1.234) == '+1.2 DPS')
 -- An armor search lists only items with more of the primary stat; other stats never make an item an upgrade.
@@ -214,6 +254,12 @@ C_Item.GetItemStats = function() return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 12.
     ITEM_MOD_RANGED_ATTACK_POWER_SHORT = 6, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 9 } end
 local weaponData = gear.Client.Item('item:25:0:1')
 assert(weaponData.stats.dps == 12.5 and weaponData.stats.ap == 20 and weaponData.stats.rap == 6 and weaponData.stats.spell == 9)
+C_Item.GetItemStats = function() return { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 3,
+    ITEM_MOD_STAMINA_SHORT = 2, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5, RESISTANCE0_NAME = 60, ITEM_MOD_BLOCK_VALUE_SHORT = 'secret' } end
+local otherData = gear.Client.Item('item:25:0:1')
+assert(otherData.other.ITEM_MOD_DEFENSE_SKILL_RATING_SHORT == 3, 'other listed stats are kept')
+assert(otherData.other.ITEM_MOD_AGILITY_SHORT == nil and otherData.other.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == nil and otherData.other.RESISTANCE0_NAME == nil)
+assert(otherData.other.ITEM_MOD_BLOCK_VALUE_SHORT == nil, 'a hidden value is left out')
 C_Item.GetItemStats = function(link) if link == 'item:25:0:1' then return { ITEM_MOD_AGILITY_SHORT = 4 } end end
 -- Wearable means no red line in the item tooltip (armor or weapon type, level, class): IsUsableItem answers
 -- whether an item can be clicked, which is false for armor.
@@ -537,6 +583,10 @@ for index, line in ipairs(tipLines) do
     if line:find('^Replaces') then replaces = replaces or index end
 end
 assert(source and replaces and source < replaces and tipLines[source - 1] == ' ', tip)
-assert(tip:find('Attack power: +2 (+1.0%)', 1, true) and tip:find('Damage: +0.1 DPS (+0.4%)', 1, true), tip)
+assert(tipLines[source + 1] == ' ', 'a small gap under the title')
+local effectLine
+for index, line in ipairs(tipLines) do if line == 'Effect on your character:' then effectLine = index end end
+assert(effectLine and tipLines[effectLine - 1] == ' ', 'a small gap before the effect block')
+assert(tip:find('Attack power: +2 (+1.0%)', 1, true) and tip:find('Melee damage: +0.1 DPS (+0.4%)', 1, true), tip)
 
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

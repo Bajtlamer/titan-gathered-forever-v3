@@ -161,16 +161,39 @@ function Gear.Damage(item, slot, character)
     return hand * (s.dps or 0) + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
 end
 
--- What an upgrade does to the character, by the rules of Titan Approx DPS (ItemEffects): 10 health per Stamina and
--- 15 mana per Intellect above the first 20 points, attack power from Strength and Agility by class, the damage score
--- in DPS. Spirit has no documented regeneration formula, so it is shown as its share of your Spirit. totals is the
--- character sheet (Client.Totals); percent is nil where a total is unknown. Returns entries {key, label, amount,
--- percent} in a fixed order, only for values the item changes.
+-- What an upgrade does to the character, by the class table of Titan Approx DPS (ref-item-stat-effects.md, from the
+-- Forever data overview): 10 health per Stamina and 15 mana per Intellect above the first 20 points, melee and ranged
+-- attack power from Strength and Agility by class (a druid's Agility only in Cat Form), crit from Agility and
+-- Intellect at level 60 only. Damage is the score in DPS (attack power / 14 plus weapon DPS), melee and ranged.
+-- Dodge, parry, block, defense, hit and the like have no documented conversion: an item that lists them shows them as
+-- they are. Spirit is shown as its share of your Spirit. totals is the character sheet (Client.Totals); percent is nil
+-- where a total is unknown. Returns entries {key, label, amount, percent} in a fixed order, only for changed values.
+local EFFECT_RULES = {
+    WARRIOR = { meleeStr = 2, rangedAgi = 2, agiPerCrit = 20 },
+    PALADIN = { meleeStr = 2, agiPerCrit = 19.8, intPerCrit = 59.9 },
+    HUNTER = { meleeStr = 1, meleeAgi = 1, rangedAgi = 2, agiPerCrit = 52.9, intPerCrit = 60.6 },
+    ROGUE = { meleeStr = 1, meleeAgi = 1, rangedAgi = 2, agiPerCrit = 29 },
+    SHAMAN = { meleeStr = 2, agiPerCrit = 19.7, intPerCrit = 59.2 },
+    DRUID = { meleeStr = 2, catAgi = 1, agiPerCrit = 20, intPerCrit = 59.9 },
+    MAGE = { meleeStr = 1, agiPerCrit = 19.5, intPerCrit = 59.5 },
+    PRIEST = { meleeStr = 1, agiPerCrit = 20, intPerCrit = 59.5 },
+    WARLOCK = { meleeStr = 1, agiPerCrit = 20, intPerCrit = 60.6 },
+}
+Gear.EFFECT_RULES = EFFECT_RULES
+local CRIT_LEVEL = 60
 local FREE_POINTS = 20
 local function pool(total, delta, per)
     local function value(points) points = math.max(points, 0); return math.min(points, FREE_POINTS) + per * math.max(points - FREE_POINTS, 0) end
     if not total then return per * delta end
     return value(total + delta) - value(total)
+end
+
+-- A readable name for an item stat key: the game's own text, else the key without ITEM_MOD_ and _SHORT.
+local function statName(key)
+    local name = _G[key]
+    if type(name) == 'string' and name ~= '' then return name end
+    local words = key:gsub('^ITEM_MOD_', ''):gsub('_SHORT$', ''):gsub('_RATING$', ''):lower():gsub('_', ' ')
+    return (words:gsub('^%l', string.upper))
 end
 
 function Gear.Effects(row, character, totals)
@@ -183,38 +206,61 @@ function Gear.Effects(row, character, totals)
     end
     local list = {}
     local function add(key, label, amount, total)
-        if amount == nil or math.abs(amount) < (key == 'damage' and 0.05 or 0.5) then return end
+        if amount == nil or math.abs(amount) < ((key == 'damage' or key == 'rangedDamage') and 0.05 or key:find('[cC]rit') and 0.005 or 0.5) then return end
         list[#list + 1] = { key = key, label = label, amount = amount,
             percent = type(total) == 'number' and total > 0 and amount / total * 100 or nil }
     end
+    local rule = EFFECT_RULES[character.class] or {}
+    local agility, strength = d('agility'), d('strength')
     local kind = Gear.DamageKind(character, slot)
+    -- The damage score of the search: melee for a melee class, ranged for a hunter, a wand for a caster.
     if kind == 'melee' or kind == 'ranged' or kind == 'wand' then
         local after, before = Gear.Damage(item, slot, character), Gear.Damage(current, slot, character)
         local displaced = extra and Gear.Damage(extra, 17, character) or 0
         if after and before and displaced then
-            add('damage', 'Damage', after - before - displaced, kind == 'melee' and totals.dps or totals.rangedDps)
+            local label = kind == 'melee' and 'Melee damage' or kind == 'wand' and 'Wand damage' or 'Ranged damage'
+            add('damage', label, after - before - displaced, kind == 'melee' and totals.dps or totals.rangedDps)
         end
     end
-    local agility, strength = d('agility'), d('strength')
-    local rule = MELEE[character.class]
-    if kind == 'melee' and rule and d('ap') and agility and strength then
-        add('ap', 'Attack power', d('ap') + (rule.strength or 0) * strength + (rule.agility or 0) * agility, totals.ap)
-    elseif kind == 'ranged' and d('rap') and agility then
-        add('rap', 'Ranged attack power', d('rap') + 2 * agility, totals.rap)
+    local rangedPower = rule.rangedAgi and d('rap') and agility and d('rap') + rule.rangedAgi * agility or nil
+    -- A melee class with a ranged weapon (bow, gun, thrown): its ranged DPS, when the game reports one.
+    if kind == 'melee' and rangedPower and totals.rangedDps then
+        add('rangedDamage', 'Ranged damage', rangedPower / 14 + (slot == 18 and d('dps') or 0), totals.rangedDps)
     end
+    local agilityPower = rule.meleeAgi or (rule.catAgi and totals.catForm and rule.catAgi) or 0
+    if d('ap') and agility and strength then
+        add('ap', 'Attack power', d('ap') + (rule.meleeStr or 0) * strength + agilityPower * agility, totals.ap)
+    end
+    add('rap', 'Ranged attack power', rangedPower, totals.rap)
     if CASTERS[character.class] then add('spell', 'Spell damage', d('spell'), totals.spell) end
-    local stamina, intellect = d('stamina'), d('intellect')
+    local intellect = d('intellect')
+    if character.level == CRIT_LEVEL then
+        if rule.agiPerCrit and agility then add('crit', 'Crit chance', agility / rule.agiPerCrit) end
+        if rule.intPerCrit and intellect then add('spellCrit', 'Spell crit chance', intellect / rule.intPerCrit) end
+    end
+    local stamina = d('stamina')
     if stamina and stamina ~= 0 then add('health', 'Health', pool(totals.stamina, stamina, 10), totals.health) end
     if totals.mana and intellect and intellect ~= 0 then add('mana', 'Mana', pool(totals.intellect, intellect, 15), totals.mana) end
     add('armor', 'Armor', d('armor'), totals.armor)
     add('spirit', 'Spirit (regeneration)', d('spirit'), totals.spirit)
+    -- Stats the items list themselves without a known conversion, sorted by name.
+    local keys, seen = {}, {}
+    for _, source in ipairs({ item, current, extra or {} }) do
+        for key in pairs(source.other or {}) do if not seen[key] then seen[key] = true; keys[#keys + 1] = key end end
+    end
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        local function value(source) return source and source.other and source.other[key] or 0 end
+        add('other:' .. key, statName(key), value(item) - value(current) - value(extra))
+    end
     return list
 end
 
 -- +0.2 DPS (+0.5%), -40 (-5.0%), +40 without a known total.
 function Gear.FormatEffect(entry)
     local amount
-    if entry.key == 'damage' then amount = string.format('%+.1f DPS', entry.amount)
+    if entry.key == 'damage' or entry.key == 'rangedDamage' then amount = string.format('%+.1f DPS', entry.amount)
+    elseif entry.key == 'crit' or entry.key == 'spellCrit' then return string.format('%+.2f%%', entry.amount)
     else
         local whole = entry.amount >= 0 and math.floor(entry.amount + 0.5) or -math.floor(-entry.amount + 0.5)
         amount = (whole > 0 and '+' or '') .. whole
@@ -357,6 +403,14 @@ function Client.Item(link)
             item.stats[stat.value] = public(value, 'number')
         end
     end
+    -- Other stats the item lists (defense, dodge, parry, block, hit and the like) for the tooltip, never for the score.
+    local known = { ITEM_MOD_ARMOR_SHORT = true, RESISTANCE0_NAME = true }
+    for _, stat in ipairs(Gear.stats) do known[stat.token] = true end
+    for _, keys in pairs(Gear.DAMAGE_KEYS) do for _, key in ipairs(keys) do known[key] = true end end
+    item.other = {}
+    for key, value in pairs(stats) do
+        if type(key) == 'string' and key:find('^ITEM_MOD_') and not known[key] and public(value, 'number') then item.other[key] = value end
+    end
     -- What the damage score reads; absent means 0, a hidden value unknown.
     for field, keys in pairs(Gear.DAMAGE_KEYS) do
         local value = 0
@@ -448,6 +502,7 @@ function Client.Totals()
             totals.dps = totals.dps + (offLow + offHigh) / 2 / offSpeed
         end
     end
+    totals.catForm = read(GetShapeshiftFormID) == 1
     local rangedSpeed, rangedLow, rangedHigh = read(UnitRangedDamage, 'player')
     if number(rangedSpeed) and rangedSpeed > 0 and number(rangedLow) and number(rangedHigh) then
         totals.rangedDps = (rangedLow + rangedHigh) / 2 / rangedSpeed

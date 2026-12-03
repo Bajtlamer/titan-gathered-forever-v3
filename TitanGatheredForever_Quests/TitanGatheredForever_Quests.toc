@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Titan Gathered Forever: Quests
 ## Notes: Optional quest module for Titan Gathered Forever: the Quests tab, the quest tracker, the quest database, turn-in places weighed from several sources and the quest map pins.
-## Version: 0.6.96
+## Version: 0.6.97
 ## IconTexture: Interface\AddOns\TitanGatheredForever_Quests\Artwork\AddonIcon
 ## Dependencies: TitanGatheredForever
 ## Category: Professions
