@@ -45,9 +45,10 @@ class UploadMetadataTests(unittest.TestCase):
                          {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'},
                                        {'slug': 'titan-gathered-forever-auction-items', 'type': 'requiredDependency'}]})
 
-    def test_a_module_without_a_project_yet_is_left_out_of_the_upload(self):
-        self.assertNotIn('TitanGatheredForever_EquipAssistant', upload.PROJECTS)
-        self.assertIn('TitanGatheredForever_EquipAssistant', upload.PENDING)
+    def test_equip_assistant_has_its_project(self):
+        self.assertEqual(upload.PROJECTS['TitanGatheredForever_EquipAssistant'],
+                         (1848907, 'titan-gathered-forever-equip-assistant'))
+        self.assertNotIn('TitanGatheredForever_EquipAssistant', upload.PENDING)
 
 
 if __name__ == '__main__':

@@ -32,6 +32,7 @@ PROJECTS = {
     'TitanGatheredForever_Cooking': (1811032, 'titan-gathered-forever-cooking'),
     'TitanGatheredForever_Enchanting': (1811035, 'titan-gathered-forever-enchanting'),
     'TitanGatheredForever_Engineering': (1811041, 'titan-gathered-forever-engineering'),
+    'TitanGatheredForever_EquipAssistant': (1848907, 'titan-gathered-forever-equip-assistant'),
     'TitanGatheredForever_FirstAid': (1811046, 'titan-gathered-forever-first-aid'),
     'TitanGatheredForever_Fishing': (1811051, 'titan-gathered-forever-fishing'),
     'TitanGatheredForever_Herbalism': (1811057, 'titan-gathered-forever-herbalism'),
@@ -44,9 +45,7 @@ PROJECTS = {
 
 # Modules packaged but without a CurseForge project yet: left out of plan and upload until their project ID is added to
 # PROJECTS (create the project on the author portal with the slug below, then move the entry).
-PENDING = {
-    'TitanGatheredForever_EquipAssistant': 'titan-gathered-forever-equip-assistant',
-}
+PENDING = {}
 
 DISPLAY_NAMES = {'TitanGatheredForever_EquipAssistant': 'Titan Gathered Forever: Equip Assistant'}
 # Required projects besides the core.
