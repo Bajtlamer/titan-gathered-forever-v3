@@ -520,6 +520,13 @@ gear.LiveChanged(snapshot); drain()
 panel.rows[1]:OnEnter()
 local tip = table.concat(tipLines, '\n')
 assert(tip:find('Effect on your character', 1, true), tip)
+-- A divider and the module name separate the addon's lines from the item tooltip, before Replaces.
+local source, replaces
+for index, line in ipairs(tipLines) do
+    if line == 'Gathered Equip Assistant' then source = source or index end
+    if line:find('^Replaces') then replaces = replaces or index end
+end
+assert(source and replaces and source < replaces and tipLines[source - 1] == ' ', tip)
 assert(tip:find('Attack power: +2 (+1.0%)', 1, true) and tip:find('Damage: +0.1 DPS (+0.4%)', 1, true), tip)
 
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

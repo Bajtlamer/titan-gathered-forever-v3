@@ -303,6 +303,8 @@ local function tooltip(line)
     GameTooltip:SetOwner(line, 'ANCHOR_RIGHT')
     if row.item.link and row.item.link:find('|H', 1, true) then GameTooltip:SetHyperlink(row.item.link)
     else GameTooltip:SetText(row.item.name) end
+    -- A divider and the module name: the lines below come from the Equip Assistant, not from the game.
+    Style.Section(GameTooltip, 'Gathered Equip Assistant')
     Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or ''))
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
     Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
