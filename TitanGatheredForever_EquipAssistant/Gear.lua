@@ -122,9 +122,14 @@ end
 Gear.PRIMARY = { ROGUE = 'agility', HUNTER = 'agility', WARRIOR = 'strength', PALADIN = 'strength',
     SHAMAN = 'strength', DRUID = 'strength', MAGE = 'intellect', PRIEST = 'intellect', WARLOCK = 'intellect' }
 
--- What a search of this slot compares: the damage score (shown as DPS) where the weapon's own DPS counts, the class's
--- primary stat everywhere else. nil while the class is unknown.
-function Gear.SearchStat(character, slot)
+-- The stats a player may prefer in the options instead of the automatic choice.
+Gear.PREFERRED = { 'agility', 'strength', 'intellect', 'stamina', 'spirit' }
+
+-- What a search of this slot compares: a preferred stat from the options in every slot; otherwise ('auto' or nil) the
+-- damage score (shown as DPS) where the weapon's own DPS counts and the class's primary stat everywhere else. nil while
+-- the class is unknown.
+function Gear.SearchStat(character, slot, preferred)
+    for _, stat in ipairs(Gear.PREFERRED) do if stat == preferred then return stat end end
     if not Gear.PRIMARY[character.class] then return end
     if Gear.CountsWeaponDPS(character, slot) then return 'damage' end
     return Gear.PRIMARY[character.class]
@@ -319,12 +324,22 @@ local function red(color)
     return type(r) == 'number' and type(g) == 'number' and type(b) == 'number' and r > 0.9 and g < 0.3 and b < 0.3
 end
 
-function Client.Usable(link)
+-- The tooltip line of the required level (Requires Level 26), as a pattern from the game's own text.
+local function levelLine(text)
+    local format = _G.ITEM_MIN_LEVEL
+    if type(format) ~= 'string' or not public(text, 'string') then return false end
+    local pattern = '^' .. format:gsub('([%(%)%.%+%-%*%?%[%]%^%$])', '%%%1'):gsub('%%d', '%%d+') .. '$'
+    return text:match(pattern) ~= nil
+end
+
+-- ignoreLevel (levels ahead in the options): a red required-level line does not block; the panel checks the level.
+function Client.Usable(link, ignoreLevel)
     local ok, tooltip = call(C_TooltipInfo and C_TooltipInfo.GetHyperlink, link)
     if not ok or not public(tooltip, 'table') or not public(tooltip.lines, 'table') or #tooltip.lines == 0 then return end
     for _, line in ipairs(tooltip.lines) do
         if not public(line, 'table') then return end
-        if red(line.leftColor) or red(line.rightColor) then return false end
+        if red(line.rightColor) then return false end
+        if red(line.leftColor) and not (ignoreLevel and levelLine(line.leftText)) then return false end
     end
     return true
 end

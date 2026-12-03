@@ -171,4 +171,21 @@ test('a damage search for the main hand asks only for the worn weapon type', fun
     live.Cancel()
 end)
 
+test('levels ahead raise the level limit and drop the usable-only filter', function()
+    setup(); ns.db = { equipLinks = { plain = true } }
+    local sent
+    C_AuctionHouse.SendBrowseQuery = function(query) sent = query end
+    rows = { row(80, 0, 100) }
+    live.Start(5, 'agility', 'match', 2)
+    runUntil(elapsed + 1)
+    assert(live.active and live.active.query.maxLevel == 32, 'level 30 plus two')
+    assert(sent and #sent.filters == 0, 'the game filter would hide items above your level')
+    assert(live.active.snapshot.maxLevel == 32 and live.active.snapshot.nativeUsable == false)
+    live.Cancel(); live.retired = nil
+    live.Start(5, 'agility', 'match')
+    runUntil(elapsed + 1)
+    assert(live.active.query.maxLevel == 30 and #sent.filters == 1, 'no levels ahead: usable only, as before')
+    live.Cancel()
+end)
+
 print('PASS ' .. passed .. ' Equip Assistant learned live search checks')

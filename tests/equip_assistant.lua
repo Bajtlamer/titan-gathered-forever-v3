@@ -123,6 +123,11 @@ searches(hunter, 5, 'agility'); searches(hunter, 16, 'agility'); searches(hunter
 searches(mage, 5, 'intellect'); searches(mage, 16, 'intellect'); searches(mage, 18, 'damage')
 searches({ class = 'PRIEST' }, 5, 'intellect'); searches({ class = 'WARLOCK' }, 5, 'intellect')
 assert(gear.SearchStat({}, 5) == nil, 'no class yet, no search')
+-- A preferred stat set in the options replaces the automatic one in every slot, weapons included; auto keeps it.
+assert(gear.SearchStat(rogue, 5, 'stamina') == 'stamina' and gear.SearchStat(rogue, 16, 'stamina') == 'stamina')
+assert(gear.SearchStat(rogue, 16, 'auto') == 'damage' and gear.SearchStat(rogue, 5, 'auto') == 'agility')
+assert(gear.SearchStat(mage, 5, 'spirit') == 'spirit' and gear.SearchStat({}, 5, 'stamina') == 'stamina')
+assert(gear.SearchStat(rogue, 5, 'armor') == 'agility', 'only the offered stats override')
 assert(gear.FormatGain('agility', 3) == '+3 Agility' and gear.FormatGain('intellect', 2) == '+2 Intellect')
 assert(gear.FormatGain('strength', 4) == '+4 Strength' and gear.FormatGain('damage', 1.234) == '+1.2 DPS')
 -- An armor search lists only items with more of the primary stat; other stats never make an item an upgrade.
@@ -168,6 +173,13 @@ lines[2].rightColor = { r = 1, g = 0.125, b = 0.125 }
 assert(gear.Client.Usable('item:7415') == false, 'red armor type: not wearable')
 lines[2].rightColor = { r = 1, g = 1, b = 1 }; lines[3].leftColor = { r = 1, g = 0.125, b = 0.125 }
 assert(gear.Client.Usable('item:7415') == false, 'red level: not wearable')
+ITEM_MIN_LEVEL = 'Requires Level %d'
+assert(gear.Client.Usable('item:7415', true) == true, 'levels ahead: a red level line alone does not block')
+lines[2].rightColor = { r = 1, g = 0.125, b = 0.125 }
+assert(gear.Client.Usable('item:7415', true) == false, 'levels ahead: a red armor type still blocks')
+lines[2].rightColor = { r = 1, g = 1, b = 1 }
+ITEM_MIN_LEVEL = nil
+assert(gear.Client.Usable('item:7415', true) == false, 'without the level text the red line blocks')
 lines = {}
 assert(gear.Client.Usable('item:7415') == nil, 'no tooltip: unknown')
 C_TooltipInfo = nil
@@ -246,7 +258,7 @@ gear.Client.Usable = function() return true end
 local started
 gear.Live = { Status = function() return gear.Live.message end, OnEvent = function() end,
     Cancel = function(message) gear.Live.message = message end,
-    Start = function(slot, stat, armor) gear.Live.message = nil; started = { slot = slot, stat = stat, armor = armor } end }
+    Start = function(slot, stat, armor, ahead) gear.Live.message = nil; started = { slot = slot, stat = stat, armor = armor, ahead = ahead } end }
 assert(loadfile('TitanGatheredForever_EquipAssistant/View.lua'))('TitanGatheredForever_EquipAssistant', ns)
 gear.Initialize()
 gear.frame:OnEvent('AUCTION_HOUSE_SHOW')
@@ -379,4 +391,69 @@ assert(ns.db.equipLinks.plain == true, 'the learned links stay')
 gear.LiveChanged(snapshot)
 drain()
 assert(ns.db.equipAssistantCheck == nil, 'a comparison saves nothing')
+
+-- Options: a preferred stat, levels ahead and a price limit, saved per character.
+ns.characterID = 'Player-1'
+local opts = panel.options
+assert(options and opts:IsShown() == false, 'the options start folded')
+panel.optionsButton:OnClick()
+assert(opts:IsShown())
+local statLabels = {}
+for _, option in ipairs(opts.stat.options()) do statLabels[#statLabels + 1] = option.label end
+assert(statLabels[1] == 'Auto (Agility)' and #statLabels == 6, table.concat(statLabels, ', '))
+opts.stat.set('stamina')
+assert(ns.settings.equipAssistantPrefs['Player-1'].stat == 'stamina')
+local staminaText = plain(panel.criteria:GetText())
+assert(staminaText:find('more Stamina', 1, true) and staminaText:find('your choice', 1, true), staminaText)
+panel.find:OnClick()
+assert(started.stat == 'stamina' and started.ahead == 0)
+opts.stat.set('auto')
+assert(plain(panel.criteria:GetText()):find('more Agility', 1, true))
+
+opts.down:OnClick()
+assert(ns.settings.equipAssistantPrefs['Player-1'].ahead == 0, 'never below your level')
+for _ = 1, 7 do opts.up:OnClick() end
+assert(ns.settings.equipAssistantPrefs['Player-1'].ahead == 5, 'at most five levels ahead')
+for _ = 1, 3 do opts.down:OnClick() end
+assert(plain(opts.ahead:GetText()) == '+2', plain(opts.ahead:GetText()))
+assert(plain(panel.criteria:GetText()):find('level 30 to 32', 1, true), plain(panel.criteria:GetText()))
+panel.find:OnClick()
+assert(started.ahead == 2)
+-- A search made for fewer levels than now asked for is searched again.
+snapshot.maxLevel = 30
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(plain(panel.status:GetText()):find('Press Find upgrades', 1, true), plain(panel.status:GetText()))
+-- Items you can wear only later are listed with their level.
+snapshot.maxLevel = 32
+local later = upgrade(13, 'item:30'); later.required = 32
+items['item:30'] = later
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 },
+    { itemID = 30, link = 'item:30', variant = 'item:30', price = 40000 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(panel.rows[2]:IsShown() and plain(panel.rows[2].name:GetText()):find('Lv 32', 1, true), plain(panel.rows[2].name:GetText()))
+assert(not plain(panel.rows[1].name:GetText()):find('Lv', 1, true))
+
+-- The price limit hides dearer items and says how many.
+opts.price:SetText('2')
+opts.price:OnEnterPressed()
+assert(ns.settings.equipAssistantPrefs['Player-1'].maxPrice == 20000)
+drain()
+assert(panel.rows[1]:IsShown() and not panel.rows[2]:IsShown())
+local limited = plain(panel.status:GetText())
+assert(limited:find('1 upgrade', 1, true) and limited:find('1 hidden above', 1, true), limited)
+assert(plain(panel.criteria:GetText()):find('up to', 1, true))
+opts.price:SetText('')
+opts.price:OnEnterPressed()
+assert(ns.settings.equipAssistantPrefs['Player-1'].maxPrice == nil)
+drain()
+assert(panel.rows[2]:IsShown(), 'no limit again')
+-- Another character keeps its own opts.
+ns.characterID = 'Player-2'
+gear.Refresh(); drain()
+assert(plain(panel.criteria:GetText()):find('level 30 for', 1, true) == nil and not plain(panel.criteria:GetText()):find('to 32', 1, true))
+ns.characterID = 'Player-1'
+
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

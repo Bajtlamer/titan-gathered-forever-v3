@@ -211,7 +211,7 @@ local function complete(job)
     changed(Live.snapshot)
     if Live.autoContinue then
         C_Timer.After(0.25, function()
-            if Live.autoContinue == job then Live.More(job.slot, job.stat, job.snapshot.armorChoice) end
+            if Live.autoContinue == job then Live.More(job.slot, job.stat, job.snapshot.armorChoice, job.ahead) end
         end)
     end
 end
@@ -411,7 +411,10 @@ local function receiveDetail(job, itemKey)
     nextKey(job)
 end
 
-function Live.Start(slot, stat, armorChoice)
+-- ahead (0 to 5, from the options) also lists items for that many levels above the character. The game's usable-only
+-- filter hides those, so it is dropped and the panel reads the tooltip instead, skipping the level line.
+function Live.Start(slot, stat, armorChoice, ahead)
+    ahead = math.max(0, math.min(5, tonumber(ahead) or 0))
     if Live.active then return end
     local equipped = Gear.Client.Equipped()
     if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
@@ -432,13 +435,14 @@ function Live.Start(slot, stat, armorChoice)
     if not token and stat ~= 'damage' then return end
     local character = Gear.Client.Character(equipped)
     if character.level <= 0 then Live.Cancel('Your character level is still loading. Try again shortly.'); return end
-    query.maxLevel = character.level
+    query.maxLevel = character.level + ahead
+    if ahead > 0 then query.filters = {} end
     local snapshot = Gear.NewSnapshot()
     snapshot.slot, snapshot.source, snapshot.armorChoice, snapshot.wantedArmor = slot, 'live', armorChoice, wantedArmor
-    snapshot.maxLevel = character.level
+    snapshot.maxLevel = query.maxLevel
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
-    local job = { slot = slot, stat = stat, token = token, equipped = equipped, wantedArmor = wantedArmor,
+    local job = { slot = slot, stat = stat, token = token, ahead = ahead, equipped = equipped, wantedArmor = wantedArmor,
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0,
         direct = 0, details = 0, checks = 0, detailLimit = MAX_KEYS }
     Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
@@ -446,19 +450,19 @@ function Live.Start(slot, stat, armorChoice)
     send(job, 'browse', ah.SendBrowseQuery, query)
 end
 
-function Live.CanContinue(slot, stat, armorChoice)
+function Live.CanContinue(slot, stat, armorChoice, ahead)
     local job = Live.continuation
     return not Live.active and job and job.slot == slot and job.stat == stat
-        and job.snapshot.armorChoice == armorChoice
+        and job.snapshot.armorChoice == armorChoice and job.ahead == math.max(0, math.min(5, tonumber(ahead) or 0))
 end
 
-function Live.More(slot, stat, armorChoice)
-    if not Live.CanContinue(slot, stat, armorChoice) then return end
+function Live.More(slot, stat, armorChoice, ahead)
+    if not Live.CanContinue(slot, stat, armorChoice, ahead) then return end
     local job = Live.continuation
     local equipped = Gear.Client.Equipped()
     local character = Gear.Client.Character(equipped)
-    if character.level ~= job.query.maxLevel or Gear.ArmorType(slot, armorChoice, equipped[slot]) ~= job.wantedArmor then
-        Live.Start(slot, stat, armorChoice)
+    if character.level + job.ahead ~= job.query.maxLevel or Gear.ArmorType(slot, armorChoice, equipped[slot]) ~= job.wantedArmor then
+        Live.Start(slot, stat, armorChoice, job.ahead)
         return
     end
     -- Publish a replacement snapshot only when this batch completes, leaving the shown rows stable.
