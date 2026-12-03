@@ -315,6 +315,15 @@ local function tooltip(line)
         end
     end
     if #changes > 0 then Style.Note(GameTooltip, Style.Label('Stats: ') .. table.concat(changes, Style.Label(', '))) end
+    -- What that means for the character: health, mana, attack power, DPS and the rest, with the share of each total.
+    local effects = Gear.Effects(row, row.character, Client.Totals())
+    if #effects > 0 then
+        Style.Note(GameTooltip, Style.Label('Effect on your character:'))
+        for _, entry in ipairs(effects) do
+            Style.Note(GameTooltip, Style.Label(entry.label .. ': ')
+                .. Style.Text(entry.amount > 0 and Style.green or Style.red, Gear.FormatEffect(entry)))
+        end
+    end
     Style.Note(GameTooltip, Style.Label('Lowest buyout: ') .. ns.Economy.Coin(row.price))
     Style.Note(GameTooltip, Style.Label('Click to open it in Buy.'))
     GameTooltip:Show()

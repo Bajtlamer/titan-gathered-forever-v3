@@ -161,6 +161,68 @@ function Gear.Damage(item, slot, character)
     return hand * (s.dps or 0) + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
 end
 
+-- What an upgrade does to the character, by the rules of Titan Approx DPS (ItemEffects): 10 health per Stamina and
+-- 15 mana per Intellect above the first 20 points, attack power from Strength and Agility by class, the damage score
+-- in DPS. Spirit has no documented regeneration formula, so it is shown as its share of your Spirit. totals is the
+-- character sheet (Client.Totals); percent is nil where a total is unknown. Returns entries {key, label, amount,
+-- percent} in a fixed order, only for values the item changes.
+local FREE_POINTS = 20
+local function pool(total, delta, per)
+    local function value(points) points = math.max(points, 0); return math.min(points, FREE_POINTS) + per * math.max(points - FREE_POINTS, 0) end
+    if not total then return per * delta end
+    return value(total + delta) - value(total)
+end
+
+function Gear.Effects(row, character, totals)
+    totals = totals or {}
+    local item, current, extra, slot = row.item, row.current, row.extra, row.slot
+    local function d(key)
+        local a, b, c = item.stats[key], current.stats[key], extra and extra.stats[key] or 0
+        if a == nil or b == nil or c == nil then return end
+        return a - b - c
+    end
+    local list = {}
+    local function add(key, label, amount, total)
+        if amount == nil or math.abs(amount) < (key == 'damage' and 0.05 or 0.5) then return end
+        list[#list + 1] = { key = key, label = label, amount = amount,
+            percent = type(total) == 'number' and total > 0 and amount / total * 100 or nil }
+    end
+    local kind = Gear.DamageKind(character, slot)
+    if kind == 'melee' or kind == 'ranged' or kind == 'wand' then
+        local after, before = Gear.Damage(item, slot, character), Gear.Damage(current, slot, character)
+        local displaced = extra and Gear.Damage(extra, 17, character) or 0
+        if after and before and displaced then
+            add('damage', 'Damage', after - before - displaced, kind == 'melee' and totals.dps or totals.rangedDps)
+        end
+    end
+    local agility, strength = d('agility'), d('strength')
+    local rule = MELEE[character.class]
+    if kind == 'melee' and rule and d('ap') and agility and strength then
+        add('ap', 'Attack power', d('ap') + (rule.strength or 0) * strength + (rule.agility or 0) * agility, totals.ap)
+    elseif kind == 'ranged' and d('rap') and agility then
+        add('rap', 'Ranged attack power', d('rap') + 2 * agility, totals.rap)
+    end
+    if CASTERS[character.class] then add('spell', 'Spell damage', d('spell'), totals.spell) end
+    local stamina, intellect = d('stamina'), d('intellect')
+    if stamina and stamina ~= 0 then add('health', 'Health', pool(totals.stamina, stamina, 10), totals.health) end
+    if totals.mana and intellect and intellect ~= 0 then add('mana', 'Mana', pool(totals.intellect, intellect, 15), totals.mana) end
+    add('armor', 'Armor', d('armor'), totals.armor)
+    add('spirit', 'Spirit (regeneration)', d('spirit'), totals.spirit)
+    return list
+end
+
+-- +0.2 DPS (+0.5%), -40 (-5.0%), +40 without a known total.
+function Gear.FormatEffect(entry)
+    local amount
+    if entry.key == 'damage' then amount = string.format('%+.1f DPS', entry.amount)
+    else
+        local whole = entry.amount >= 0 and math.floor(entry.amount + 0.5) or -math.floor(-entry.amount + 0.5)
+        amount = (whole > 0 and '+' or '') .. whole
+    end
+    if entry.percent then amount = amount .. string.format(' (%+.1f%%)', entry.percent) end
+    return amount
+end
+
 local WEAPON_SLOTS = { [16] = true, [17] = true, [18] = true }
 Gear.DAMAGE_KEYS = { dps = { 'ITEM_MOD_DAMAGE_PER_SECOND_SHORT' }, ap = { 'ITEM_MOD_ATTACK_POWER_SHORT' },
     rap = { 'ITEM_MOD_RANGED_ATTACK_POWER_SHORT' }, spell = { 'ITEM_MOD_SPELL_POWER_SHORT', 'ITEM_MOD_SPELL_DAMAGE_DONE_SHORT' } }
@@ -351,6 +413,46 @@ function Client.Character(equipped)
     local classOK, _, class = call(UnitClass, 'player')
     return { level = public(UnitLevel('player'), 'number') or 0, class = classOK and public(class, 'string') or nil,
         dualWield = (ok and public(dual, 'boolean') == true) or usingOffHandWeapon == true }
+end
+
+-- The character sheet the effects are measured against. Unreadable values stay nil.
+function Client.Totals()
+    local function number(value) return public(value, 'number') end
+    local function read(fn, ...)
+        if type(fn) ~= 'function' then return end
+        local result = { pcall(fn, ...) }
+        if not result[1] then return end
+        for index = 2, #result do if not ns.IsPublic(result[index]) then return end end
+        return unpack(result, 2)
+    end
+    local totals = { health = number(read(UnitHealthMax, 'player')) }
+    if read(UnitPowerType, 'player') == 0 then totals.mana = number(read(UnitPowerMax, 'player', 0)) end
+    for index, key in ipairs({ 'strength', 'agility', 'stamina', 'intellect', 'spirit' }) do
+        totals[key] = number(select(2, read(UnitStat, 'player', index)))
+    end
+    totals.armor = number(select(2, read(UnitArmor, 'player')))
+    local function power(fn)
+        local base, plus, minus = read(fn, 'player')
+        if number(base) then return base + (number(plus) or 0) + (number(minus) or 0) end
+    end
+    totals.ap, totals.rap = power(UnitAttackPower), power(UnitRangedAttackPower)
+    for school = 2, 7 do
+        local bonus = number(read(GetSpellBonusDamage, school))
+        if bonus and (not totals.spell or bonus > totals.spell) then totals.spell = bonus end
+    end
+    local low, high, offLow, offHigh = read(UnitDamage, 'player')
+    local speed, offSpeed = read(UnitAttackSpeed, 'player')
+    if number(low) and number(high) and number(speed) and speed > 0 then
+        totals.dps = (low + high) / 2 / speed
+        if number(offLow) and number(offHigh) and number(offSpeed) and offSpeed > 0 then
+            totals.dps = totals.dps + (offLow + offHigh) / 2 / offSpeed
+        end
+    end
+    local rangedSpeed, rangedLow, rangedHigh = read(UnitRangedDamage, 'player')
+    if number(rangedSpeed) and rangedSpeed > 0 and number(rangedLow) and number(rangedHigh) then
+        totals.rangedDps = (rangedLow + rangedHigh) / 2 / rangedSpeed
+    end
+    return totals
 end
 
 function Client.Equipped()

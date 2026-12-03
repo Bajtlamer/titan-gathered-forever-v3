@@ -128,6 +128,61 @@ assert(gear.SearchStat(rogue, 5, 'stamina') == 'stamina' and gear.SearchStat(rog
 assert(gear.SearchStat(rogue, 16, 'auto') == 'damage' and gear.SearchStat(rogue, 5, 'auto') == 'agility')
 assert(gear.SearchStat(mage, 5, 'spirit') == 'spirit' and gear.SearchStat({}, 5, 'stamina') == 'stamina')
 assert(gear.SearchStat(rogue, 5, 'armor') == 'agility', 'only the offered stats override')
+
+-- What an upgrade does to the character, against the character's current totals (the Titan Approx DPS rules:
+-- 10 health per Stamina and 15 mana per Intellect above the first 20 points, attack power by class).
+local function effects(who, candidate, current, slot, totals)
+    local list = {}
+    for _, entry in ipairs(gear.Effects({ item = candidate, current = current, slot = slot }, who, totals)) do list[entry.key] = entry end
+    return list
+end
+local totals = { stamina = 60, health = 800, ap = 200, dps = 40, armor = 1000, spirit = 30, intellect = 20 }
+local e = effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 8, stamina = 2, armor = 110 }),
+    gearItem('INVTYPE_CHEST', '4:2', { agility = 5, stamina = 6, armor = 100 }), 5, totals)
+assert(near(e.damage.amount, 3 / 14) and near(e.damage.percent, 3 / 14 / 40 * 100), 'DPS and its share of your DPS')
+assert(e.ap.amount == 3 and near(e.ap.percent, 1.5) and e.ap.label == 'Attack power')
+assert(e.health.amount == -40 and near(e.health.percent, -5), 'four Stamina less is 40 health less')
+assert(e.armor.amount == 10 and near(e.armor.percent, 1))
+assert(not e.mana and not e.spirit and not e.spell, 'no mana for a rogue, nothing unchanged')
+local order = gear.Effects({ item = gearItem('INVTYPE_CHEST', '4:2', { agility = 8, stamina = 2, armor = 110 }),
+    current = gearItem('INVTYPE_CHEST', '4:2', { agility = 5, stamina = 6, armor = 100 }), slot = 5 }, rogue, totals)
+assert(order[1].key == 'damage' and order[#order].key == 'armor', 'damage first')
+e = effects(hunter, gearItem('INVTYPE_SHOULDER', '4:3', { agility = 7 }), gearItem('INVTYPE_SHOULDER', '4:3'), 3,
+    { rap = 140, rangedDps = 20 })
+assert(e.rap.amount == 14 and near(e.rap.percent, 10) and e.rap.label == 'Ranged attack power')
+assert(near(e.damage.amount, 1) and near(e.damage.percent, 5) and not e.ap)
+e = effects(mage, gearItem('INVTYPE_ROBE', '4:1', { intellect = 10, spirit = 5, spell = 10 }), gearItem('INVTYPE_ROBE', '4:1'), 5,
+    { intellect = 15, mana = 800, spirit = 50, spell = 50 })
+assert(e.mana.amount == 80 and near(e.mana.percent, 10), 'five points to 20 give 1 mana each, five above give 15: ' .. e.mana.amount)
+assert(e.spirit.amount == 5 and near(e.spirit.percent, 10) and e.spirit.label:find('regeneration', 1, true))
+assert(e.spell.amount == 10 and near(e.spell.percent, 20) and not e.damage and not e.ap)
+e = effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { stamina = 4 }), gearItem('INVTYPE_CHEST', '4:2'), 5, {})
+assert(e.health and e.health.percent == nil and e.health.amount == 40, 'unknown totals: the amount without a share')
+e = effects(rogue, gearItem('INVTYPE_WEAPON', '2:15', { dps = 12 }), gearItem('INVTYPE_WEAPON', '2:15', { dps = 10 }), 16, { dps = 50 })
+assert(near(e.damage.amount, 2) and near(e.damage.percent, 4), 'a weapon adds its DPS')
+assert(gear.FormatEffect({ amount = -40, percent = -5 }) == '-40 (-5.0%)' and gear.FormatEffect({ amount = 3 / 14, percent = 0.5, key = 'damage' }) == '+0.2 DPS (+0.5%)')
+assert(gear.FormatEffect({ amount = 40 }) == '+40')
+
+-- The totals come from the character sheet; unreadable values stay nil.
+UnitHealthMax = function() return 900 end
+UnitPowerType = function() return 0 end
+UnitPowerMax = function() return 600 end
+UnitStat = function(_, index) return 0, ({ 10, 20, 30, 40, 50 })[index] end
+UnitArmor = function() return 700, 750 end
+UnitAttackPower = function() return 180, 20, -5 end
+UnitRangedAttackPower = function() return 60, 0, 0 end
+UnitDamage = function() return 20, 30, 10, 14 end
+UnitAttackSpeed = function() return 2.5, 2 end
+UnitRangedDamage = function() return 3, 30, 42 end
+GetSpellBonusDamage = function(school) return school == 3 and 15 or 4 end
+local sheet = gear.Client.Totals()
+assert(sheet.health == 900 and sheet.mana == 600 and sheet.stamina == 30 and sheet.intellect == 40 and sheet.spirit == 50)
+assert(sheet.armor == 750 and sheet.ap == 195 and sheet.rap == 60 and sheet.spell == 15)
+assert(near(sheet.dps, 25 / 2.5 + 12 / 2) and near(sheet.rangedDps, 12), 'main and off hand, ranged')
+UnitPowerType = function() return 3 end
+assert(gear.Client.Totals().mana == nil, 'energy is not mana')
+UnitHealthMax = function() return 'secret' end
+assert(gear.Client.Totals().health == nil)
 assert(gear.FormatGain('agility', 3) == '+3 Agility' and gear.FormatGain('intellect', 2) == '+2 Intellect')
 assert(gear.FormatGain('strength', 4) == '+4 Strength' and gear.FormatGain('damage', 1.234) == '+1.2 DPS')
 -- An armor search lists only items with more of the primary stat; other stats never make an item an upgrade.
@@ -455,5 +510,16 @@ ns.characterID = 'Player-2'
 gear.Refresh(); drain()
 assert(plain(panel.criteria:GetText()):find('level 30 for', 1, true) == nil and not plain(panel.criteria:GetText()):find('to 32', 1, true))
 ns.characterID = 'Player-1'
+
+-- The row tooltip sums up what the upgrade does to the character, with the share of each total.
+local tipLines = {}
+GameTooltip.AddLine = function(_, line) tipLines[#tipLines + 1] = plain(line) end
+gear.Client.Totals = function() return { health = 1000, stamina = 70, ap = 200, dps = 40 } end
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 } }
+gear.LiveChanged(snapshot); drain()
+panel.rows[1]:OnEnter()
+local tip = table.concat(tipLines, '\n')
+assert(tip:find('Effect on your character', 1, true), tip)
+assert(tip:find('Attack power: +2 (+1.0%)', 1, true) and tip:find('Damage: +0.1 DPS (+0.4%)', 1, true), tip)
 
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')
