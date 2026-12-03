@@ -31,5 +31,24 @@ class UploadLedgerTests(unittest.TestCase):
         self.assertIn('Auction house', upload.changelog('TitanGatheredForever_AuctionItems', '0.6.0', 'core'))
 
 
+class UploadMetadataTests(unittest.TestCase):
+    def test_display_names_read_like_the_projects(self):
+        self.assertEqual(upload.display_name('TitanGatheredForever'), 'Titan Gathered Forever')
+        self.assertEqual(upload.display_name('TitanGatheredForever_Quests'), 'Titan Gathered Forever: Quests')
+        self.assertEqual(upload.display_name('TitanGatheredForever_EquipAssistant'), 'Titan Gathered Forever: Equip Assistant')
+
+    def test_modules_require_the_core_and_equip_assistant_also_the_auction_house(self):
+        self.assertIsNone(upload.relations('TitanGatheredForever'))
+        self.assertEqual(upload.relations('TitanGatheredForever_Mining'),
+                         {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'}]})
+        self.assertEqual(upload.relations('TitanGatheredForever_EquipAssistant'),
+                         {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'},
+                                       {'slug': 'titan-gathered-forever-auction-items', 'type': 'requiredDependency'}]})
+
+    def test_a_module_without_a_project_yet_is_left_out_of_the_upload(self):
+        self.assertNotIn('TitanGatheredForever_EquipAssistant', upload.PROJECTS)
+        self.assertIn('TitanGatheredForever_EquipAssistant', upload.PENDING)
+
+
 if __name__ == '__main__':
     unittest.main()

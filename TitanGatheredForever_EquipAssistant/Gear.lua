@@ -242,9 +242,6 @@ function Client.Item(link)
     if not link:find('|H', 1, true) and public(fullLink, 'string') and fullLink:find('|H', 1, true) then link = fullLink end
     local displayName = link:match('|h%[(.-)%]|h') or name
     local item = { itemID = itemID, link = link, name = displayName, level = level, required = required, equip = equip, stats = {} }
-    -- How many stats the client reported: an empty answer for an item that has stats is told apart in the live check.
-    item.statKeys = 0
-    for _ in pairs(stats) do item.statKeys = item.statKeys + 1 end
     if public(classID, 'number') and public(subclassID, 'number') then
         item.armor = armorKind(classID, subclassID)
         -- Weapon slots compare the same kind only (a dagger with daggers, a shield with shields).

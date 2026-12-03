@@ -143,24 +143,16 @@ test('built bonus links that read other stats are never used', function()
     assert(ns.db.equipLinks.built == false)
     details = {}
     assert(search() == 1, 'still a request next time')
-    local log = ns.db.equipAssistantLog
-    assert(log and log[#log].details == 1 and log[#log].built == false)
 end)
 
-test('a stopped search is logged with its reason', function()
+test('searches keep no test records in the saved file, only the learned links', function()
     setup(); ns.db = { equipLinks = { plain = true } }
     bonusOf['60:800'] = 960; agility[960] = 4
     rows = { row(60, 800, 100), row(61, 0, 50) }
-    live.Start(5, 'agility', 'match')
-    runUntil(elapsed + 1)
-    live.OnEvent('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
-    runUntil(elapsed + 1)
+    search()
     live.Cancel('Live search cancelled.')
-    local entry = ns.db.equipAssistantLog[#ns.db.equipAssistantLog]
-    assert(entry.stopped == 'Live search cancelled.', tostring(entry.stopped))
-    assert(entry.direct == 1 and entry.details == 1)
-    live.Cancel('again')
-    assert(ns.db.equipAssistantLog[#ns.db.equipAssistantLog] == entry, 'no entry without a search')
+    assert(ns.db.equipAssistantLog == nil, 'no search log')
+    assert(ns.db.equipLinks.keys['60:25:800'] == '1:960', 'the learned link stays')
 end)
 
 test('a damage search for the main hand asks only for the worn weapon type', function()

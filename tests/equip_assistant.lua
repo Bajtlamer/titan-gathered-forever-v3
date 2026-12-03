@@ -353,13 +353,12 @@ snapshot.listings = { { itemID = 28, link = 'item:28', variant = 'item:28', pric
 gear.LiveChanged(snapshot)
 drain()
 assert(plain(panel.status:GetText()):find('No upgrades', 1, true) and not panel.rows[1]:IsShown())
--- Each comparison saves what it saw for the live check: level, worn item and every listing with the reason.
-ns.db = {}
-snapshot.listings = { { itemID = 26, link = 'item:26', variant = 'item:26', price = 900 },
-                      { itemID = 28, link = 'item:28', variant = 'item:28', price = 100 } }
+-- No test records: a comparison saves nothing, and the records of the test builds are removed at start.
+ns.db = { equipAssistantLog = { {} }, equipAssistantCheck = { rows = {} }, equipLinks = { plain = true } }
+gear.Initialize()
+assert(ns.db.equipAssistantLog == nil and ns.db.equipAssistantCheck == nil, 'old test records removed')
+assert(ns.db.equipLinks.plain == true, 'the learned links stay')
 gear.LiveChanged(snapshot)
 drain()
-local check = ns.db.equipAssistantCheck
-assert(check and check.slot == 1 and check.stat == 'damage' and check.level == 30)
-assert(#check.rows == 2 and check.rows[1].result == 'upgrade' and check.rows[2].result == 'no gain')
+assert(ns.db.equipAssistantCheck == nil, 'a comparison saves nothing')
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

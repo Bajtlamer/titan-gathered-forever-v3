@@ -180,23 +180,6 @@ local function learn(job, key, link)
     end
 end
 
-local function record(job, stopped)
-    local db = ns.db
-    if type(db) ~= 'table' then return end
-    if type(db.equipAssistantLog) ~= 'table' then db.equipAssistantLog = {} end
-    local log = db.equipAssistantLog
-    local stats, saved = job.snapshot.diagnostics, links() or {}
-    local known, verified, mixed = 0, 0, 0
-    for _ in pairs(saved.keys or {}) do known = known + 1 end
-    for _, shared in pairs(saved.suffixes or {}) do
-        if shared.state == 'verified' then verified = verified + 1 elseif shared.state == 'mixed' then mixed = mixed + 1 end
-    end
-    log[#log + 1] = { at = time(), slot = job.slot, stat = job.stat, browse = stats.browse, groups = #job.keys,
-        direct = job.direct, details = job.details, timeouts = stats.timeouts, variants = #job.snapshot.listings,
-        plain = saved.plain, built = saved.built, knownRows = known, sharedSuffixes = verified, mixedSuffixes = mixed,
-        stopped = stopped }
-    while #log > 12 do table.remove(log, 1) end
-end
 
 local function changed(snapshot)
     if Gear.LiveChanged then Gear.LiveChanged(snapshot) end
@@ -204,8 +187,6 @@ end
 
 function Live.Cancel(message)
     local job = Live.active
-    -- A stopped search is logged too, with its reason.
-    if job then record(job, message or 'Auction House closed') end
     if job and (job.phase == 'browse' or job.phase == 'browsePage' or job.phase == 'detail') then
         local key = job.keys[job.index]
         Live.retired = { phase = job.phase, key = key and key.id, untilTime = GetTime() + WAIT_LIMIT }
@@ -223,7 +204,6 @@ local function complete(job)
     stats.groups = #job.keys
     stats.variants = #job.snapshot.listings
     job.snapshot.more = job.index < #job.keys
-    record(job)
     job.snapshot.byVariant, job.snapshot.equipment = nil, nil
     Live.continuation = job.snapshot.more and job or nil
     Live.snapshot = job.snapshot

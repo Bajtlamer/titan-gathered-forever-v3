@@ -131,24 +131,6 @@ local function requestItem(itemID)
     end
 end
 
--- What one comparison saw, saved for the live check (ns.db.equipAssistantCheck): the level, the worn item and up to
--- 80 listings with the stat read and why each one was or was not listed.
-local function reason(item, row, character, slot, required, worn)
-    if item == nil then return 'no data' end
-    if item == false then return 'not gear' end
-    if row then return 'upgrade' end
-    if not item.usable then return 'not usable' end
-    if math.max(item.required or 0, required or 0) > character.level then return 'level' end
-    if worn and worn.armor and item.armor and item.armor ~= worn.armor then return 'armor' end
-    if worn and worn.kind and item.kind ~= worn.kind and (slot == 16 or slot == 17 or slot == 18) then return 'weapon type' end
-    if Gear.Damage(item, slot, character) == nil then return 'unknown stat' end
-    return 'no gain'
-end
-
-local function saveCheck(check)
-    if type(ns.db) == 'table' then ns.db.equipAssistantCheck = check end
-end
-
 local function openListing(row)
     local auction = AuctionHouseFrame
     local mode = AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy
@@ -221,10 +203,6 @@ function Gear.Refresh()
     local character = Client.Character(equipped)
     local slot = selectedSlot()
     local total, index, matches, unavailable = #snapshot.listings, 1, {}, snapshot.missingLinks or 0
-    local worn = equipped[slot] or nil
-    local check = { at = time(), slot = slot, stat = stat, level = character.level, rows = {},
-        class = character.class,
-        worn = worn and { link = worn.link, armor = worn.armor, kind = worn.kind, damage = Gear.Damage(worn, slot, character) } or nil }
     local function step()
         if revision ~= generation or not panel:IsShown() then return end
         local deadline = debugprofilestop and debugprofilestop() + 5
@@ -242,20 +220,10 @@ function Gear.Refresh()
                 local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required, 'match')
                 if row then row.character = character; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
-                if #check.rows < 80 then
-                    check.rows[#check.rows + 1] = { link = listing.link, name = item.name, required = item.required,
-                        auctionRequired = listing.required, armor = item.armor, kind = item.kind, usable = item.usable,
-                        damage = Gear.Damage(item, slot, character), gain = row and row.gain or nil,
-                        statKeys = item.statKeys, shown = item.link ~= listing.link and item.link or nil,
-                        result = reason(item, row, character, slot, listing.required, worn) }
-                end
             else
                 if item == nil then
                     unavailable = unavailable + 1
                     requestItem(listing.itemID)
-                end
-                if #check.rows < 80 then
-                    check.rows[#check.rows + 1] = { link = listing.link, result = reason(item) }
                 end
             end
             index = index + 1
@@ -264,8 +232,6 @@ function Gear.Refresh()
         if index <= total then C_Timer.After(0, step); return end
         results, pending, comparing = matches, unavailable, false
         sortResults()
-        check.upgrades, check.pending = #matches, unavailable
-        saveCheck(check)
         showRows()
     end
     C_Timer.After(0, step)
@@ -457,7 +423,10 @@ local function attach()
     button:SetShown(onBuyTab(auction))
 end
 
+-- The test builds of 0.6.80 to 0.6.89 saved what each search saw; those records are removed. The learned links
+-- (equipLinks) stay: they make the searches fast.
 function Gear.Initialize()
+    if type(ns.db) == 'table' then ns.db.equipAssistantLog, ns.db.equipAssistantCheck = nil, nil end
     if Gear.frame then return end
     local frame = CreateFrame('Frame')
     Gear.frame = frame

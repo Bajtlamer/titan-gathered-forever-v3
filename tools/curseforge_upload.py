@@ -42,6 +42,31 @@ PROJECTS = {
     'TitanGatheredForever_Tailoring': (1811072, 'titan-gathered-forever-tailoring'),
 }
 
+# Modules packaged but without a CurseForge project yet: left out of plan and upload until their project ID is added to
+# PROJECTS (create the project on the author portal with the slug below, then move the entry).
+PENDING = {
+    'TitanGatheredForever_EquipAssistant': 'titan-gathered-forever-equip-assistant',
+}
+
+DISPLAY_NAMES = {'TitanGatheredForever_EquipAssistant': 'Titan Gathered Forever: Equip Assistant'}
+# Required projects besides the core.
+REQUIRES = {'TitanGatheredForever_EquipAssistant': ['titan-gathered-forever-auction-items']}
+
+
+def display_name(folder):
+    if folder in DISPLAY_NAMES:
+        return DISPLAY_NAMES[folder]
+    if folder == 'TitanGatheredForever':
+        return 'Titan Gathered Forever'
+    return folder.replace('_', ': ', 1).replace('TitanGatheredForever', 'Titan Gathered Forever', 1)
+
+
+def relations(folder):
+    if folder == 'TitanGatheredForever':
+        return None
+    slugs = ['titan-gathered-forever'] + REQUIRES.get(folder, [])
+    return {'projects': [{'slug': slug, 'type': 'requiredDependency'} for slug in slugs]}
+
 
 def token():
     for line in ENV.read_text().splitlines():
@@ -140,11 +165,10 @@ def main():
     for folder in selected:
         project, slug = PROJECTS[folder]
         metadata = {'changelog': changelog(folder, release, notes), 'changelogType': 'markdown',
-                    'displayName': '%s %s' % (folder.replace('_', ': ', 1).replace('TitanGatheredForever', 'Titan Gathered Forever', 1)
-                                              if folder != 'TitanGatheredForever' else 'Titan Gathered Forever', release),
+                    'displayName': '%s %s' % (display_name(folder), release),
                     'gameVersions': args.game_version, 'releaseType': args.release_type}
-        if folder != 'TitanGatheredForever':
-            metadata['relations'] = {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'}]}
+        if relations(folder):
+            metadata['relations'] = relations(folder)
         size = files[folder].stat().st_size
         print('%s -> project %s (%s): %s, %d bytes, %s' % (folder, project, slug, files[folder].name, size, args.release_type))
         if args.command == 'upload' and args.apply and already_sent(LEDGER, project, files[folder].name):
@@ -155,6 +179,8 @@ def main():
             file_id = reply.get('id') if isinstance(reply, dict) else reply
             record_sent(LEDGER, project, files[folder].name, file_id)
             print('   uploaded, file id', file_id)
+    for folder, slug in PENDING.items():
+        print('%s: no CurseForge project yet (planned slug %s), not uploaded' % (folder, slug))
     if args.command == 'upload' and not args.apply:
         print('Nothing was uploaded: add --apply.')
 
