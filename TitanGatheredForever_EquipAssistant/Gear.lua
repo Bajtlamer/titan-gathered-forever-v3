@@ -188,6 +188,36 @@ local function pool(total, delta, per)
     return value(total + delta) - value(total)
 end
 
+-- Dodge from Agility, in percent points per point of Agility. A rate measured on this class and level (LearnRates)
+-- comes first; at level 60 the class table gives it (the Agility for 1% dodge is half that for 1% crit for rogues and
+-- hunters, the same for the other classes). nil below 60 until one is measured.
+function Gear.DodgeRate(character)
+    local learned = type(ns.db) == 'table' and type(ns.db.equipRates) == 'table' and ns.db.equipRates.dodge
+    local rate = type(learned) == 'table' and learned[tostring(character.class) .. ':' .. tostring(character.level)]
+    if type(rate) == 'number' then return rate end
+    local rule = EFFECT_RULES[character.class]
+    if character.level ~= CRIT_LEVEL or not (rule and rule.agiPerCrit) then return end
+    local half = (character.class == 'ROGUE' or character.class == 'HUNTER') and 0.5 or 1
+    return 1 / (rule.agiPerCrit * half)
+end
+
+-- Measures the dodge rate from the character sheet: two readings at the same level and Defense whose Agility differs
+-- (a gear swap, a buff) give dodge change / Agility change. A change no Agility explains (Evasion) is ignored.
+function Gear.LearnRates(character, totals)
+    if type(ns.db) ~= 'table' or not character.class or not character.level then return end
+    if type(totals.agility) ~= 'number' or type(totals.dodge) ~= 'number' then return end
+    local store = ns.db.equipRates
+    if type(store) ~= 'table' then store = { samples = {}, dodge = {} }; ns.db.equipRates = store end
+    local id = ns.characterID or 'player'
+    local last = store.samples[id]
+    local now = { level = character.level, agility = totals.agility, dodge = totals.dodge, defense = totals.defense }
+    if last and last.level == now.level and last.defense == now.defense and math.abs(now.agility - last.agility) >= 2 then
+        local rate = (now.dodge - last.dodge) / (now.agility - last.agility)
+        if rate > 0 and rate < 0.25 then store.dodge[character.class .. ':' .. character.level] = rate end
+    end
+    store.samples[id] = now
+end
+
 -- A readable name for an item stat key: the game's own text, else the key without ITEM_MOD_ and _SHORT.
 local function statName(key)
     local name = _G[key]
@@ -195,6 +225,10 @@ local function statName(key)
     local words = key:gsub('^ITEM_MOD_', ''):gsub('_SHORT$', ''):gsub('_RATING$', ''):lower():gsub('_', ' ')
     return (words:gsub('^%l', string.upper))
 end
+
+-- Effects shown in percent points of a chance, not as amounts with a share.
+local PERCENT_KEYS = { crit = true, spellCrit = true, critEquip = true, dodge = true, parry = true, block = true, hit = true }
+Gear.PERCENT_KEYS = PERCENT_KEYS
 
 function Gear.Effects(row, character, totals)
     totals = totals or {}
@@ -206,7 +240,7 @@ function Gear.Effects(row, character, totals)
     end
     local list = {}
     local function add(key, label, amount, total)
-        if amount == nil or math.abs(amount) < ((key == 'damage' or key == 'rangedDamage') and 0.05 or key:find('[cC]rit') and 0.005 or 0.5) then return end
+        if amount == nil or math.abs(amount) < ((key == 'damage' or key == 'rangedDamage') and 0.05 or PERCENT_KEYS[key] and 0.005 or 0.5) then return end
         list[#list + 1] = { key = key, label = label, amount = amount,
             percent = type(total) == 'number' and total > 0 and amount / total * 100 or nil }
     end
@@ -238,6 +272,20 @@ function Gear.Effects(row, character, totals)
         if rule.agiPerCrit and agility then add('crit', 'Crit chance', agility / rule.agiPerCrit) end
         if rule.intPerCrit and intellect then add('spellCrit', 'Spell crit chance', intellect / rule.intPerCrit) end
     end
+    -- Dodge: Agility at the known rate plus Equip bonuses; parry, block and the rest from Equip lines only.
+    local function bonus(key)
+        local function value(source) return source and source.bonus and source.bonus[key] or 0 end
+        return value(item) - value(current) - value(extra)
+    end
+    local fromAgility = totals.dodgeRate and agility and agility * totals.dodgeRate or 0
+    add('dodge', 'Dodge chance', fromAgility + bonus('dodge'))
+    if fromAgility ~= 0 and list[#list].key == 'dodge' then list[#list].approx = true end
+    add('parry', 'Parry chance', bonus('parry'))
+    add('block', 'Block chance', bonus('block'))
+    add('blockValue', 'Block value', bonus('blockValue'))
+    add('defense', 'Defense', bonus('defense'))
+    add('hit', 'Hit chance', bonus('hit'))
+    add('critEquip', 'Crit chance (Equip)', bonus('crit'))
     local stamina = d('stamina')
     if stamina and stamina ~= 0 then add('health', 'Health', pool(totals.stamina, stamina, 10), totals.health) end
     if totals.mana and intellect and intellect ~= 0 then add('mana', 'Mana', pool(totals.intellect, intellect, 15), totals.mana) end
@@ -260,7 +308,7 @@ end
 function Gear.FormatEffect(entry)
     local amount
     if entry.key == 'damage' or entry.key == 'rangedDamage' then amount = string.format('%+.1f DPS', entry.amount)
-    elseif entry.key == 'crit' or entry.key == 'spellCrit' then return string.format('%+.2f%%', entry.amount)
+    elseif PERCENT_KEYS[entry.key] then return (entry.approx and 'about ' or '') .. string.format('%+.2f%%', entry.amount)
     else
         local whole = entry.amount >= 0 and math.floor(entry.amount + 0.5) or -math.floor(-entry.amount + 0.5)
         amount = (whole > 0 and '+' or '') .. whole
@@ -403,6 +451,7 @@ function Client.Item(link)
             item.stats[stat.value] = public(value, 'number')
         end
     end
+    item.bonus = Client.EquipBonuses(link)
     -- Other stats the item lists (defense, dodge, parry, block, hit and the like) for the tooltip, never for the score.
     local known = { ITEM_MOD_ARMOR_SHORT = true, RESISTANCE0_NAME = true }
     for _, stat in ipairs(Gear.stats) do known[stat.token] = true end
@@ -469,6 +518,32 @@ function Client.Character(equipped)
         dualWield = (ok and public(dual, 'boolean') == true) or usingOffHandWeapon == true }
 end
 
+-- Old items carry parry, dodge, block, hit, crit and Defense as green Equip lines, which GetItemStats leaves out.
+local EQUIP_LINES = {
+    { 'parry', 'chance to parry an attack by (%d+)%%' },
+    { 'dodge', 'chance to dodge an attack by (%d+)%%' },
+    { 'block', 'chance to block attacks with a shield by (%d+)%%' },
+    { 'blockValue', 'block value of your shield by (%d+)' },
+    { 'hit', 'chance to hit by (%d+)%%' },
+    { 'crit', 'chance to get a critical strike by (%d+)%%' },
+    { 'defense', 'Increased Defense %+(%d+)' },
+}
+function Client.EquipBonuses(link)
+    local ok, tooltip = call(C_TooltipInfo and C_TooltipInfo.GetHyperlink, link)
+    if not ok or not public(tooltip, 'table') or not public(tooltip.lines, 'table') then return {} end
+    local bonus = {}
+    for _, line in ipairs(tooltip.lines) do
+        local text = public(line, 'table') and public(line.leftText, 'string')
+        if text and text:find('^Equip:') then
+            for _, rule in ipairs(EQUIP_LINES) do
+                local value = tonumber(text:match(rule[2]))
+                if value then bonus[rule[1]] = (bonus[rule[1]] or 0) + value end
+            end
+        end
+    end
+    return bonus
+end
+
 -- The character sheet the effects are measured against. Unreadable values stay nil.
 function Client.Totals()
     local function number(value) return public(value, 'number') end
@@ -503,6 +578,9 @@ function Client.Totals()
         end
     end
     totals.catForm = read(GetShapeshiftFormID) == 1
+    totals.dodge, totals.parry, totals.block = number(read(GetDodgeChance)), number(read(GetParryChance)), number(read(GetBlockChance))
+    local defenseBase, defenseBonus = read(UnitDefense, 'player')
+    if number(defenseBase) then totals.defense = defenseBase + (number(defenseBonus) or 0) end
     local rangedSpeed, rangedLow, rangedHigh = read(UnitRangedDamage, 'player')
     if number(rangedSpeed) and rangedSpeed > 0 and number(rangedLow) and number(rangedHigh) then
         totals.rangedDps = (rangedLow + rangedHigh) / 2 / rangedSpeed

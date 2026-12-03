@@ -1,4 +1,4 @@
-# Titan Gathered Forever 0.6.97
+# Titan Gathered Forever 0.6.98
 
 Update from 0.6.70. This text is the changelog for the release page.
 
@@ -10,7 +10,7 @@ This version brings a new optional module, Titan Gathered Forever: Equip Assista
 
 ## Fixed
 
-- **PvP deaths missing.** Only the first death to another player was counted; later ones were dropped. Each death got a number that starts again at 1 after every login or /reload, and the numbers were saved to avoid counting a death twice, so after a relog every new death looked like one already counted. The guard now lasts for the session only and the saved numbers are removed. Honorable kills had the same flaw with chat line numbers and are fixed the same way. Deaths missed before 0.6.97 cannot be recovered: the Journal keeps the killer's name but not whether it was a player.
+- **PvP deaths missing.** Only the first death to another player was counted; later ones were dropped. Each death got a number that starts again at 1 after every login or /reload, and the numbers were saved to avoid counting a death twice, so after a relog every new death looked like one already counted. The guard now lasts for the session only and the saved numbers are removed. Honorable kills had the same flaw with chat line numbers and are fixed the same way. Deaths missed before 0.6.98 cannot be recovered: the Journal keeps the killer's name but not whether it was a player.
 
 ## Known limitations
 
@@ -18,4 +18,4 @@ This version brings a new optional module, Titan Gathered Forever: Equip Assista
 
 ## Upgrading
 
-Install the core and the modules together; all must be 0.6.97. **Restart WoW fully** when you add the Equip Assistant module (a new addon folder). Nothing recorded changes.
+Install the core and the modules together; all must be 0.6.98. **Restart WoW fully** when you add the Equip Assistant module (a new addon folder). Nothing recorded changes.

@@ -173,6 +173,35 @@ assert(not effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 29 }), ge
 e = effects({ level = 60, class = 'MAGE' }, gearItem('INVTYPE_ROBE', '4:1', { intellect = 119 }), gearItem('INVTYPE_ROBE', '4:1'), 5, {})
 assert(e.spellCrit and near(e.spellCrit.amount, 2), 'a mage at 60: 59.5 Intellect per 1% spell crit')
 assert(gear.FormatEffect({ key = 'crit', amount = 1 }) == '+1.00%')
+-- Dodge from Agility: a rate measured on this character (gear swaps, buffs), else at level 60 the class table (half
+-- the crit rate's Agility for rogues and hunters). Always marked as about.
+e = effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 10 }), gearItem('INVTYPE_CHEST', '4:2'), 5, { dodgeRate = 0.05 })
+assert(e.dodge and near(e.dodge.amount, 0.5) and e.dodge.approx and e.dodge.percent == nil)
+assert(gear.FormatEffect(e.dodge) == 'about +0.50%')
+assert(not effects(rogue, gearItem('INVTYPE_CHEST', '4:2', { agility = 10 }), gearItem('INVTYPE_CHEST', '4:2'), 5, {}).dodge, 'no rate, no guess')
+assert(near(gear.DodgeRate(rogue60), 1 / 14.5) and near(gear.DodgeRate({ level = 60, class = 'WARRIOR' }), 1 / 20))
+assert(gear.DodgeRate(rogue) == nil)
+ns.db = {}; ns.characterID = 'Me'
+gear.LearnRates(rogue, { agility = 50, dodge = 5, defense = 120 })
+assert(gear.DodgeRate(rogue) == nil, 'one reading is not a rate')
+gear.LearnRates(rogue, { agility = 60, dodge = 5.4, defense = 120 })
+assert(near(gear.DodgeRate(rogue), 0.04), 'ten Agility more, 0.4% dodge more')
+gear.LearnRates(rogue, { agility = 70, dodge = 15, defense = 120 })
+assert(near(gear.DodgeRate(rogue), 0.04), 'a jump no Agility explains (Evasion) is ignored')
+gear.LearnRates(rogue, { agility = 80, dodge = 16, defense = 125 })
+assert(near(gear.DodgeRate(rogue), 0.04), 'a Defense change spoils the reading')
+gear.LearnRates({ level = 31, class = 'ROGUE' }, { agility = 90, dodge = 17, defense = 125 })
+assert(gear.DodgeRate({ level = 31, class = 'ROGUE' }) == nil, 'a new level starts again')
+ns.db = nil
+-- Equip lines: parry, dodge, block, block value, hit, crit and defense bonuses the stats list leaves out.
+local parryItem = gearItem('INVTYPE_CHEST', '4:4'); parryItem.bonus = { parry = 1, hit = 1 }
+local oldParry = gearItem('INVTYPE_CHEST', '4:4'); oldParry.bonus = { hit = 2, defense = 3 }
+e = effects(warrior, parryItem, oldParry, 5, {})
+assert(e.parry.amount == 1 and e.parry.label == 'Parry chance' and e.hit.amount == -1 and e.defense.amount == -3)
+assert(gear.FormatEffect(e.parry) == '+1.00%' and gear.FormatEffect(e.defense) == '-3')
+local dodgeItem = gearItem('INVTYPE_CHEST', '4:2', { agility = 10 }); dodgeItem.bonus = { dodge = 1 }
+e = effects(rogue, dodgeItem, gearItem('INVTYPE_CHEST', '4:2'), 5, { dodgeRate = 0.05 })
+assert(near(e.dodge.amount, 1.5) and e.dodge.approx, 'Equip dodge adds to the Agility part')
 -- Stats the item lists itself (defense, dodge, parry, block, hit) are shown as they are, never converted.
 ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 'Defense'
 local guard = gearItem('INVTYPE_SHIELD', '4:6'); guard.other = { ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 5, ITEM_MOD_BLOCK_VALUE_SHORT = 8 }
@@ -219,6 +248,12 @@ UnitPowerType = function() return 3 end
 assert(gear.Client.Totals().mana == nil, 'energy is not mana')
 UnitHealthMax = function() return 'secret' end
 assert(gear.Client.Totals().health == nil)
+GetDodgeChance = function() return 6.5 end
+GetParryChance = function() return 5 end
+GetBlockChance = function() return 0 end
+UnitDefense = function() return 120, 5 end
+local defenseSheet = gear.Client.Totals()
+assert(defenseSheet.dodge == 6.5 and defenseSheet.parry == 5 and defenseSheet.block == 0 and defenseSheet.defense == 125)
 GetShapeshiftFormID = function() return 1 end
 assert(gear.Client.Totals().catForm == true)
 GetShapeshiftFormID = function() return nil end
@@ -260,6 +295,18 @@ local otherData = gear.Client.Item('item:25:0:1')
 assert(otherData.other.ITEM_MOD_DEFENSE_SKILL_RATING_SHORT == 3, 'other listed stats are kept')
 assert(otherData.other.ITEM_MOD_AGILITY_SHORT == nil and otherData.other.ITEM_MOD_DAMAGE_PER_SECOND_SHORT == nil and otherData.other.RESISTANCE0_NAME == nil)
 assert(otherData.other.ITEM_MOD_BLOCK_VALUE_SHORT == nil, 'a hidden value is left out')
+C_TooltipInfo = { GetHyperlink = function() return { lines = {
+    { leftText = '64 Armor' },
+    { leftText = 'Equip: Increases your chance to parry an attack by 1%.' },
+    { leftText = 'Equip: Increases your chance to dodge an attack by 2%.' },
+    { leftText = 'Equip: Increases your chance to block attacks with a shield by 3%.' },
+    { leftText = 'Equip: Increases the block value of your shield by 15.' },
+    { leftText = 'Equip: Improves your chance to hit by 1%.' },
+    { leftText = 'Equip: Improves your chance to get a critical strike by 1%.' },
+    { leftText = 'Equip: Increased Defense +7.' } } } end }
+local bonusData = gear.Client.Item('item:25:0:1')
+local b = bonusData.bonus
+assert(b.parry == 1 and b.dodge == 2 and b.block == 3 and b.blockValue == 15 and b.hit == 1 and b.crit == 1 and b.defense == 7)
 C_Item.GetItemStats = function(link) if link == 'item:25:0:1' then return { ITEM_MOD_AGILITY_SHORT = 4 } end end
 -- Wearable means no red line in the item tooltip (armor or weapon type, level, class): IsUsableItem answers
 -- whether an item can be clicked, which is false for armor.
@@ -587,6 +634,12 @@ assert(tipLines[source + 1] == ' ', 'a small gap under the title')
 local effectLine
 for index, line in ipairs(tipLines) do if line == 'Effect on your character:' then effectLine = index end end
 assert(effectLine and tipLines[effectLine - 1] == ' ', 'a small gap before the effect block')
+-- Your current defense from the character sheet, so parry and block are always in view.
+gear.Client.Totals = function() return { health = 1000, stamina = 70, ap = 200, dps = 40, dodge = 6.5, parry = 5, block = 0 } end
+tipLines = {}
+panel.rows[1]:OnEnter()
+tip = table.concat(tipLines, '\n')
+assert(tip:find('Now: Dodge 6.50%, Parry 5.00%', 1, true) and not tip:find('Block', 1, true), tip)
 assert(tip:find('Attack power: +2 (+1.0%)', 1, true) and tip:find('Melee damage: +0.1 DPS (+0.4%)', 1, true), tip)
 
 print('Equip Assistant: small panel, slot and stat choice, upgrades list, loading items and Buy handoff passed.')

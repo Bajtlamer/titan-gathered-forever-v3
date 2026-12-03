@@ -319,7 +319,10 @@ local function tooltip(line)
     end
     if #changes > 0 then Style.Note(GameTooltip, Style.Label('Stats: ') .. table.concat(changes, Style.Label(', '))) end
     -- What that means for the character: health, mana, attack power, DPS and the rest, with the share of each total.
-    local effects = Gear.Effects(row, row.character, Client.Totals())
+    local totals = Client.Totals()
+    Gear.LearnRates(row.character, totals)
+    totals.dodgeRate = Gear.DodgeRate(row.character)
+    local effects = Gear.Effects(row, row.character, totals)
     if #effects > 0 then
         Style.Note(GameTooltip, ' ')
         Style.Note(GameTooltip, Style.Label('Effect on your character:'))
@@ -331,6 +334,15 @@ local function tooltip(line)
             else Style.Note(GameTooltip, value) end
         end
     end
+    -- Your defense now, from the character sheet: parry and block stay in view even when the item does not change them.
+    local now = {}
+    for _, field in ipairs({ { 'dodge', 'Dodge' }, { 'parry', 'Parry' }, { 'block', 'Block' } }) do
+        local value = totals[field[1]]
+        if type(value) == 'number' and value > 0 then
+            now[#now + 1] = Style.Label(field[2] .. ' ') .. Style.Value(string.format('%.2f%%', value))
+        end
+    end
+    if #now > 0 then Style.Note(GameTooltip, Style.Label('Now: ') .. table.concat(now, Style.Label(', '))) end
     Style.Note(GameTooltip, Style.Label('Lowest buyout: ') .. ns.Economy.Coin(row.price))
     Style.Note(GameTooltip, Style.Label('Click to open it in Buy.'))
     GameTooltip:Show()
@@ -623,6 +635,10 @@ function Gear.Initialize()
                 requested[itemID] = 'answered'
             else
                 itemCache = {}
+                -- A gear change at the same level teaches the dodge rate of Agility (Gear.LearnRates).
+                if event == 'PLAYER_EQUIPMENT_CHANGED' then
+                    C_Timer.After(1, function() Gear.LearnRates(Client.Character({}), Client.Totals()) end)
+                end
             end
             if refreshQueued or not (panel and panel:IsShown()) then return end
             refreshQueued = true
