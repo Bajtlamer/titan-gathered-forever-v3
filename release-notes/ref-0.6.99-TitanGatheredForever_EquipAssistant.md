@@ -1,6 +1,6 @@
-# Titan Gathered Forever: Equip Assistant 0.6.98
+# Titan Gathered Forever: Equip Assistant 0.6.99
 
-First release. Requires the core 0.6.98 and the Auction house module 0.6.98.
+First release. Requires the core 0.6.99 and the Auction house module 0.6.99.
 
 ## What it does
 
@@ -16,7 +16,7 @@ Equip Assistant finds gear upgrades at the Auction House. In the Buy tab press *
   - **Levels ahead**: +0 to +5. Also lists items you can wear only in a few levels, so you can buy them now; the row shows from which level (Lv 26). Press Find upgrades again after raising it.
   - **Max buyout** in gold: dearer items are hidden, and the status line says how many.
 - **The header says what it looks for**, for example: Leather Chest for level 24 with more Agility, your primary stat. For a main-hand weapon: Dagger for level 24 that adds damage. Damage: weapon DPS, plus Agility and Strength give 1 attack power each, 14 attack power = 1 DPS.
-- **The list**: item, gain (+3 Agility on armor, +1.2 DPS on a weapon) and lowest buyout, cheapest first. Click Item, Gain or Buyout to sort; the order is remembered. A scrollbar shows when there are more upgrades than rows.
+- **The list**: item (in its quality color, green, blue or purple), gain (+3 Agility on armor, +1.2 DPS on a weapon) and lowest buyout, cheapest first. Click Item, Gain or Buyout to sort; the order is remembered. A scrollbar shows when there are more upgrades than rows.
 - **Tooltip**: under a divider and the title Gathered Equip Assistant, so you can tell it from the game's item text, and only on the rows of the panel (other item tooltips are not changed): what the item replaces, the gain, every other stat change (losses in red) and what that means for your character, each with its share of your current total: Melee damage +0.5 DPS (+1.2%) and Ranged damage when you carry a ranged weapon (both in the larger font), Attack power and Ranged attack power by class, Spell damage, Health, Mana, Armor, crit chance at level 60, Spirit (regeneration) as its share of your Spirit, dodge chance from Agility (marked about: a rate measured on your character when your Agility changes at the same level, from a gear swap or a buff, else at level 60 the class table), the parry, dodge, block, block value, hit, crit and Defense bonuses of green Equip lines (which the game's stat list leaves out), and any other stat the item lists itself. A last line shows your dodge, parry and block chances now, from the character sheet. Parry and block do not come from Agility in this game: only from Defense and Equip bonuses (block with a shield). The class rules are those of Titan Approx DPS (10 health per Stamina and 15 mana per Intellect above the first 20 points; a warrior gets 2 ranged attack power per Agility, a druid melee attack power from Agility only in Cat Form, paladins and shamans none). Losses are red.
 - **Click a row** to open the item in Buy and buy it there.
 

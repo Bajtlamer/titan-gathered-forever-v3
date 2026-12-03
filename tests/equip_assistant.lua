@@ -280,6 +280,7 @@ C_TooltipInfo = { GetHyperlink = function() return { lines = {{ leftText = '64 A
 RESISTANCE0_NAME = 'Armor'
 local metadata = gear.Client.Item('item:25:0:1')
 assert(metadata.required == 15 and metadata.level == 20 and metadata.stats.agility == 4)
+assert(metadata.quality == 2, 'the quality of this exact item')
 assert(metadata.stats.stamina == 0 and metadata.stats.armor == 64 and metadata.armor == 'Leather')
 local equipLocation, armorType = gear.Client.EquipLocation(25)
 assert(equipLocation == 'INVTYPE_HEAD' and armorType == 'Leather')
@@ -456,6 +457,14 @@ gear.Live.snapshot = snapshot
 gear.LiveChanged(snapshot)
 drain()
 local first, second = panel.rows[1], panel.rows[2]
+-- Names keep the item's own quality color: from its quality, from a |cnIQ tag of a newer link, or white.
+ITEM_QUALITY_COLORS = { [1] = { hex = '|cffffffff' }, [2] = { hex = '|cff1eff00' }, [3] = { hex = '|cff0070dd' } }
+items['item:27'].quality = 2
+items['item:26'].quality = nil; items['item:26'].link = '|cnIQ3:|Hitem:26|h[Helmet +12]|h|r'
+gear.LiveChanged(snapshot); drain()
+assert(first.name:GetText():find('^|cff1eff00Helmet %+10'), first.name:GetText())
+assert(second.name:GetText():find('^|cff0070ddHelmet %+12'), second.name:GetText())
+items['item:26'].link = 'item:26'
 assert(plain(first.name:GetText()) == 'Helmet +10' and plain(first.gain:GetText()) == '+2 Agility', plain(first.gain:GetText()))
 assert(first.price:GetText() == 'coin300')
 assert(plain(second.name:GetText()) == 'Helmet +12' and plain(second.gain:GetText()) == '+4 Agility')

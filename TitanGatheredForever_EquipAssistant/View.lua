@@ -196,6 +196,17 @@ local function openListing(row)
     end
 end
 
+-- The item name in its quality color: the quality of this exact item, else the color of its link (an old |cffRRGGBB
+-- prefix or a newer |cnIQ2: tag), else white.
+local function qualityName(item)
+    local link = type(item.link) == 'string' and item.link or ''
+    local quality = item.quality or tonumber(link:match('^|cnIQ(%d+):'))
+    local color = quality and type(ITEM_QUALITY_COLORS) == 'table' and ITEM_QUALITY_COLORS[quality]
+    local hex = color and type(color.hex) == 'string' and color.hex:gsub('^|c', '') or link:match('^|c(%x%x%x%x%x%x%x%x)')
+    if not (hex and hex:match('^%x%x%x%x%x%x%x%x$')) then return Style.Value(item.name) end
+    return Style.Text(hex, item.name)
+end
+
 local function visibleRows()
     local height = panel.GetHeight and panel:GetHeight() or 0
     local fit = math.floor((height + ROWS_TOP - BOTTOM) / ROW_HEIGHT)
@@ -214,8 +225,7 @@ local function showRows()
         local row = index <= rows and results[index + offset] or nil
         line.row = row
         if row then
-            local name = row.item.link and row.item.link:match('^|c%x+') and (row.item.link:match('^(|c%x+)') .. row.item.name .. '|r')
-                or Style.Value(row.item.name)
+            local name = qualityName(row.item)
             -- Levels ahead: an item you can wear only later says from which level.
             if row.required and row.character and row.required > row.character.level then
                 name = name .. Style.Label(' Lv ') .. Style.Value(row.required)
