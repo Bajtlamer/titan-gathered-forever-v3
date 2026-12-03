@@ -1,0 +1,26 @@
+# Titan Gathered Forever: Equip Assistant 0.6.92
+
+First release. Requires the core 0.6.92 and the Auction house module 0.6.92.
+
+## What it does
+
+Equip Assistant finds gear upgrades at the Auction House. In the Buy tab press **Gear upgrades** (or type `/tgf gear`): the Gathered Equip Assistant panel opens beside the Auction House, the full height of it.
+
+- **Pick a slot and press Find upgrades.** The slot list shows only the slots you wear something in.
+- **Only real upgrades.** The list shows the items you can wear now (no red line in the item tooltip: armor or weapon type, level, class) of the same armor or weapon type as the worn one, that are better in what counts for the slot.
+- **Everything is detected, nothing to choose.** Your level, your class's primary stat and the type of the slot come from your character and the worn item.
+- **Armor, neck, rings, trinkets and back: your primary stat.** Agility for rogues and hunters, Strength for warriors, paladins, shamans and druids, Intellect for mages, priests and warlocks. Only items with more of it than the worn one are listed, and the gain shows as +3 Agility.
+- **Weapons: DPS.** Weapon DPS plus attack power from Strength and Agility by class, 14 attack power = 1 DPS; the off-hand weapon counts half its DPS, a wand its DPS. The gain shows as +1.2 DPS. A weapon whose DPS does not count for your class (a caster's staff, a hunter's melee weapon, a warrior's bow) is compared by the primary stat like armor. Crit and hit are not counted.
+- **The header says what it looks for**, for example: Leather Chest for level 24 with more Agility, your primary stat. For a main-hand weapon: Dagger for level 24 that adds damage. Damage: weapon DPS, plus Agility and Strength give 1 attack power each, 14 attack power = 1 DPS.
+- **The list**: item, gain (+3 Agility on armor, +1.2 DPS on a weapon) and lowest buyout, cheapest first. Click Item, Gain or Buyout to sort; the order is remembered. A scrollbar shows when there are more upgrades than rows.
+- **Tooltip**: what the item replaces, the gain and every other stat change, losses in red.
+- **Click a row** to open the item in Buy and buy it there.
+
+## How the search works
+
+The search reads the Auction House browse list of the slot. On WoW Forever a random item (of the Monkey, of the Bear) takes its stats from a bonus in its listing link, which the browse list does not show, so the first search of a slot opens each random item it has not seen before. What it learns is saved, and later searches read the whole slot at once.
+
+## Known limitations
+
+- Rings, trinkets and off-hand items follow the same rules; their two-slot and dual-wield cases are still to be confirmed in game.
+- Set bonuses, procs, crit and hit are not part of the score.

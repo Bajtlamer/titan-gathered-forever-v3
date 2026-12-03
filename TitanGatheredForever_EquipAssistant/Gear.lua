@@ -118,13 +118,27 @@ function Gear.CountsWeaponDPS(character, slot)
     return kind == 'wand' or (kind == 'melee' and (slot == 16 or slot == 17)) or (kind == 'ranged' and slot == 18)
 end
 
--- The unit the gain is shown in. DPS only where a weapon's DPS counts; elsewhere the score is attack power / 14, so it
--- is shown as the attack power it adds (gain * 14), the same order and no DPS on a chest or gloves.
-function Gear.DamageUnit(character, slot)
-    local kind = Gear.DamageKind(character, slot)
-    if kind == 'spell' then return 'spell damage' end
-    if Gear.CountsWeaponDPS(character, slot) then return 'DPS' end
-    return kind == 'ranged' and 'ranged attack power' or 'attack power'
+-- The primary stat of each class. Shaman and druid follow the melee rules of the damage score (Strength).
+Gear.PRIMARY = { ROGUE = 'agility', HUNTER = 'agility', WARRIOR = 'strength', PALADIN = 'strength',
+    SHAMAN = 'strength', DRUID = 'strength', MAGE = 'intellect', PRIEST = 'intellect', WARLOCK = 'intellect' }
+
+-- What a search of this slot compares: the damage score (shown as DPS) where the weapon's own DPS counts, the class's
+-- primary stat everywhere else. nil while the class is unknown.
+function Gear.SearchStat(character, slot)
+    if not Gear.PRIMARY[character.class] then return end
+    if Gear.CountsWeaponDPS(character, slot) then return 'damage' end
+    return Gear.PRIMARY[character.class]
+end
+
+function Gear.StatLabel(stat)
+    for _, entry in ipairs(Gear.stats) do if entry.value == stat then return entry.label end end
+    return stat
+end
+
+-- The gain as the list shows it: +1.2 DPS for a weapon, +3 Agility for the rest.
+function Gear.FormatGain(stat, gain)
+    if stat == 'damage' then return string.format('+%.1f DPS', gain) end
+    return '+' .. tostring(math.floor(gain + 0.5)) .. ' ' .. Gear.StatLabel(stat)
 end
 
 function Gear.Damage(item, slot, character)
@@ -188,7 +202,10 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                 elseif stat then
                     gain, before, after = compare(stat, candidate, current, extra, delta)
                     if gain == nil then unknown = true
-                    elseif after <= 0 then gain = nil end
+                    elseif after <= 0 then gain = nil
+                    else
+                        for _, tracked in ipairs(Gear.stats) do compare(tracked.value, candidate, current, extra, delta) end
+                    end
                 else
                     local total, valid = 0, true
                     for _, tracked in ipairs(Gear.stats) do

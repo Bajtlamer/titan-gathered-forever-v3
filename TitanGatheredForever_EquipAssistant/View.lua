@@ -9,7 +9,6 @@ local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 -- Clicking a row opens the item in the Buy tab. The panel runs the full height of the Auction House; the list shows
 -- as many rows as fit (MAX_ROWS at most).
 local WIDTH, MAX_ROWS, ROW_HEIGHT, TOP, BOTTOM = 360, 40, 20, -138, 14
-local STAT = 'damage'
 local ROWS_TOP = TOP - 20
 local panel
 local results, itemCache, requested = {}, {}, {}
@@ -40,10 +39,12 @@ local function selectedSlot()
 end
 
 local function formatGain(row)
-    local unit = Gear.DamageUnit(row.character, row.slot)
-    local value = unit:find('attack power', 1, true) and row.gain * 14 or row.gain
-    local amount = unit == 'DPS' and string.format('%.1f', value) or tostring(math.floor(value + 0.5))
-    return '+' .. amount .. ' ' .. unit
+    return Gear.FormatGain(row.stat, row.gain)
+end
+
+-- What the selected slot compares for this character (Gear.SearchStat), read from the worn gear.
+local function searchStat(slot)
+    return Gear.SearchStat(Client.Character(worn()), slot)
 end
 
 local AP_WORDS = { ROGUE = 'Agility and Strength give 1 attack power each', HUNTER = 'Agility gives 2 ranged attack power',
@@ -61,14 +62,13 @@ local function criteria()
     elseif item and item.subType and (slot == 16 or slot == 17 or slot == 18) then what = item.subType end
     local kind = Gear.DamageKind(character, slot)
     local head = Style.Value(what) .. Style.Label(' for level ') .. Style.Value(character.level)
-    if not kind then return head .. Style.Label('. Your class is still loading.') end
-    if kind == 'spell' then return head .. Style.Label(' that adds spell damage. Intellect and Spirit are not counted.') end
-    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end
-    if not Gear.CountsWeaponDPS(character, slot) then
-        local unit = Gear.DamageUnit(character, slot)
-        return head .. Style.Label(' that adds ' .. unit .. '. ' .. AP_WORDS[character.class]
-            .. '. Crit and hit are not counted.')
+    local stat = Gear.SearchStat(character, slot)
+    if not stat then return head .. Style.Label('. Your class is still loading.') end
+    if stat ~= 'damage' then
+        return head .. Style.Label(' with more ') .. Style.Value(Gear.StatLabel(stat))
+            .. Style.Label(', your primary stat. Other stat changes are in the tooltip.')
     end
+    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end
     local weapon = slot == 17 and 'half the weapon DPS, plus ' or 'weapon DPS, plus '
     local power = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
     return head .. Style.Label(' that adds damage. Damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. power
@@ -200,12 +200,13 @@ function Gear.Refresh()
     if not snapshot or #snapshot.listings == 0 then showRows(); return end
     comparing = true
     showRows()
-    local stat = STAT
     local equipped, loading = Client.Equipped()
     wornNow = equipped
     for _, itemID in ipairs(loading) do requestItem(itemID) end
     local character = Client.Character(equipped)
     local slot = selectedSlot()
+    local stat = Gear.SearchStat(character, slot)
+    if not stat then results, comparing = {}, false; showRows(); return end
     local total, index, matches, unavailable = #snapshot.listings, 1, {}, snapshot.missingLinks or 0
     local function step()
         if revision ~= generation or not panel:IsShown() then return end
@@ -222,7 +223,7 @@ function Gear.Refresh()
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link)
                 local row, unknown = Gear.Evaluate(item, equipped, character, stat, slot, listing.price, listing.required, 'match')
-                if row then row.character = character; matches[#matches + 1] = row end
+                if row then row.character, row.stat = character, stat; matches[#matches + 1] = row end
                 if unknown or item.usable == nil then unavailable = unavailable + 1 end
             else
                 if item == nil then
@@ -254,7 +255,7 @@ local function tooltip(line)
     else GameTooltip:SetText(row.item.name) end
     Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or ''))
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
-    Style.Note(GameTooltip, Style.Label('Damage: ') .. Style.Text(Style.green, formatGain(row)))
+    Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
     -- Every other stat change, losses included: the score does not count them, the player may.
     local changes = {}
     for _, stat in ipairs(Gear.stats) do
@@ -284,7 +285,9 @@ local function find()
     if not slot then Live.Cancel('Pick a slot first.'); return end
     local scan = ns.AuctionScan and ns.AuctionScan.instance
     if scan and scan.scanning then Live.Cancel('Wait for the price scan to finish.'); return end
-    Live.Start(slot, STAT, 'match')
+    local stat = searchStat(slot)
+    if not stat then Live.Cancel('Your class is still loading; try again in a moment.'); return end
+    Live.Start(slot, stat, 'match')
 end
 
 local function build(auction)
