@@ -83,6 +83,8 @@ For an existing release, upload corrected assets explicitly after review; the wo
 
 ## Publish on CurseForge
 
+Since 0.6.99 the package also holds the Equip Assistant module (TitanGatheredForever_EquipAssistant, seventeen ZIPs in all). Its CurseForge project is 1848907 (created 2026-12-03, approved 2026-12-04, slug titan-gathered-forever-equip-assistant; texts in ../curseforge/ref-titan-gathered-forever-equip-assistant.md, artwork in artwork/v1/TitanGatheredForever_EquipAssistant/), listed in PROJECTS of tools/curseforge_upload.py, so the tool sends all sixteen; --only TitanGatheredForever_EquipAssistant sends it alone. PENDING stays for a future module without a project. Its required dependencies (the core and the Auction house module) are set by the tool.
+
 The ZIPs of `dist/releases/<version>/` go to the fifteen CurseForge projects (Quests since 0.6.42, project 1842179) (the core to Titan Gathered Forever, each module ZIP to its own project) with `tools/curseforge_upload.py`. It reads `CF_UPLOAD_TOKEN` from `../curseforge/.env` and never prints it; the project IDs are those of `../curseforge/ref-curseforge-project-ids.md`.
 
 1. `python3 tools/curseforge_upload.py versions` lists the game versions; WoW Forever 1.60.1 is ID 17053 (type 88568).

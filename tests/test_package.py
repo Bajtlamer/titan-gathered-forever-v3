@@ -181,11 +181,11 @@ class PackageTests(unittest.TestCase):
             version = re.search(r'^## Version: (.+)$', (ROOT / 'TitanGatheredForever/TitanGatheredForever.toc').read_text(), re.M).group(1)
             staging = packager.stage_release(ROOT, version, output=Path(directory) / 'release')
             files = {p.name for p in staging.iterdir()}
-            self.assertEqual(len(files), 18)
-            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 16)
+            self.assertEqual(len(files), 19)
+            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 17)
             index = json.loads((staging / 'downloads.json').read_text())
             self.assertEqual(index['version'], version)
-            self.assertEqual(len(index['downloads']), 16)
+            self.assertEqual(len(index['downloads']), 17)
             for item in index['downloads']:
                 path = staging / item['file']
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), item['sha256'])
@@ -193,6 +193,8 @@ class PackageTests(unittest.TestCase):
                 self.assertIn('Titan', item['requires'])
                 if item['type'] not in ('core', 'collection'):
                     self.assertIn('TitanGatheredForever', item['requires'])
+            equip = next(item for item in index['downloads'] if item['id'] == 'TitanGatheredForever_EquipAssistant')
+            self.assertIn('TitanGatheredForever_AuctionItems', equip['requires'])
             for line in (staging / 'SHA256SUMS').read_text().splitlines():
                 digest, name = line.split('  ', 1)
                 self.assertEqual(hashlib.sha256((staging / name).read_bytes()).hexdigest(), digest)

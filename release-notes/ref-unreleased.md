@@ -1,8 +1,141 @@
 # Unreleased development updates
 
-Updated 2026-12-02. Versions up to 0.6.70 are published in release-notes/ref-0.6.70.md (0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-03. Versions up to 0.6.99 are published in release-notes/ref-0.6.99.md (0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Release candidate 0.6.99
 
+### Changed
+
+- **Gear upgrades shows item names in their quality color.** Most names were white: the row took its color from the item link, and only the old |cffRRGGBB form was read, while this client writes |cnIQ2: quality tags. The name now uses the quality of the exact item (from its item data), else the link's color in either form. Live check 2026-12-04: the owner confirmed the colors in game.
+- **Gear upgrades compares the primary stat on armor and DPS on weapons.** A chest, gloves or ring showed its gain as DPS (+0.4 DPS on a tunic), converted from attack power, which read as weapon damage and listed items that only added the other stat. Now the class's primary stat is detected (Agility for rogues and hunters, Strength for warriors, paladins, shamans and druids, Intellect for mages, priests and warlocks): armor, neck, rings, trinkets and back list only items with more of it, shown as +3 Agility, and weapons keep the DPS score, shown as +1.2 DPS. A weapon whose DPS does not count for the class (a caster's staff, a hunter's melee weapon, a melee class's ranged weapon) is compared by the primary stat; the hunter's melee weapon header no longer claims weapon DPS. The tooltip line is Gain and still lists every other stat change.
+- **The upgrade tooltip sums up the effect on the character.** The addon's lines start under a divider and the title Gathered Equip Assistant (Style.Section, as in the other tooltips), so they are told apart from the game's item text. The block shows only on the rows of the Gear upgrades panel (no hook on the game's item tooltips), and the tooltip closes with the panel when the Auction House closes under the mouse. Under the stat changes, Effect on your character lists what that means for your character, each with its share of your current total: Melee damage +0.5 DPS (+1.2%) and Ranged damage when you carry a ranged weapon (both in the larger font), Attack power and Ranged attack power by class, Spell damage, Health, Mana, Armor, crit chance at level 60, Spirit (regeneration) as its share of your Spirit, dodge chance from Agility (marked about: a rate measured on your character when your Agility changes at the same level, from a gear swap or a buff, else at level 60 the class table), the parry, dodge, block, block value, hit, crit and Defense bonuses of green Equip lines (which the game's stat list leaves out), and any other stat the item lists itself. A last line shows your dodge, parry and block chances now, from the character sheet. Parry and block do not come from Agility in this game: only from Defense and Equip bonuses (block with a shield). The class rules are those of Titan Approx DPS (10 health per Stamina and 15 mana per Intellect above the first 20 points; a warrior gets 2 ranged attack power per Agility, a druid melee attack power from Agility only in Cat Form, paladins and shamans none). Losses are red. Totals come from the character sheet (UnitHealthMax, UnitPowerMax for mana, UnitStat, UnitArmor, UnitAttackPower, UnitDamage, UnitRangedDamage, GetSpellBonusDamage); a share is left out when a total cannot be read.
+- **Gear upgrades has Options**, saved for each character and applied at once: Stat (Auto, the primary stat with DPS on weapons, or Agility, Strength, Intellect, Stamina or Spirit compared in every slot, weapons included), Levels ahead (+0 to +5: the search reaches that many levels above the character without the game's usable-only filter, the wearable check skips only the red required-level line, and such rows show Lv 26; a search made for fewer levels asks for Find upgrades again) and Max buyout in gold (dearer items are hidden and counted in the status line). The header names the level range, the limit and whether the stat is the primary one or your choice.
+- The Equip Assistant keeps no test records: the search log (equipAssistantLog) and the comparison record (equipAssistantCheck) of 0.6.80 to 0.6.89 are no longer written, and existing ones are removed at start. The learned links (equipLinks) stay.
+- The Equip Assistant has its own emblem (a steel breastplate with a green arrow pointing up); it replaced a copy of the Auction house icon. The emblem in artwork/v1/TitanGatheredForever_EquipAssistant/ is the owner's painted version; tools/generate_equip_art.py drew the first procedural draft and now writes to a separate procedural/ folder so it cannot overwrite the painted one.
+- tools/curseforge_upload.py knows the module's display name, its dependency on the Auction house module and its CurseForge project 1848907 (created 2026-12-03, approved 2026-12-04), so the module is uploaded with the others.
+
+## Gathered Equip Assistant ranks gear by damage, 0.6.89
+
+### Changed
+
+- **One damage score instead of a chosen stat.** A listed item adds damage over the worn one: weapon DPS plus attack power from Strength and Agility by class, 14 attack power = 1 DPS, the rules of Titan Approx DPS (a rogue gets 1 attack power from each point of Agility and Strength, a warrior, paladin, shaman or druid 2 from Strength, a hunter 2 ranged attack power from Agility). The off hand weapon counts half its DPS, a melee class's ranged weapon only its stats. Mages, priests and warlocks count spell damage, a wand its DPS. Crit and hit are not counted. The gain shows as +0.4 DPS, and the row tooltip lists every other stat change, losses in red. The stat list is gone.
+- **Same weapon type.** A weapon slot compares the kind worn there only (a dagger with daggers, a shield with shields, a two-handed weapon with two-handed ones), as armor slots keep the worn armor type, and the search asks the Auction House for that kind alone.
+- **Only worn slots.** The slot list shows the slots you wear something in.
+- **A header that explains.** The panel is titled Gathered Equip Assistant, then Gear upgrades, then one line of what the search looks for, set from the character and the worn item, such as Leather Shoulder for level 24 that adds damage, with how damage is counted for that slot.
+
+## Gear upgrades sorts by its column headers, 0.6.88
+
+### Added
+
+- The Gear upgrades list has the column headers Item, Gain and Buyout. A click sorts by that column with the rules of the other lists (a number column starts from the highest, a second click reverses it, an arrow marks the column) and the order is remembered. Buyout starts cheapest first; the status line names the order, such as most expensive first or biggest gain first.
+
+## Gear upgrades shows when the list goes on, 0.6.87
+
+### Changed
+
+- When there are more upgrades than rows, a scrollbar shows on the right of the Gear upgrades list and the status line says which part is shown (Showing 1-20 of 28 upgrades, cheapest first). The mouse wheel and the scrollbar move together; with everything in view the scrollbar stays hidden.
+
+## Gear upgrades leaves the Buyout button free, 0.6.86
+
+### Fixed
+
+- **Buyout button covered.** On the listings of one item the Gear upgrades button sat over the game's Buyout button in the bottom right corner, so an upgrade could not be bought. The button now shows on the Buy list only; the panel stays open beside the listings.
+
+### Changed
+
+- The Gear upgrades panel runs the full height of the Auction House and shows as many rows as fit (about 20 instead of 12).
+
+## Gear upgrades finds items you can wear, 0.6.85
+
+### Fixed
+
+- **No upgrades found.** Gear upgrades said No upgrades for your Shoulder although Dervish Spaulders of the Monkey adds 5 Agility over Hillman's Shoulders with none. The saved comparison showed every listing, even the worn shoulders, marked not usable: the module asked the game IsUsableItem, which tells whether an item can be clicked and is false for armor. It decided only when the Auction House filter Usable only returned nothing, which it does on WoW Forever. Whether the character can wear an item now comes from its tooltip: the game prints the armor or weapon type, level or class that blocks it in red, so an item without a red line is wearable.
+
+## Gear upgrades saves what each comparison saw, 0.6.84
+
+### Changed
+
+- For the live check of a missing upgrade (Dervish Spaulders of the Monkey was not listed although it adds Agility), each comparison saves equipAssistantCheck: the character level, the worn item and up to 80 listings with the stat read, how many stats the client reported, the required level, armor type, usability and why the listing was or was not shown.
+
+## Gear upgrades in a small panel beside the Auction House, 0.6.83
+
+### Changed
+
+- **Small panel instead of a large window.** Gear upgrades opens a panel about 360 pixels wide docked to the right of the Auction House: a stat, a slot, Find upgrades, a one-line status in plain words and a list of item, gain (such as +4 Agility) and lowest buyout, cheapest first. Pointing at a row shows what it replaces and the stat before and after; clicking opens the item in Buy.
+- **Fewer choices.** The level comes from your character and the armor type from the item you wear. Only items with more of the chosen stat than the worn one are listed. The All gear mode, All slots, the armor type list, Search more (the search goes on by itself), the eight columns and the technical counters are gone; the counters stay in equipAssistantLog.
+- **The price scan no longer collects gear.** Search live is fast now, so the full Auction House scan is back to prices only, as in 0.6.70.
+
+## Gear Upgrades logs stopped searches, 0.6.82
+
+### Changed
+
+- equipAssistantLog also records a live search that stops before the end (Cancel search, the Auction House closing or busy, a full price scan starting), with the reason and what it had checked. In 0.6.81 only finished searches were logged, so an interrupted test left no trace.
+
+## Gear Upgrades Search live learns random item bonuses, 0.6.81
+
+### Changed
+
+- **Search live learns what it has seen.** The live check of 0.6.80 showed that WoW Forever gives a random item (such as of the Monkey) its stats through a bonus ID in the listing link, not through the suffix number of the browse row, so a link built from the row read 0 Agility where the listing had 5. Every listing the search opens now teaches which bonus its row stands for, and the pairs are saved: a row seen before is read straight from the browse list with its lowest buyout. A suffix number is shared with other items only after a second item showed the same bonus; one seen with different bonuses is never shared. Before any of this is used, the stats of a built bonus link are compared once with the listing, and the stats of a plain item's base link once with its listing; a row without a checked link keeps its item group request, so no result rests on a guess. Searches get faster the more you search. equipAssistantLog records the checks, the rows known and the requests sent.
+
+## Gear Upgrades Search live reads the browse list, 0.6.80
+
+### Changed
+
+- **Search live is fast.** It used to open every item group of the slot with its own throttled request, 24 per batch, so a slot with hundreds of groups took minutes and stopped at Partial results. Each browse row already names the item, its random suffix and the lowest buyout, so the stats now come from that row: items without a random suffix right away, and suffix items (such as of the Monkey) once one real listing in the session confirmed that the row gives the same stats. If that check disagrees, suffix items keep the item group requests as before. Browsing reads up to 10 pages. Each search writes what it checked and the result of the suffix check to equipAssistantLog for the live check.
+
+### Fixed
+
+- **PvP deaths missing.** Only the first death to another player was counted; later ones were dropped. Every death got a session number (1, 2, 3...) and the numbers were saved to stop counting one death twice, but the numbers start again at 1 after every login or /reload, so each new death looked like one already counted. The guard now lives only for the session and the saved numbers are removed. Honorable kills had the same flaw with chat line numbers and are fixed the same way. Deaths missed before 0.6.80 cannot be recovered: the Journal keeps the killer's name but not whether it was a player.
+
+## Gear Upgrades selected stat and live coverage, 0.6.79
+
+- Continue the live search through the returned item groups, publishing matches as each batch finishes.
+- Prioritize verified likely upgrades from sample links or plain base items and confirm all results using their exact auction links.
+- Require a positive selected-stat bonus and show its name next to the comparison. The native Buy pane continues to show the underlying category search.
+
+## Gear Upgrades armor and buyout filters, 0.6.78
+
+- Match equipped armor type by default, with choices for Cloth, Leather, Mail, Plate and any usable type. Apply armor type and character level before comparing the chosen stat.
+- Show a Type column and sort upgrades by lowest buyout by default.
+- Continue through the remaining browsed item groups with Search more and preserve earlier results.
+
+## Gear Upgrades required level filter, 0.6.77
+
+- Bound live browse and listing queries to the character's current level.
+- Use the higher required character level from the listing's auction group and the item link when checking and displaying an upgrade.
+
+## Gear Upgrades empty live browse recovery, 0.6.76
+
+- When the Auction House returns zero groups, retry without its usability filter, then with the corresponding broader armor or weapon subclasses. Apply equipment eligibility locally to those results.
+- Retain earlier browse pages and use them if a later page fails to arrive.
+
+## Gear Upgrades live result handling, 0.6.75
+
+- Match the native Classic Auction House armor and weapon category filters, including armor subclasses and robes.
+- Use the live Usable Only filter for eligibility. Keep checking required character level, occupied slots and legal replacements before showing upgrades.
+- Accept both item result event forms and allow later groups to be checked after a missing response. Show the checked group and variant counts and distinguish an empty browse from missing listing links.
+
+## Targeted live Gear Upgrades search, 0.6.74
+
+- Choose a stat and a specific slot, then click **Search live** to use the normal Auction House browse filters and listing queries.
+- Compare exact item links from up to 24 item groups. Label partial coverage and show the live search timestamp.
+- The full price scan remains available for All slots and All gear. Targeted requests use the normal Auction House throttle.
+
+## Gear comparison progress, 0.6.73
+
+- Show the percentage and processed variant count while comparing equipped gear with the scanned auctions.
+- Finish the current comparison before refreshing newly loaded item data so the count can reach completion.
+
+## Auction House Gear Upgrades button, 0.6.72
+
+- Place the button in the Buy footer above Scan prices and keep it visible on the Buy screens.
+- Add `/tgf gear` to open the panel or identify the optional addon that needs enabling.
+
+## Equip Assistant, 0.6.71
+
+- Optional Buy-tab Gear Upgrades panel with one-stat and direct-stat all-gear searches, equipment eligibility, gain and buyout sorting.
+- Reuses the Auction house scan with a session-only gear snapshot keyed by full item variant. Compares ring and trinket slots and accounts for the off-hand item displaced by a two-handed weapon.
+- Native Auction House search remains the source for purchase-time prices and availability. Confirm live random suffix stats, eligibility, scan performance and Buy search routing before release.
 
 ## The map options button says Gathered Forever, 0.6.70
 
