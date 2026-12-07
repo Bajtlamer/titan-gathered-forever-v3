@@ -6,3 +6,7 @@
 .env
 .env.*
 tmp-*
+# CurseForge workspace: private account data and generated distributions
+curseforge/ref-uploaded-files.json
+curseforge/view-source_*.html
+curseforge/package-bajt-fight-assist/files/

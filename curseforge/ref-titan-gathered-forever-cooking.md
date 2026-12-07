@@ -16,7 +16,7 @@ Extend Titan Gathered Forever with its Cooking catalogue. Connect supported fish
 
 ### Requirements and installation
 
-Requires **WoW Forever 1.60.1**, **Titan Panel** and the **Titan Gathered Forever shared core**. Install `TitanGatheredForever_Cooking` in `Interface/AddOns/`, alongside `TitanGatheredForever` and Titan, then restart WoW.
+Requires **WoW Forever 1.60.1** and the **Titan Gathered Forever shared core**. Titan Panel is optional. Install `TitanGatheredForever_Cooking` in `Interface/AddOns/`, alongside `TitanGatheredForever` and Titan, then restart WoW.
 
 ### Getting started
 
@@ -39,11 +39,11 @@ Use **Summary** for the short project summary and **Description**, including its
 - Current local version: `0.5.84`.
 - Intended client: WoW Forever 1.60.1, interface `16001`.
 - Runtime folder: `TitanGatheredForever_Cooking`.
-- Dependencies and integrations: Titan Panel and the Titan Gathered Forever shared core are required.
-- [400px PNG avatar](../artwork/v1/TitanGatheredForever_Cooking/avatar-400.png)
-- [1024px PNG logo](../artwork/v1/TitanGatheredForever_Cooking/logo-1024.png)
-- [64px PNG icon preview](../artwork/v1/TitanGatheredForever_Cooking/icon-64.png)
-- [Original generated PNG](../artwork/v1/TitanGatheredForever_Cooking/master.png)
-- [All artwork versions](../artwork/)
+- Dependencies and integrations: the Titan Gathered Forever shared core is required; Titan Panel is optional (since 0.5.177).
+- [400px PNG avatar](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Cooking/avatar-400.png)
+- [1024px PNG logo](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Cooking/logo-1024.png)
+- [64px PNG icon preview](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Cooking/icon-64.png)
+- [Original generated PNG](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Cooking/master.png)
+- [All artwork versions](../titan-gathered-forever/artwork/)
 
 Suggested screenshots to capture in game: A supported Cooking item tooltip; the relevant catalogue or profession view in the shared core.
