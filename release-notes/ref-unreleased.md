@@ -4,6 +4,10 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ## Unreleased after 0.6.99
 
+### Added
+
+- **Herb sparkle live check, 0.6.100.** A first step towards marking the herb in front of you in dark zones. The core records what the client does when its soft target (the object the interact key would use) changes: the object name, whether it is a herb, whether the client shows a label frame over it, and the soft-target client settings. The last ten changes are kept in the SavedVariables; `/tgf sparkle` prints the last one. Nothing is shown on screen yet. Needs a full restart of the game (new file).
+
 ### Changed
 
 - **Discovery is part of the complete collection and has the core version.** The TitanGatheredForever_Discovery manifest moves from its own line (0.1.10) to 0.6.99, the same version as the core. The complete collection ZIP and the individual downloads include it. The release step refuses a set whose manifests differ. Discovery starts recording at the first login after the collection is installed, with its one-time notice.
