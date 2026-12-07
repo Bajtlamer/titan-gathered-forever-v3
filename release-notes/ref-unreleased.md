@@ -12,6 +12,7 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ### Added
 
+- **Gathering sparkle live check, 0.6.111.** The soft-target log also records whether the game reports the target as a world object, the texture of its game icon and whether Other objects is on, to check the mailbox case.
 - **Gathering sparkle: other objects, 0.6.110.** A new switch, Other objects (off by default), marks every world object the interact key would use: chests, mailboxes, quest objects and the like, never characters. The sparkle carries the game's own icon for that object, or a gear when it cannot be drawn. Herbs, ore and corpses keep their own rules.
 - **Skinning sparkle needs enemy nameplates, 0.6.109.** The game gives a corpse its label (which the sparkle hangs on) only while Enemy Unit Nameplate is on; NodeIcons has the same limit. The addon leaves that setting to you: a note under Skinnable corpses says so, and a chat line at login reminds you when the skinning sparkle is on and enemy nameplates are off.
 - **Gathering sparkle: skinnable corpses, 0.6.108.** A corpse you can skin gets the sparkle with the skinning icon, for characters with Skinning. It is recognised from the game's own icon over it (its texture names the action), which also marks herbs and ore veins whose names are not in the gathering list.

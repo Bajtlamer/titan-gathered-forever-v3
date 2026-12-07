@@ -95,6 +95,27 @@ local function softPlate()
     return nil
 end
 
+-- What the client says about a unit being a world object: true, false, 'secret', 'error' or 'no API'.
+local function objectState(unit)
+    if not UnitIsGameObject then return 'no API' end
+    local ok, result = pcall(UnitIsGameObject, unit)
+    if not ok then return 'error' end
+    if not ns.IsPublic(result) then return 'secret' end
+    return result == true
+end
+
+-- The texture name of the game icon on a label frame, when it can be read.
+local function iconTextureOf(plate)
+    local unitFrame = plate and plate.UnitFrame
+    local target = type(unitFrame) == 'table' and unitFrame.SoftTargetFrame or nil
+    local icon = type(target) == 'table' and target.Icon or nil
+    if type(icon) ~= 'table' then return nil end
+    local ok, texture = pcall(icon.GetTexture, icon)
+    if not ok then return 'error' end
+    if not ns.IsPublic(texture) then return 'secret' end
+    return (type(texture) == 'string' or type(texture) == 'number') and texture or nil
+end
+
 -- unit: the unit of a nameplate event; nil or 'softinteract' means the soft target itself. A nameplate of another
 -- unit is logged only when it is the soft target or a herb, so enemy nameplates do not push the herbs out of the log.
 function Sparkle.Record(event, unit)
@@ -109,7 +130,9 @@ function Sparkle.Record(event, unit)
     end
     local plate = plateOf(other and unit or SOFT)
     local entry = { at = time and time() or 0, event = event, name = name, herb = herb, plate = plate ~= nil,
-        unit = other and unit or nil, soft = soft, cvars = cvars() }
+        unit = other and unit or nil, soft = soft, cvars = cvars(), object = objectState(other and unit or SOFT),
+        iconTexture = iconTextureOf(plate),
+        objects = type(ns.settings) == 'table' and ns.settings.sparkleObjects == true }
     ns.db.herbSparkleLog = ns.db.herbSparkleLog or {}
     local list = ns.db.herbSparkleLog
     local previous = list[#list]
@@ -429,11 +452,7 @@ function Sparkle.IconKind(icon)
 end
 
 -- The soft target is a world object, not a character (only objects count as other objects).
-local function isObject()
-    if not UnitIsGameObject then return false end
-    local ok, result = pcall(UnitIsGameObject, SOFT)
-    return ok and ns.IsPublic(result) and result == true
-end
+local function isObject() return objectState(SOFT) == true end
 
 -- Shows the sparkle on the soft target when it is a marked gathering type with a label frame, hides it otherwise.
 function Sparkle.Update()

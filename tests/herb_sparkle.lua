@@ -766,6 +766,20 @@ test('other objects work without any gathering module', function()
     UnitIsGameObject, CreateFrame = nil, nil
 end)
 
+test('the log records whether the soft target is an object and its game icon texture', function()
+    local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
+    H.Record('PLAYER_SOFT_INTERACT_CHANGED')
+    local entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.object, true); eq(entry.iconTexture, 'Cursor Crosshair_Mail_64'); eq(entry.objects, false)
+    UnitIsGameObject = nil
+    world.names.softinteract = 'Mailbox 2'
+    ns.settings.sparkleObjects = true
+    H.Record('PLAYER_SOFT_INTERACT_CHANGED')
+    entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.object, 'no API'); eq(entry.objects, true)
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
