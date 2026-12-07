@@ -400,13 +400,29 @@ function Sparkle.Hide()
     if Sparkle.sparkle then Sparkle.sparkle:Hide() end
 end
 
+-- The type the game icon over the soft target shows: its texture names the action (live 0.6.106: a herb reports
+-- "Cursor Crosshair_GatherHerbs_64"). Skinnable corpses are known only this way; herbs and ore whose names are not in
+-- the gathering seed too.
+local ICON_KINDS = { { 'skin', 'Skinning' }, { 'gatherherbs', 'Herbs' }, { 'mine', 'Mining' } }
+function Sparkle.IconKind(icon)
+    if not icon then return nil end
+    local ok, texture = pcall(icon.GetTexture, icon)
+    if not ok or not ns.IsPublic(texture) or type(texture) ~= 'string' then return nil end
+    local lower = texture:lower()
+    for _, pair in ipairs(ICON_KINDS) do
+        if lower:find(pair[1], 1, true) then return pair[2] end
+    end
+    return nil
+end
+
 -- Shows the sparkle on the soft target when it is a marked gathering type with a label frame, hides it otherwise.
 function Sparkle.Update()
-    local kind = Sparkle.Enabled() and Sparkle.Kind(nameOf(SOFT)) or nil
-    local plate = kind and Sparkle.Marks(kind) and softPlate() or nil
-    if not plate or not CreateFrame then Sparkle.Hide(); return end
-    Sparkle.sparkle = Sparkle.sparkle or createSparkle()
+    if not Sparkle.Enabled() or not CreateFrame then Sparkle.Hide(); return end
+    local plate = softPlate()
     local icon = iconOf(plate)
+    local kind = Sparkle.Kind(nameOf(SOFT)) or Sparkle.IconKind(icon)
+    if not plate or not kind or not Sparkle.Marks(kind) then Sparkle.Hide(); return end
+    Sparkle.sparkle = Sparkle.sparkle or createSparkle()
     local anchor = icon and icon.IsShown and icon:IsShown() and icon or plate
     local frame = Sparkle.sparkle
     frame:ClearAllPoints()

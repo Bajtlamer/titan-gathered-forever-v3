@@ -608,6 +608,60 @@ test('a dead creature soft target is logged with its tooltip lines and icon, a l
     CreateFrame = nil
 end)
 
+-- Skinning: recognised from the game icon over the corpse (its texture names the action, live: herbs report
+-- "Cursor Crosshair_GatherHerbs_64").
+
+local function corpseWorld(skills, texture)
+    local ns, H, p, icon = sparkleWorld()
+    ns.Catalog.modules.Skinning = {}
+    ns.NpcSources = { Skills = function() return skills end }
+    world.names.softinteract = 'Gray Wolf'
+    icon.atlas = nil; icon.texture = texture
+    icon.GetAtlas = function() error('restricted') end
+    return ns, H, p, icon
+end
+
+test('a corpse whose game icon is the skinning cursor sparkles with the skinning icon', function()
+    local _, H = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Skin_64')
+    H.Update()
+    eq(H.sparkle:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_Skin_64')
+    CreateFrame = nil
+end)
+
+test('a lootable corpse or an unreadable icon gets no sparkle', function()
+    local _, H, _, icon = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Loot_64')
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    icon.texture = SECRET
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    icon.GetTexture = function() error('restricted') end
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('skinning needs the profession, the module and its switch', function()
+    local ns, H = corpseWorld({ Herbs = 5 }, 'Cursor Crosshair_Skin_64')
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    ns.NpcSources = { Skills = function() return { Skinning = 1 } end }
+    ns.settings.sparkleSkinning = false
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    ns.settings.sparkleSkinning = nil
+    ns.Catalog.modules.Skinning = nil
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('a herb name still wins over its game icon', function()
+    local _, H, _, icon = sparkleWorld()
+    icon.atlas = nil; icon.texture = 'Cursor Crosshair_GatherHerbs_64'
+    H.Update()
+    eq(H.sparkle.icon.atlas, 'Cursor_GatherHerbs_64')
+    world.names.softinteract = 'Forever Bloom'                -- not in the seed: known by its game icon
+    eq(H.Kind('Forever Bloom'), nil); eq(H.IconKind(icon), 'Herbs')
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    icon.texture = 'Cursor Crosshair_Mine_64'; eq(H.IconKind(icon), 'Mining')
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

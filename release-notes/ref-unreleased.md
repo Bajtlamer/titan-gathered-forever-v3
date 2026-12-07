@@ -12,6 +12,7 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ### Added
 
+- **Gathering sparkle: skinnable corpses, 0.6.108.** A corpse you can skin gets the sparkle with the skinning icon, for characters with Skinning. It is recognised from the game's own icon over it (its texture names the action), which also marks herbs and ore veins whose names are not in the gathering list.
 - **Gathering sparkle: ore veins, 0.6.107.** The herb sparkle becomes the gathering sparkle and also marks the ore vein in front of you, with the mining icon in its middle. It marks only what your character can gather: herbs with Herbalism, ore with Mining. Options, Gathering spots has a switch per type (Herbs, Ore, Skinnable corpses) under the main switch. Skinnable corpses are recorded for a live check first and get the sparkle in a later version.
 - **Herb icon moves down with the sparkle, 0.6.105.** Below the icon, the game's herb icon is made invisible and a copy of it (same image, grey when out of reach like the game's) sits in the middle of the sparkle, so icon and sparkle mark the plant together. On the icon keeps the game's own icon. The default height is now A bit lower (40 pixels); the 80 saved by 0.6.104 as its default becomes 40 once.
 - **Herb sparkle height, 0.6.104.** The sparkle sits lower, nearer the plant: 80 pixels below the herb icon by default. Options, Gathering spots, Sparkle height picks On the icon, A bit lower, Lower or Lowest; the gap between icon and plant changes with distance and camera zoom.
