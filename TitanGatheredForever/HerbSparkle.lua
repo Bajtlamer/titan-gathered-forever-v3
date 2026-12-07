@@ -257,6 +257,17 @@ function Sparkle.Update()
     frame:Show()
 end
 
+-- The switch in the options: on keeps the label settings and shows the sparkle, off puts the player's values back.
+function Sparkle.Toggle()
+    if Sparkle.Enabled() then
+        Sparkle.ApplySettings()
+        Sparkle.Update()
+    else
+        Sparkle.Hide()
+        Sparkle.RestoreSettings()
+    end
+end
+
 function Sparkle.Initialize()
     if Sparkle.events or not CreateFrame then return end
     local frame = CreateFrame('Frame')

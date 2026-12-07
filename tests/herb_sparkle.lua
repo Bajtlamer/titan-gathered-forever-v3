@@ -324,6 +324,21 @@ test('the backstop check hides a sparkle whose target went away', function()
     CreateFrame = nil
 end)
 
+-- Task 4: the switch.
+
+test('turning off restores the settings and hides, turning on applies and shows', function()
+    local ns, H = sparkleWorld()
+    H.ApplySettings(); H.Update()
+    eq(H.sparkle:IsShown(), true)
+    ns.settings.herbSparkle = false
+    H.Toggle()
+    eq(H.sparkle:IsShown(), false); eq(world.cvars.SoftTargetIconGameObject, '0'); eq(ns.settings.herbSparkleSaved, nil)
+    ns.settings.herbSparkle = true
+    H.Toggle()
+    eq(H.sparkle:IsShown(), true); eq(world.cvars.SoftTargetIconGameObject, '1')
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

@@ -56,6 +56,7 @@ ns = {
     },
     NpcSources = { Kinds = { 'Mining', 'Cooking' }, InstalledKinds = function(kinds) return kinds end, Label = function(kind) return kind end },
     UpdateGathering = count('gathering'), Reports = { Refresh = count('reports') },
+    HerbSparkle = { Toggle = count('sparkle') },
     AuctionScan = { Status = function() return 'No scan yet.' end },
     MinimapButton = { Update = count('button') },
     NpcToggleAxes = function() ns.settings.npcAxisSwap = not ns.settings.npcAxisSwap end,
@@ -158,6 +159,21 @@ test('combo boxes set the travel route style', function()
     drops[3].row.set('dotted')
     eq(ns.settings.transportPattern, 'dotted')
     eq(calls.transport, 2)
+end)
+
+test('the Gathering spots page switches the herb sparkle', function()
+    local page = Options.pages.gathering
+    ns.settings.herbSparkle = nil
+    page.frame:Show()
+    local box = checkFor(page, 'Herb sparkle: mark the herb in front of you, in the dark too')
+    eq(box:GetChecked(), true)
+    click(box)
+    eq(ns.settings.herbSparkle, false); eq(calls.sparkle, 1)
+    local found = false
+    for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'note' and row.text == 'Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.' then found = true end
+    end
+    eq(found, true)
 end)
 
 test('profession modules switch the catalogue like the menu', function()

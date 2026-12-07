@@ -6,6 +6,7 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ### Added
 
+- **Herb sparkle, 0.6.101.** With the Herbalism module, the herb the game targets for the interact key (the nearest in front of you) gets an animated gold sparkle under its icon, so herbs can be found at night and in dark zones. While the switch is on (Options, Gathering spots, on by default) the addon keeps the game's soft-target settings on: interact targeting, a 15-yard reach all around the player, the label frame and the icon over world objects. Your own values are saved and put back when you switch it off, a graphics preset that changes them is undone, and nothing is changed in combat. When NodeIcons is loaded it keeps those settings and the sparkle still shows. One herb at a time: the game labels only the object it targets.
 - **Herb sparkle live check, 0.6.100.** A first step towards marking the herb in front of you in dark zones. The core records what the client does when its soft target (the object the interact key would use) changes: the object name, whether it is a herb, whether the client shows a label frame over it, and the soft-target client settings. The last ten changes are kept in the SavedVariables; `/tgf sparkle` prints the last one. Nothing is shown on screen yet. Needs a full restart of the game (new file).
 
 ### Changed

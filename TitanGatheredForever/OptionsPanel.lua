@@ -88,6 +88,13 @@ local function gatheringRows(rows)
         if key then rows[#rows + 1] = onWhenTrue(category.label .. ' spots', key, function() ns.UpdateGathering() end)
         else rows[#rows + 1] = tableSwitch(category.label .. ' spots', 'mapProfessions', kind, function() ns.UpdateGathering() end) end
     end
+    if ns.HerbSparkle then
+        rows[#rows + 1] = header('Herb sparkle')
+        rows[#rows + 1] = onUnlessOff('Herb sparkle: mark the herb in front of you, in the dark too', 'herbSparkle', function()
+            ns.HerbSparkle.Toggle()
+        end)
+        rows[#rows + 1] = note('Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.')
+    end
 end
 
 -- The material switches of one gathering profession, picked in a combo box at the top of the page.
