@@ -1,4 +1,4 @@
-# Titan Gathered Discovery
+# Titan Gathered Forever: Discovery
 
 ## Summary
 
@@ -6,7 +6,7 @@ Helps complete Titan Gathered Forever: it quietly records what the WoW Forever c
 
 ## Description
 
-Titan Gathered Discovery is a data-collection companion for Titan Gathered Forever. It is not a player feature and nothing changes in your game because of it. It watches what the client already shows (loot and where it came from, NPCs, vendors, trainers, quests, zones, professions and recipes), keeps small records, and compares them with the data Titan Gathered Forever ships, so that missing or different facts can be found, checked and added.
+Titan Gathered Forever: Discovery is a data-collection companion for Titan Gathered Forever. It is not a player feature and nothing changes in your game because of it. It watches what the client already shows (loot and where it came from, NPCs, vendors, trainers, quests, zones, professions and recipes), keeps small records, and compares them with the data Titan Gathered Forever ships, so that missing or different facts can be found, checked and added.
 
 **Nothing is ever sent by the game.** The module only saves a file on your computer. If you want to help, you send that file to the author yourself, when you decide to. The steps are below.
 
@@ -20,8 +20,8 @@ The catalogue of Titan Gathered Forever (recipes, trainers, vendors, item source
 - Records loot and its sources, NPCs and objects you talk to or target (IDs, names, services, vendor and trainer goods and prices), quests (not their text), the areas you enter, profession skills and the client build.
 - Keeps a count, the first and last time seen and the client build with every observation, so a difference seen on another build is not mistaken for an error.
 - An overview window with two tabs: Collected data (what is new, different or not seen, with filters, search and the detail of every row) and How it works (what is recorded, how it is used and how to hand it over).
-- Opens from the right click menu of the Titan Gathered Forever minimap button ("Titan Gathered Discovery"), from the Titan Panel plugin, or with `/tgfd show`.
-- A Titan Panel plugin "Titan Gathered Discovery" with the number of records.
+- Opens from the right click menu of the Titan Gathered Forever minimap button ("Titan Gathered Forever: Discovery"), from the Titan Panel plugin, or with `/tgfd show`.
+- With Titan Panel installed, a Titan Panel plugin "Titan Gathered Forever: Discovery" with the number of records.
 - Scans run only when you type a command, show their progress and can be cancelled.
 - Checks the data for private values before an export, refuses to go on if it finds one, and stamps the export with versions and checksums.
 
@@ -40,7 +40,7 @@ Chat, whispers, mail text, gossip or quest text, player or pet names or GUIDs, g
 
 ### Requirements and installation
 
-Requires **WoW Forever 1.60.1**, **Titan Panel** and the **Titan Gathered Forever shared core**. The menu entry on the minimap button needs the core 0.5.144 or newer; with an older core the window still opens with `/tgfd show`.
+Requires **WoW Forever 1.60.1** and the **Titan Gathered Forever shared core**. Titan Panel is optional (Discovery 0.1.6 with core 0.5.177 or newer). The menu entry on the minimap button needs the core 0.5.144 or newer; with an older core the window still opens with `/tgfd show`.
 
 1. Install the `TitanGatheredForever_Discovery` folder into `Interface/AddOns/`, next to `TitanGatheredForever` and Titan.
 2. Fully restart WoW (a new addon needs a restart, `/reload` is not enough the first time).
@@ -116,17 +116,17 @@ Include the module and core versions (`/tgfd status`), the client build, the com
 
 Use **Summary** for the short project summary and **Description**, including its subsections, for the main project description. The notes below are preparation references and do not need to be pasted into the public description.
 
-- Current local version: `0.1.5`. This module has its own version line and is released separately from the shared core and its profession modules. Release notes: [ref-discovery-0.1.5.md](../release-notes/ref-discovery-0.1.5.md).
+- Current local version: `0.1.5`. This module has its own version line and is released separately from the shared core and its profession modules. Release notes: [ref-discovery-0.1.5.md](../titan-gathered-forever/release-notes/ref-discovery-0.1.5.md).
 - Intended client: WoW Forever 1.60.1, interface `16001`.
 - Runtime folder: `TitanGatheredForever_Discovery`.
-- Dependencies and integrations: Titan Panel and the Titan Gathered Forever shared core are required. Add the core as a required dependency on the CurseForge project page (project `titan-gathered-forever`, ID 1810955).
-- Project name: `Titan Gathered Discovery`. Suggested slug: `titan-gathered-discovery`. Project type: World of Warcraft Addons.
-- Package: `python3 tools/package.py --standalone` builds `dist/standalone/TitanGatheredForever_Discovery-0.1.5/` with the ZIP, `downloads.json` and `SHA256SUMS`. The ZIP is also on the GitHub release `v0.5.144` and on the website. See [the release book](../book-releases.md).
+- Dependencies and integrations: the Titan Gathered Forever shared core is required; Titan Panel is optional (since 0.1.6). Add the core as a required dependency on the CurseForge project page (project `titan-gathered-forever`, ID 1810955).
+- Project name: `Titan Gathered Forever: Discovery`. Suggested slug: `titan-gathered-forever-discovery`. Project type: World of Warcraft Addons.
+- Package: `python3 tools/package.py --standalone` builds `dist/standalone/TitanGatheredForever_Discovery-0.1.5/` with the ZIP, `downloads.json` and `SHA256SUMS`. The ZIP is also on the GitHub release `v0.5.144` and on the website. See [the release book](../titan-gathered-forever/book-releases.md).
 - Upload with `tools/curseforge_upload.py` once the project exists: add `'TitanGatheredForever_Discovery': (<project id>, 'titan-gathered-discovery')` to `PROJECTS`, use the standalone ZIP (`TitanGatheredForever_Discovery-0.1.5.zip`) and the notes of `release-notes/ref-discovery-0.1.5.md`, and add the project ID to `ref-curseforge-project-ids.md`. The script builds the file names of the core and module ZIPs (`<folder>-<version>.zip`), which is also the name of the standalone ZIP, but it looks in `dist/releases/<version>`; pass `--release-dir dist/standalone/TitanGatheredForever_Discovery-0.1.5` and extend it to skip the other folders (`--only`).
-- [400px PNG avatar](../artwork/v1/TitanGatheredForever_Discovery/avatar-400.png)
-- [1024px PNG logo](../artwork/v1/TitanGatheredForever_Discovery/logo-1024.png)
-- [64px PNG icon preview](../artwork/v1/TitanGatheredForever_Discovery/icon-64.png)
-- [Master PNG](../artwork/v1/TitanGatheredForever_Discovery/master.png), drawn by `tools/generate_discovery_art.py` (not an image-model render, see [the artwork prompts](../artwork/v1/prompts.json)).
-- [Contributor guide](../book-discovery-contributors.md) and [data format](../ref-discovery-data-format.md).
+- [400px PNG avatar](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Discovery/avatar-400.png)
+- [1024px PNG logo](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Discovery/logo-1024.png)
+- [64px PNG icon preview](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Discovery/icon-64.png)
+- [Master PNG](../titan-gathered-forever/artwork/v1/TitanGatheredForever_Discovery/master.png), drawn by `tools/generate_discovery_art.py` (not an image-model render, see [the artwork prompts](../titan-gathered-forever/artwork/v1/prompts.json)).
+- [Contributor guide](../titan-gathered-forever/book-discovery-contributors.md) and [data format](../titan-gathered-forever/ref-discovery-data-format.md).
 
-Suggested screenshots to capture in game: the window on the Collected data tab with Everything observed; the How it works tab (it shows the Discord and e-mail contacts); the right click menu of the minimap button with the Titan Gathered Discovery entry; the Titan Panel plugin with its tooltip; the first notice in chat.
+Suggested screenshots to capture in game: the window on the Collected data tab with Everything observed; the How it works tab (it shows the Discord and e-mail contacts); the right click menu of the minimap button with the Titan Gathered Forever: Discovery entry; the Titan Panel plugin with its tooltip; the first notice in chat.

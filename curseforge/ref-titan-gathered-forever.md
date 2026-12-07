@@ -2,7 +2,7 @@
 
 ## Summary
 
-Track profession materials, bag and bank counts, recipe uses, personal gathering history and observed map locations in WoW Forever with Titan Panel.
+Track profession materials, bag and bank counts, recipe uses, personal gathering history and observed map locations in WoW Forever. Works on its own or as a Titan Panel plugin.
 
 ## Description
 
@@ -15,20 +15,19 @@ Titan Gathered Forever brings profession materials, recipe uses and your own gat
 - Personal lifetime material history and observed acquisition rates.
 - Outdoor gathering locations on the world map and minimap, with configurable icon appearance.
 - Recipe browsing, trainer and recipe-vendor information, and reagent planning for supported recipes.
-- Auction-price snapshots and crafting-profit estimates when suitable data is available.
-- Statistics in the Professions window: crafts and gathering in one sortable list, estimated material use and what the gathering professions collected, with its value.
-- An Economy window with verified merchant sales (also Sell All Junk Items), buybacks, equipment repairs, auction proceeds, quest rewards and mob coin, and a market history panel in the auction house Sell tab.
-- Titan Panel menus, a minimap launcher and separate controls for recording and map visibility.
+- Crafting-profit estimates from vendor prices, and from auction prices with the optional Auction house module (price scans, Sell tab undercut, market history and auction sales).
+- Gear upgrades at the Auction House with the optional Equip Assistant module: the items you can wear now that add damage, for the slot you choose, cheapest first.
+- A My materials tab with everything you hold in bags and bank, a minimap button with the settings menu, all settings in the game Options window (Esc > Options > AddOns > Titan Gathered) with a backup page, and an optional Titan Panel plugin.
 
 ### Requirements and installation
 
-Requires WoW Forever 1.60.1 and Titan Panel. Install the `TitanGatheredForever` folder in `Interface/AddOns/`, alongside Titan, then add the profession modules you want. Each module has its own addon folder and requires the shared core.
+Requires WoW Forever 1.60.1. Titan Panel is optional: with it the addon is a Titan Panel plugin, without it everything works from the minimap button and the game Options. Install the `TitanGatheredForever` folder in `Interface/AddOns/`, then add the profession modules you want. Each module has its own addon folder and requires the shared core.
 
 Restart WoW after installing new folders or artwork. When upgrading from the previous folder names, migrate the saved files while WoW is closed to retain your existing history and settings.
 
 ### Getting started
 
-1. Right-click the Titan entry or minimap launcher and choose your professions.
+1. Right-click the minimap button (or the Titan Panel entry) or open Esc > Options > AddOns > Titan Gathered and choose your professions.
 2. Open your personal bank to update the available bank snapshot.
 3. Open profession windows so the addon can read available recipe information.
 4. Enable the history and source recording options you want.
@@ -53,11 +52,11 @@ Use **Summary** for the short project summary and **Description**, including its
 - Current local version: `0.5.84`.
 - Intended client: WoW Forever 1.60.1, interface `16001`.
 - Runtime folder: `TitanGatheredForever`.
-- Dependencies and integrations: Titan Panel, installed separately.
-- [400px PNG avatar](../artwork/v1/TitanGatheredForever/avatar-400.png)
-- [1024px PNG logo](../artwork/v1/TitanGatheredForever/logo-1024.png)
-- [64px PNG icon preview](../artwork/v1/TitanGatheredForever/icon-64.png)
-- [Original generated PNG](../artwork/v1/TitanGatheredForever/master.png)
-- [All artwork versions](../artwork/)
+- Dependencies and integrations: none required. Titan Panel is optional (since 0.5.177); on the CurseForge project page list it as an optional dependency, not a required one.
+- [400px PNG avatar](../titan-gathered-forever/artwork/v1/TitanGatheredForever/avatar-400.png)
+- [1024px PNG logo](../titan-gathered-forever/artwork/v1/TitanGatheredForever/logo-1024.png)
+- [64px PNG icon preview](../titan-gathered-forever/artwork/v1/TitanGatheredForever/icon-64.png)
+- [Original generated PNG](../titan-gathered-forever/artwork/v1/TitanGatheredForever/master.png)
+- [All artwork versions](../titan-gathered-forever/artwork/)
 
 Suggested screenshots to capture in game: Material tooltip with bag/bank counts; personal gathering map; recipe reagent planner; lifetime material report.

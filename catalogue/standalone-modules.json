@@ -3,6 +3,7 @@
     "id": "Discovery",
     "label": "Discovery",
     "kind": "diagnostic",
-    "folder": "TitanGatheredForever_Discovery"
+    "folder": "TitanGatheredForever_Discovery",
+    "collection": true
   }
 ]

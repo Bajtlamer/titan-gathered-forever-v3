@@ -2,6 +2,12 @@
 
 Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in release-notes/ref-0.6.99.md (0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Unreleased after 0.6.99
+
+### Changed
+
+- **Discovery is part of the complete collection and has the core version.** The TitanGatheredForever_Discovery manifest moves from its own line (0.1.10) to 0.6.99, the same version as the core. The complete collection ZIP and the individual downloads include it. The release step refuses a set whose manifests differ. Discovery starts recording at the first login after the collection is installed, with its one-time notice.
+
 ## Release 0.6.99 (published 2026-12-04)
 
 ### Changed

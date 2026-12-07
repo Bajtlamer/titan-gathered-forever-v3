@@ -193,7 +193,7 @@ This gate is pending real-client execution. Use `/tgf export` and keep copied fi
 3. Fish supported materials and inspect history/source controls. Outdoor observations may create maps; instance catches may contribute to history but never instance map positions. Retain the earlier Fishing event-order gate.
 4. Collect exact-build recipe/profession/material evidence separately from membership. Preserve unresolved IDs and review associations rather than deleting by inference. Follow book-catalogue-reconciliation.md for provenance and regeneration.
 
-## Validate the Discovery module (0.1.0, standalone)
+## Validate the Discovery module (0.6.99, in the complete collection)
 
 Install with `python3 tools/install.py --addons-dir <path> --standalone-only --apply`, then restart WoW (a new folder needs a full restart). Enable Lua errors with `/console scriptErrors 1`. Record results separately from the automated checks.
 
