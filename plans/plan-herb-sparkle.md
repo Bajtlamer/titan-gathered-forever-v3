@@ -78,3 +78,14 @@ Settings the feature keeps while on: `SoftTargetInteract = 3`, `SoftTargetIntera
 - 0.6.103: the action button border drew a square; a round glow (GenericGlow64) replaced it.
 - 0.6.104 to 0.6.106: on the owner's request the sparkle sits below the icon (Sparkle height: On the icon, A bit lower 40 px default, Lower, Lowest), and the game icon is hidden with a copy in the sparkle. Copying the game icon's image drew nothing, so the copy is the fixed herb gathering atlas.
 - Owner check 0.6.106: works ("excellent"); the herb icon with the round glow and five stars sits just above the plant. The saved originals in the SavedVariables match the client values before the feature.
+
+## Extension: gathering sparkle (approved by the owner 2026-12-07)
+
+The owner wants the same marker on ore veins and skinnable corpses.
+
+- One feature, shown as "Gathering sparkle": the master switch keeps the setting key `herbSparkle` (compatibility), plus one switch per type on the Gathering spots page, on unless off: `sparkleHerbs`, `sparkleMining`, `sparkleSkinning`. Sparkle height stays shared.
+- Same gold glow and stars for every type; the icon copy in the middle says what it is: herbs `Cursor_GatherHerbs_64`, ore `Cursor_Mine_64`, skinning `Cursor_Skin_64`, each falling back to an item icon that exists (`INV_Misc_Flower_02`, `INV_Ore_Copper_01`, `INV_Misc_Pelt_Wolf_01`) when the atlas is missing.
+- Only what the character can gather: a type needs its catalogue module (Herbs, Mining, Skinning) and the profession in `ns.NpcSources.Skills()`. When the professions cannot be read, the type counts as trained (the marker stays rather than vanishing on an unreadable state).
+- Ore is recognised like herbs, by the vein name in the gathering seed (kind `Mining`); live: Copper Vein has a label frame.
+- Skinning is recognised only after a live check: the recorder logs a dead creature soft target (name, dead, tooltip lines, game icon atlas and texture) in `herbSparkleCorpse`. Skinning detection is built from that evidence.
+- Proposed by Claude: the per-type switches sit under the master switch; a missing module hides its switch.
