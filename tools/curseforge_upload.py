@@ -20,8 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 API = 'https://wow.curseforge.com/api'
-ENV = ROOT.parent / 'curseforge' / '.env'
-LEDGER = ROOT.parent / 'curseforge' / 'ref-uploaded-files.json'   # every file the tool sent: a file under review is not visible in the API
+ENV = ROOT / 'curseforge' / '.env'   # the curseforge folder of this repository (since c048f71), git-ignored
+LEDGER = ROOT / 'curseforge' / 'ref-uploaded-files.json'   # every file the tool sent: a file under review is not visible in the API
 
 # Project IDs of ref-curseforge-project-ids.md. folder: (project id, slug)
 PROJECTS = {
