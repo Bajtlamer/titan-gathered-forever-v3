@@ -440,6 +440,13 @@ function Sparkle.Update()
     frame:Show()
 end
 
+-- A corpse is an enemy unit: the game gives it a label frame only while enemy nameplates are on (live 0.6.108;
+-- NodeIcons has the same limit). The player decides; a hint at login says why corpses get no sparkle.
+function Sparkle.SkinningHint()
+    if not Sparkle.Enabled() or not Sparkle.Marks('Skinning') or readCVar('nameplateShowEnemies') ~= '0' then return end
+    ns.Print(ns.Style.Label('Gathering sparkle: skinnable corpses are marked only while Enemy Unit Nameplate is on (Options, Nameplates).'))
+end
+
 -- The switch in the options: on keeps the label settings and shows the sparkle, off puts the player's values back.
 function Sparkle.Toggle()
     if Sparkle.Enabled() then
@@ -460,6 +467,7 @@ function Sparkle.Initialize()
     frame:SetScript('OnEvent', function(_, event, arg) Sparkle.OnEvent(event, arg) end)
     if Sparkle.Enabled() then
         Sparkle.ApplySettings()
+        Sparkle.SkinningHint()
     elseif type(ns.settings) == 'table' and ns.settings.herbSparkleSaved then
         Sparkle.RestoreSettings()
     end

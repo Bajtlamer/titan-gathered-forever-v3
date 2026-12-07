@@ -98,6 +98,9 @@ local function gatheringRows(rows)
         for _, kind in ipairs({ { 'Herbs', 'Herbs' }, { 'Mining', 'Ore' }, { 'Skinning', 'Skinnable corpses' } }) do
             if modules[kind[1]] then
                 rows[#rows + 1] = onUnlessOff(kind[2], 'sparkle' .. kind[1], function() ns.HerbSparkle.Update() end)
+                if kind[1] == 'Skinning' then
+                    rows[#rows + 1] = note('Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.')
+                end
             end
         end
         rows[#rows + 1] = choice('Sparkle height', function()

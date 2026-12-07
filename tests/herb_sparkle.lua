@@ -662,6 +662,40 @@ test('a herb name still wins over its game icon', function()
     CreateFrame = nil
 end)
 
+-- Skinning needs enemy nameplates (live 0.6.108): a hint at login when they are off.
+
+local HINT = '|cgoldGathering sparkle: skinnable corpses are marked only while Enemy Unit Nameplate is on (Options, Nameplates).|r'
+
+test('the login hint appears once when skinning is marked and enemy nameplates are off', function()
+    local ns, H = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Skin_64')
+    world.cvars.nameplateShowEnemies = '0'
+    CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
+    H.Initialize(); H.Initialize()
+    local hints = 0
+    for _, line in ipairs(ns.printed) do if line == HINT then hints = hints + 1 end end
+    eq(hints, 1)
+    CreateFrame = nil
+end)
+
+test('no hint with enemy nameplates on, skinning off, untrained or without the module', function()
+    local cases = {
+        function(ns) world.cvars.nameplateShowEnemies = '1' end,
+        function(ns) ns.settings.sparkleSkinning = false end,
+        function(ns) ns.NpcSources = { Skills = function() return { Herbs = 1 } end } end,
+        function(ns) ns.Catalog.modules.Skinning = nil end,
+        function(ns) ns.settings.herbSparkle = false end,
+    }
+    for _, change in ipairs(cases) do
+        local ns, H = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Skin_64')
+        world.cvars.nameplateShowEnemies = '0'
+        change(ns)
+        CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
+        H.Initialize()
+        for _, line in ipairs(ns.printed) do assert(line ~= HINT, 'unexpected hint') end
+        CreateFrame = nil
+    end
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

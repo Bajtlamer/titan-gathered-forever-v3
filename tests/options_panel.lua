@@ -187,6 +187,11 @@ test('the Gathering spots page switches the herb sparkle', function()
     click(checkFor(page, 'Skinnable corpses'))
     eq(ns.settings.sparkleSkinning, false)
     eq(checkFor(page, 'Herbs'):GetChecked(), true)
+    local skinNote = false
+    for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'note' and row.text == 'Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.' then skinNote = true end
+    end
+    eq(skinNote, true)
 end)
 
 test('profession modules switch the catalogue like the menu', function()
