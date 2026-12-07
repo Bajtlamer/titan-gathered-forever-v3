@@ -1,10 +1,27 @@
 # Titan Gathered Forever
 
+Live website: [titan-gathered.com](https://www.titan-gathered.com/) | [Addon features](https://www.titan-gathered.com/wow-forever-addon-features/)
+
 Titan Gathered Forever helps World of Warcraft Forever crafters understand their materials: what an item is used for, how much they have, where it comes from, and what their own observations say about obtaining it.
 
 The long-term goal is a useful lifetime record for every item supported by the profession catalogues. This includes looting, mining, herbalism, skinning, fishing, disenchanting, crafting and cooking. Statistics should help players plan professions, compare sources, share results and perform later analysis.
 
 Website: [titan-gathered.com](https://www.titan-gathered.com/).
+
+## Addon features on the website
+
+The full feature guide, with screenshots and an installation path, is on the website: [WoW Forever Addon Features](https://www.titan-gathered.com/wow-forever-addon-features/). It is grouped as follows:
+
+- Core and modules: the shared core plus optional profession, Auction house and Quests modules, installed only as needed.
+- Materials and tooltips: bag and bank counts, the My materials tab, and rich item tooltips with lifetime records and prices.
+- Profession window: recipe filters, vendor-ready recipes with shopping lists, the reagent planner and the Statistics panel.
+- Crafting and profit: reagent comparison with bags, bank and vendors, product value, and the Crafting profit tab.
+- Gathering: gathered quantities, observed chances, gathering spots on the world and minimap, action counters and value per hour.
+- Trainers and vendors: trainer pins, the Trainers tab, next-rank hints, unlearned recipes, and recipe vendor pins.
+- Auction house: price scan, auction prices in tooltips, the Sell tab helper, market history and the sales ledger.
+- Equip Assistant, Maps and travel, Quests, Journal and history, Economy and PvP Board.
+- Settings and data: Titan Panel is optional, every setting is also in the game Options window, and history is always recorded while the addon is enabled.
+- Data sources and the Discovery module, plus related addons.
 
 ## Current version
 
