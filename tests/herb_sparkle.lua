@@ -27,6 +27,11 @@ local function fresh()
     UnitIsUnit = function(a, b) return world.same[a .. '=' .. b] == true end
     GetCVar = function(name) return world.cvars[name] end
     C_NamePlate = { GetNamePlateForUnit = function(unit) return world.plates[unit] end }
+    world.set, world.combat, world.loaded = {}, false, {}
+    SetCVar = function(name, value) world.set[#world.set + 1] = name .. '=' .. value; world.cvars[name] = value end
+    InCombatLockdown = function() return world.combat end
+    C_AddOns = { IsAddOnLoaded = function(name) return world.loaded[name] == true end }
+    ns.Catalog = { modules = { Herbs = {} } }
     assert(loadfile('TitanGatheredForever/GatherTooltip.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/HerbSparkle.lua'))('TitanGatheredForever', ns)
     return ns, ns.HerbSparkle
@@ -108,7 +113,7 @@ test('initialize registers the events once and tolerates unknown ones', function
         }
     end
     H.Initialize(); H.Initialize()
-    eq(table.concat(registered, ','), 'NAME_PLATE_UNIT_ADDED,NAME_PLATE_UNIT_REMOVED')
+    eq(table.concat(registered, ','), 'NAME_PLATE_UNIT_ADDED,NAME_PLATE_UNIT_REMOVED,PLAYER_REGEN_ENABLED,CVAR_UPDATE')
     world.names.softinteract = 'Briarthorn'
     handler(nil, 'NAME_PLATE_UNIT_ADDED', 'softinteract')
     eq(last(ns).name, 'Briarthorn')
@@ -127,6 +132,105 @@ test('the report prints the last entry, or says there is none', function()
     eq(ns.printed[3], '|cgoldSoftTargetInteract |r|cwhite3|r|cgold, SoftTargetIconGameObject |r|cwhite0|r'
         .. '|cgold, SoftTargetIconInteract |r|cwhitenone|r|cgold, SoftTargetNameplateInteract |r|cwhitenone|r'
         .. '|cgold, SoftTargetInteractRange |r|cwhite10|r|cgold, SoftTargetInteractArc |r|cwhitenone|r')
+end)
+
+-- Task 2: herb detection and the client settings.
+
+test('IsHerb needs the Herbs module and a herb name', function()
+    local ns, H = fresh()
+    eq(H.IsHerb('Briarthorn'), true); eq(H.IsHerb('Copper Vein'), false); eq(H.IsHerb('Mailbox'), false)
+    eq(H.IsHerb(nil), false); eq(H.IsHerb(SECRET), false)
+    ns.Catalog.modules.Herbs = nil
+    eq(H.IsHerb('Briarthorn'), false); eq(H.Enabled(), false)
+end)
+
+test('Enabled follows the setting, on unless off', function()
+    local ns, H = fresh()
+    eq(H.Enabled(), true)
+    ns.settings.herbSparkle = false; eq(H.Enabled(), false)
+end)
+
+test('apply saves originals once and sets the wanted values', function()
+    local ns, H = fresh()
+    world.cvars.SoftTargetIconInteract = '1'
+    H.ApplySettings()
+    eq(table.concat(world.set, ','), 'SoftTargetInteractRange=15,SoftTargetInteractArc=2,SoftTargetNameplateInteract=1,'
+        .. 'SoftTargetIconGameObject=1,SoftTargetLowPriorityIcons=1')
+    local saved = ns.settings.herbSparkleSaved
+    eq(saved.SoftTargetIconGameObject, '0'); eq(saved.SoftTargetInteractRange, '10')
+    eq(saved.SoftTargetInteract, nil); eq(saved.SoftTargetIconInteract, nil)     -- already wanted: not saved
+    eq(saved.SoftTargetNameplateInteract, '')                                      -- unknown before: '' marks it
+    world.cvars.SoftTargetIconGameObject = '0'
+    H.ApplySettings()
+    eq(saved.SoftTargetIconGameObject, '0'); eq(world.cvars.SoftTargetIconGameObject, '1')
+end)
+
+test('restore puts the originals back and clears the saved table', function()
+    local ns, H = fresh()
+    H.ApplySettings(); world.set = {}
+    H.RestoreSettings()
+    eq(world.cvars.SoftTargetIconGameObject, '0'); eq(world.cvars.SoftTargetInteractRange, '10')
+    eq(world.cvars.SoftTargetInteract, '3')
+    eq(ns.settings.herbSparkleSaved, nil)
+    local skipped = true
+    for _, call in ipairs(world.set) do if call:match('^SoftTargetNameplateInteract=') then skipped = false end end
+    eq(skipped, true)                                                              -- no known original: left as is
+end)
+
+test('in combat apply and restore wait for PLAYER_REGEN_ENABLED', function()
+    local ns, H = fresh()
+    world.combat = true
+    H.ApplySettings()
+    eq(#world.set, 0)
+    world.combat = false
+    H.OnEvent('PLAYER_REGEN_ENABLED')
+    eq(world.cvars.SoftTargetIconGameObject, '1')
+    world.combat, world.set = true, {}
+    H.RestoreSettings(); eq(#world.set, 0)
+    world.combat = false
+    H.OnEvent('PLAYER_REGEN_ENABLED')
+    eq(world.cvars.SoftTargetIconGameObject, '0'); eq(ns.settings.herbSparkleSaved, nil)
+end)
+
+test('NodeIcons loaded: no setting is touched', function()
+    local ns, H = fresh()
+    world.loaded.NodeIcons = true
+    H.ApplySettings()
+    eq(#world.set, 0); eq(ns.settings.herbSparkleSaved, nil)
+end)
+
+test('a changed setting is put back on CVAR_UPDATE, other names are ignored', function()
+    local _, H = fresh()
+    H.ApplySettings(); world.set = {}
+    world.cvars.SoftTargetIconGameObject = '0'
+    H.OnEvent('CVAR_UPDATE', 'SoftTargetIconGameObject')
+    eq(table.concat(world.set, ','), 'SoftTargetIconGameObject=1')
+    world.set = {}
+    H.OnEvent('CVAR_UPDATE', 'gamma')
+    eq(#world.set, 0)
+end)
+
+test('initialize applies when enabled and restores leftovers when not', function()
+    local ns, H = fresh()
+    CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
+    H.Initialize()
+    eq(world.cvars.SoftTargetIconGameObject, '1')
+    ns, H = fresh()
+    ns.settings.herbSparkle = false
+    ns.settings.herbSparkleSaved = { SoftTargetIconGameObject = '0' }
+    world.cvars.SoftTargetIconGameObject = '1'
+    H.Initialize()
+    eq(world.cvars.SoftTargetIconGameObject, '0'); eq(ns.settings.herbSparkleSaved, nil)
+    CreateFrame = nil
+end)
+
+test('the settings default keeps the herb sparkle on', function()
+    local ns = { }
+    assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+    local saved = ns.Settings.Initialize({ schema = 1, settings = {} })
+    eq(saved.settings.herbSparkle, true)
+    saved = ns.Settings.Initialize({ schema = 1, settings = { herbSparkle = false } })
+    eq(saved.settings.herbSparkle, false)
 end)
 
 for _, entry in ipairs(tests) do

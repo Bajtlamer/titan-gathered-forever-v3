@@ -41,6 +41,8 @@ function ns.Settings.Initialize(saved)
         settings.showGatheringMinimap = settings.gatheringMap ~= false and settings.mapMinimap ~= false
     end
     if type(settings.recordPvP) ~= 'boolean' then settings.recordPvP = true end
+    if type(settings.herbSparkle) ~= 'boolean' then settings.herbSparkle = true end
+    if type(settings.herbSparkleSaved) ~= 'table' then settings.herbSparkleSaved = nil end
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end
     if type(settings.mapWeaponMasters) ~= 'boolean' then settings.mapWeaponMasters = true end
