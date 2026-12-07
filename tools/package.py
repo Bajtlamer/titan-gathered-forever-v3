@@ -24,6 +24,24 @@ def standalone_names(root):
     return [row['folder'] for row in standalone_modules(root)]
 
 
+def collection_standalone_names(root):
+    """Standalone modules that ship inside the complete collection (they keep their own version line)."""
+    return [row['folder'] for row in standalone_modules(root) if row.get('collection')]
+
+
+def collection_names(root):
+    return addon_names(root) + collection_standalone_names(root)
+
+
+def module_version(root, name):
+    """The version declared by a module's own manifest."""
+    toc = (root / name / (name + '.toc')).read_text()
+    found = re.search(r'^## Version: ([0-9][a-zA-Z0-9.-]*)$', toc, re.M)
+    if not found:
+        raise ValueError(f'No version in {name}')
+    return found.group(1)
+
+
 def default_target(root, version, addon=None):
     if addon:
         return root / f'dist/modules/{addon}-{version}.zip'
@@ -31,7 +49,7 @@ def default_target(root, version, addon=None):
 
 
 def package(root, target, addons=None):
-    allowed = addon_names(root)
+    allowed = collection_names(root)
     standalone = standalone_names(root)
     paths = []  # (source path, archive name)
     for name in (allowed if addons is None else addons):
@@ -78,7 +96,7 @@ def stage_release(root, version, output=None):
     """Build a clean upload directory from manifest-allowlisted runtime files."""
     if not re.fullmatch(r'[0-9][a-zA-Z0-9.-]*', version):
         raise ValueError('Invalid release version')
-    for name in addon_names(root):
+    for name in collection_names(root):
         toc = (root / name / (name + '.toc')).read_text()
         if f'## Version: {version}\n' not in toc:
             raise ValueError(f'Version mismatch in {name}')
@@ -97,6 +115,11 @@ def stage_release(root, version, output=None):
                     'requires': ['Titan', 'TitanGatheredForever'] +
                         (['TitanGatheredForever_AuctionItems'] if row['id'] == 'EquipAssistant' else [])}
                    for row in modules)
+    labels = {row['folder']: row['label'] for row in standalone_modules(root)}
+    for name in collection_standalone_names(root):
+        records.append({'id': name, 'label': labels[name], 'type': 'additional',
+                        'file': f'{name}-{module_version(root, name)}.zip',
+                        'requires': ['Titan', 'TitanGatheredForever']})
     with tempfile.TemporaryDirectory(prefix='.release-', dir=target.parent) as directory:
         staged = Path(directory) / 'upload'
         staged.mkdir()
@@ -170,7 +193,8 @@ if __name__ == '__main__':
     target = args.output or default_target(root, version, args.addon)
     print(package(root, target, addons=[args.addon] if args.addon else None))
     if not args.addon:
-        for addon in addon_names(root):
-            package(root, root / f'dist/modules/{addon}-{version}.zip', addons=[addon])
-        print(f'Built {len(addon_names(root))} individual addon downloads under dist/modules/.')
+        for addon in collection_names(root):
+            addon_version = module_version(root, addon) if addon in standalone_names(root) else version
+            package(root, root / f'dist/modules/{addon}-{addon_version}.zip', addons=[addon])
+        print(f'Built {len(collection_names(root))} individual addon downloads under dist/modules/.')
         print('Website/GitHub upload directory: ' + str(stage_release(root, version)))

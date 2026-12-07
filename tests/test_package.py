@@ -29,13 +29,17 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual(len(raw), 18 + 64 * 64 * 4)
                     self.assertGreater(len(set(raw[18:])), 100, 'Texture must contain artwork')
 
-    def test_the_standalone_module_is_listed_but_not_part_of_the_published_set(self):
+    def test_discovery_is_part_of_the_complete_collection_with_the_core_version(self):
         self.assertEqual(packager.standalone_names(ROOT), ['TitanGatheredForever_Discovery'])
+        self.assertEqual(packager.collection_standalone_names(ROOT), ['TitanGatheredForever_Discovery'])
+        self.assertEqual(packager.module_version(ROOT, 'TitanGatheredForever_Discovery'),
+                         packager.module_version(ROOT, 'TitanGatheredForever'))
         self.assertNotIn('TitanGatheredForever_Discovery', packager.addon_names(ROOT))
+        self.assertIn('TitanGatheredForever_Discovery', packager.collection_names(ROOT))
         with tempfile.TemporaryDirectory() as directory:
             target = packager.package(ROOT, Path(directory) / 'collection.zip')
             with zipfile.ZipFile(target) as archive:
-                self.assertFalse([name for name in archive.namelist() if 'Discovery' in name])
+                self.assertTrue([name for name in archive.namelist() if name.startswith('TitanGatheredForever_Discovery/')])
 
     def test_the_standalone_module_package_holds_only_its_manifest_files_icon_and_license(self):
         name = 'TitanGatheredForever_Discovery'
@@ -181,11 +185,13 @@ class PackageTests(unittest.TestCase):
             version = re.search(r'^## Version: (.+)$', (ROOT / 'TitanGatheredForever/TitanGatheredForever.toc').read_text(), re.M).group(1)
             staging = packager.stage_release(ROOT, version, output=Path(directory) / 'release')
             files = {p.name for p in staging.iterdir()}
-            self.assertEqual(len(files), 19)
-            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 17)
+            self.assertEqual(len(files), 20)
+            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 18)
             index = json.loads((staging / 'downloads.json').read_text())
             self.assertEqual(index['version'], version)
-            self.assertEqual(len(index['downloads']), 17)
+            self.assertEqual(len(index['downloads']), 18)
+            discovery = next(item for item in index['downloads'] if item['id'] == 'TitanGatheredForever_Discovery')
+            self.assertEqual(discovery['file'], 'TitanGatheredForever_Discovery-' + packager.module_version(ROOT, 'TitanGatheredForever_Discovery') + '.zip')
             for item in index['downloads']:
                 path = staging / item['file']
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), item['sha256'])
