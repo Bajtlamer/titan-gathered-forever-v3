@@ -182,6 +182,79 @@ function Sparkle.OnEvent(event, arg)
         return
     end
     Sparkle.Record(event, arg)
+    if event == 'NAME_PLATE_UNIT_REMOVED' and (arg == SOFT or (arg and UnitIsUnit and UnitIsUnit(arg, SOFT))) then
+        Sparkle.Hide()
+        return
+    end
+    Sparkle.Update()
+end
+
+-- The sparkle: a gold glow that breathes and four stars that drift up and fade, one frame reused for every herb.
+local GLOW = 'Interface\\Buttons\\UI-ActionButton-Border'
+local STAR = 'Interface\\Cooldown\\star4'
+local GOLD = { 1, 0.82, 0.2 }
+local STARS = { { -14, -6 }, { 12, -10 }, { -6, 8 }, { 16, 6 } }
+Sparkle.OFFSET_Y = -28        -- below the game icon, near the plant
+local CHECK_EVERY = 0.25      -- seconds between backstop checks while shown
+
+local function createSparkle()
+    local frame = CreateFrame('Frame', nil, UIParent)
+    frame:SetSize(64, 64)
+    frame:SetFrameStrata('BACKGROUND')
+    frame:Hide()
+    local glow = frame:CreateTexture(nil, 'ARTWORK')
+    glow:SetTexture(GLOW)
+    glow:SetBlendMode('ADD')
+    glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    glow:SetSize(72, 72)
+    glow:SetPoint('CENTER', frame, 'CENTER', 0, 0)
+    local breathe = glow:CreateAnimationGroup()
+    breathe:SetLooping('BOUNCE')
+    local fade = breathe:CreateAnimation('Alpha')
+    fade:SetFromAlpha(0.4); fade:SetToAlpha(1); fade:SetDuration(0.6)
+    breathe:Play()
+    for i, spot in ipairs(STARS) do
+        local star = frame:CreateTexture(nil, 'OVERLAY')
+        star:SetTexture(STAR)
+        star:SetBlendMode('ADD')
+        star:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+        star:SetSize(16, 16)
+        star:SetPoint('CENTER', frame, 'CENTER', spot[1], spot[2])
+        local drift = star:CreateAnimationGroup()
+        drift:SetLooping('REPEAT')
+        local rise = drift:CreateAnimation('Translation')
+        rise:SetOffset(0, 12); rise:SetDuration(1.2); rise:SetStartDelay((i - 1) * 0.3)
+        local out = drift:CreateAnimation('Alpha')
+        out:SetFromAlpha(1); out:SetToAlpha(0); out:SetDuration(1.2); out:SetStartDelay((i - 1) * 0.3)
+        drift:Play()
+    end
+    local elapsed = 0
+    frame:SetScript('OnUpdate', function(_, delta)
+        elapsed = elapsed + (delta or 0)
+        if elapsed < CHECK_EVERY then return end
+        elapsed = 0
+        Sparkle.Update()
+    end)
+    return frame
+end
+
+function Sparkle.Hide()
+    if Sparkle.sparkle then Sparkle.sparkle:Hide() end
+end
+
+-- Shows the sparkle on the soft target when it is a herb with a label frame, hides it otherwise.
+function Sparkle.Update()
+    local plate = Sparkle.Enabled() and Sparkle.IsHerb(nameOf(SOFT)) and plateOf(SOFT) or nil
+    if not plate or not CreateFrame then Sparkle.Hide(); return end
+    Sparkle.sparkle = Sparkle.sparkle or createSparkle()
+    local unitFrame = plate.UnitFrame
+    local target = type(unitFrame) == 'table' and unitFrame.SoftTargetFrame or nil
+    local icon = type(target) == 'table' and target.Icon or nil
+    local anchor = type(icon) == 'table' and icon.IsShown and icon:IsShown() and icon or plate
+    local frame = Sparkle.sparkle
+    frame:ClearAllPoints()
+    if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, Sparkle.OFFSET_Y) then frame:Hide(); return end
+    frame:Show()
 end
 
 function Sparkle.Initialize()

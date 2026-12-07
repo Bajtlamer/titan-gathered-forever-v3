@@ -233,6 +233,97 @@ test('the settings default keeps the herb sparkle on', function()
     eq(saved.settings.herbSparkle, false)
 end)
 
+-- Task 3: the sparkle on the soft-targeted herb.
+
+local function widget(kind)
+    local w = { kind = kind, shown = true, points = {} }
+    function w:Show() self.shown = true end
+    function w:Hide() self.shown = false end
+    function w:IsShown() return self.shown end
+    function w:ClearAllPoints() self.points = {} end
+    function w:SetPoint(_, relative, _, x, y) self.points[#self.points + 1] = { relative = relative, x = x, y = y } end
+    function w:SetScript(name, fn) self[name] = fn end
+    function w:CreateTexture() return widget('Texture') end
+    function w:CreateAnimationGroup() return widget('AnimationGroup') end
+    function w:CreateAnimation() return widget('Animation') end
+    return setmetatable(w, { __index = function() return function() end end })
+end
+
+local function sparkleWorld()
+    local ns, H = fresh()
+    CreateFrame = function(kind) return widget(kind) end
+    local icon = widget('Texture')
+    local p = widget('Frame'); p.UnitFrame = { SoftTargetFrame = { Icon = icon } }
+    world.names.softinteract = 'Briarthorn'
+    world.plates.softinteract = p
+    return ns, H, p, icon
+end
+
+test('a herb with a label shows the sparkle anchored to the game icon', function()
+    local _, H, _, icon = sparkleWorld()
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    eq(H.sparkle:IsShown(), true)
+    eq(H.sparkle.points[1].relative, icon)
+    CreateFrame = nil
+end)
+
+test('without a shown game icon the sparkle hangs on the label frame', function()
+    local _, H, p, icon = sparkleWorld()
+    icon:Hide()
+    H.Update()
+    eq(H.sparkle.points[1].relative, p)
+    p.UnitFrame = nil
+    H.Update()
+    eq(H.sparkle.points[1].relative, p)
+    CreateFrame = nil
+end)
+
+test('switching to a mailbox or losing the label hides the sparkle', function()
+    local _, H = sparkleWorld()
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    world.names.softinteract = 'Mailbox'
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED'); eq(H.sparkle:IsShown(), false)
+    world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    world.plates.softinteract = nil
+    H.Update(); eq(H.sparkle:IsShown(), false)
+    CreateFrame = nil
+end)
+
+test('NAME_PLATE_UNIT_REMOVED of the soft target hides the sparkle', function()
+    local _, H = sparkleWorld()
+    H.Update()
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'softinteract')
+    eq(H.sparkle:IsShown(), false)
+    H.Update()
+    world.names.nameplate3 = 'Briarthorn'
+    world.same['nameplate3=softinteract'] = true
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'nameplate3')
+    eq(H.sparkle:IsShown(), false)
+    CreateFrame = nil
+end)
+
+test('switched off or without the Herbs module the sparkle never shows', function()
+    local ns, H = sparkleWorld()
+    ns.settings.herbSparkle = false
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    ns.settings.herbSparkle = true
+    ns.Catalog.modules.Herbs = nil
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('the backstop check hides a sparkle whose target went away', function()
+    local _, H = sparkleWorld()
+    H.Update()
+    world.names.softinteract = nil
+    H.sparkle.OnUpdate(H.sparkle, 0.3)
+    eq(H.sparkle:IsShown(), false)
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
