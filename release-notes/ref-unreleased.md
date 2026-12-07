@@ -6,6 +6,7 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ### Fixed
 
+- **Herb sparkle drew a square box, 0.6.103.** The glow used the square action button border; it is now a soft round glow, centred on the herb icon with five stars around it (the client gives no position of the plant itself).
 - **Herb sparkle Lua error on the herb label, 0.6.102.** Walking up to a herb raised "Can't measure restricted regions" (NamePlate GetTop) from the live check log, which also stopped the sparkle from showing. The label frame is no longer measured, the log can no longer stop the sparkle, and the label of the targeted herb is also found through its nameplate token.
 
 ### Added

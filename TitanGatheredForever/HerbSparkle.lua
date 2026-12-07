@@ -219,11 +219,14 @@ function Sparkle.OnEvent(event, arg)
 end
 
 -- The sparkle: a gold glow that breathes and four stars that drift up and fade, one frame reused for every herb.
-local GLOW = 'Interface\\Buttons\\UI-ActionButton-Border'
+-- A soft round glow (the action button border drew a square box).
+local GLOW = 'Interface\\GLUES\\MODELS\\UI_Draenei\\GenericGlow64'
 local STAR = 'Interface\\Cooldown\\star4'
 local GOLD = { 1, 0.82, 0.2 }
-local STARS = { { -14, -6 }, { 12, -10 }, { -6, 8 }, { 16, 6 } }
-Sparkle.OFFSET_Y = -28        -- below the game icon, near the plant
+local STARS = { { -24, -10 }, { 22, -16 }, { -14, 18 }, { 26, 12 }, { 2, -26 } }
+-- Centred on the game icon: the client gives no position of the plant itself, and the gap between icon and plant
+-- changes with distance and camera zoom, so the icon is what glows.
+Sparkle.OFFSET_Y = 0
 local CHECK_EVERY = 0.25      -- seconds between backstop checks while shown
 
 local function createSparkle()
@@ -235,7 +238,7 @@ local function createSparkle()
     glow:SetTexture(GLOW)
     glow:SetBlendMode('ADD')
     glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-    glow:SetSize(72, 72)
+    glow:SetSize(96, 96)
     glow:SetPoint('CENTER', frame, 'CENTER', 0, 0)
     local breathe = glow:CreateAnimationGroup()
     breathe:SetLooping('BOUNCE')
