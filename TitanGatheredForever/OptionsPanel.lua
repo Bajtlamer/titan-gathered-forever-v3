@@ -88,6 +88,34 @@ local function gatheringRows(rows)
         if key then rows[#rows + 1] = onWhenTrue(category.label .. ' spots', key, function() ns.UpdateGathering() end)
         else rows[#rows + 1] = tableSwitch(category.label .. ' spots', 'mapProfessions', kind, function() ns.UpdateGathering() end) end
     end
+    if ns.HerbSparkle then
+        rows[#rows + 1] = header('Gathering sparkle')
+        rows[#rows + 1] = onUnlessOff('Gathering sparkle: mark the herb, ore or corpse in front of you, in the dark too', 'herbSparkle', function()
+            ns.HerbSparkle.Toggle()
+        end)
+        rows[#rows + 1] = note('Marks one at a time: what the game would gather if you pressed the interact key, only for professions your character has.')
+        local modules = ns.Catalog and ns.Catalog.modules or {}
+        for _, kind in ipairs({ { 'Herbs', 'Herbs' }, { 'Mining', 'Ore' }, { 'Skinning', 'Skinnable corpses' } }) do
+            if modules[kind[1]] then
+                rows[#rows + 1] = onUnlessOff(kind[2], 'sparkle' .. kind[1], function() ns.HerbSparkle.Update() end)
+                if kind[1] == 'Skinning' then
+                    rows[#rows + 1] = note('Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.')
+                end
+            end
+        end
+        rows[#rows + 1] = onWhenTrue('Other objects: chests, mailboxes, quest objects and the like', 'sparkleObjects', function()
+            ns.HerbSparkle.Toggle()
+        end)
+        rows[#rows + 1] = choice('Sparkle height', function()
+            local labels = { [0] = 'On the icon', [40] = 'A bit lower', [80] = 'Lower', [120] = 'Lowest' }
+            local options = {}
+            for _, value in ipairs(ns.HerbSparkle.HEIGHTS) do options[#options + 1] = { value = value, label = labels[value] } end
+            return options
+        end, function() return ns.settings.herbSparkleHeight or 40 end, function(value)
+            ns.settings.herbSparkleHeight = value
+            ns.HerbSparkle.Update()
+        end)
+    end
 end
 
 -- The material switches of one gathering profession, picked in a combo box at the top of the page.

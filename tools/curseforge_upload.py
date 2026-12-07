@@ -30,6 +30,8 @@ PROJECTS = {
     'TitanGatheredForever_AuctionItems': (1811077, 'titan-gathered-forever-auction-items'),
     'TitanGatheredForever_Blacksmithing': (1811028, 'titan-gathered-forever-blacksmithing'),
     'TitanGatheredForever_Cooking': (1811032, 'titan-gathered-forever-cooking'),
+    # Discovery is part of the collection at the core version since 0.6.111; its project is the standalone one.
+    'TitanGatheredForever_Discovery': (1823303, 'titan-gathered-discovery'),
     'TitanGatheredForever_Enchanting': (1811035, 'titan-gathered-forever-enchanting'),
     'TitanGatheredForever_Engineering': (1811041, 'titan-gathered-forever-engineering'),
     'TitanGatheredForever_EquipAssistant': (1848907, 'titan-gathered-forever-equip-assistant'),

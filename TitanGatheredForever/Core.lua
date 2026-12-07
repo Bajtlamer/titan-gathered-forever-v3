@@ -300,6 +300,7 @@ local function start()
     ns.Tooltips.Initialize()
     -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
     if ns.GatherTooltip then ns.GatherTooltip.Initialize() end
+    if ns.HerbSparkle then ns.HerbSparkle.Initialize() end
     -- Files added in a version load only after a full restart; a /reload before it must not stop the core here.
     ns.Crafting.Initialize()
     ns.ProfessionButton.Initialize()
@@ -427,6 +428,10 @@ local function start()
                 end
             end
             ns.Print('Area points listed: ' .. count)
+            return
+        end
+        if command == 'sparkle' then
+            if ns.HerbSparkle then ns.HerbSparkle.Report() else ns.Print(ns.Style.Label('The herb sparkle loads after a full restart of the game.')) end
             return
         end
         if command == 'npc' then ns.NpcNearest(); return end

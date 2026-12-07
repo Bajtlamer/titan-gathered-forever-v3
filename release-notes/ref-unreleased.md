@@ -2,7 +2,25 @@
 
 Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in release-notes/ref-0.6.99.md (0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Unreleased after 0.6.99
+## Release candidate 0.6.111
+
+### Fixed
+
+- **Herb icon missing from the sparkle, 0.6.106.** In 0.6.105 the game icon was hidden but its copy in the sparkle stayed empty. The copy is now always the herb gathering icon (a herb item icon when that is missing), greyed like the game icon when out of reach. What the game icon reports is kept for the live check.
+- **Herb sparkle drew a square box, 0.6.103.** The glow used the square action button border; it is now a soft round glow, centred on the herb icon with five stars around it (the client gives no position of the plant itself).
+- **Herb sparkle Lua error on the herb label, 0.6.102.** Walking up to a herb raised "Can't measure restricted regions" (NamePlate GetTop) from the live check log, which also stopped the sparkle from showing. The label frame is no longer measured, the log can no longer stop the sparkle, and the label of the targeted herb is also found through its nameplate token.
+
+### Added
+
+- **Gathering sparkle live check, 0.6.111.** The soft-target log also records whether the game reports the target as a world object, the texture of its game icon and whether Other objects is on, to check the mailbox case.
+- **Gathering sparkle: other objects, 0.6.110.** A new switch, Other objects (off by default), marks every world object the interact key would use: chests, mailboxes, quest objects and the like, never characters. The sparkle carries the game's own icon for that object, or a gear when it cannot be drawn. Herbs, ore and corpses keep their own rules.
+- **Skinning sparkle needs enemy nameplates, 0.6.109.** The game gives a corpse its label (which the sparkle hangs on) only while Enemy Unit Nameplate is on; NodeIcons has the same limit. The addon leaves that setting to you: a note under Skinnable corpses says so, and a chat line at login reminds you when the skinning sparkle is on and enemy nameplates are off.
+- **Gathering sparkle: skinnable corpses, 0.6.108.** A corpse you can skin gets the sparkle with the skinning icon, for characters with Skinning. It is recognised from the game's own icon over it (its texture names the action), which also marks herbs and ore veins whose names are not in the gathering list.
+- **Gathering sparkle: ore veins, 0.6.107.** The herb sparkle becomes the gathering sparkle and also marks the ore vein in front of you, with the mining icon in its middle. It marks only what your character can gather: herbs with Herbalism, ore with Mining. Options, Gathering spots has a switch per type (Herbs, Ore, Skinnable corpses) under the main switch. Skinnable corpses are recorded for a live check first and get the sparkle in a later version.
+- **Herb icon moves down with the sparkle, 0.6.105.** Below the icon, the game's herb icon is made invisible and a copy of it (same image, grey when out of reach like the game's) sits in the middle of the sparkle, so icon and sparkle mark the plant together. On the icon keeps the game's own icon. The default height is now A bit lower (40 pixels); the 80 saved by 0.6.104 as its default becomes 40 once.
+- **Herb sparkle height, 0.6.104.** The sparkle sits lower, nearer the plant: 80 pixels below the herb icon by default. Options, Gathering spots, Sparkle height picks On the icon, A bit lower, Lower or Lowest; the gap between icon and plant changes with distance and camera zoom.
+- **Herb sparkle, 0.6.101.** With the Herbalism module, the herb the game targets for the interact key (the nearest in front of you) gets an animated gold sparkle under its icon, so herbs can be found at night and in dark zones. While the switch is on (Options, Gathering spots, on by default) the addon keeps the game's soft-target settings on: interact targeting, a 15-yard reach all around the player, the label frame and the icon over world objects. Your own values are saved and put back when you switch it off, a graphics preset that changes them is undone, and nothing is changed in combat. When NodeIcons is loaded it keeps those settings and the sparkle still shows. One herb at a time: the game labels only the object it targets.
+- **Herb sparkle live check, 0.6.100.** A first step towards marking the herb in front of you in dark zones. The core records what the client does when its soft target (the object the interact key would use) changes: the object name, whether it is a herb, whether the client shows a label frame over it, and the soft-target client settings. The last ten changes are kept in the SavedVariables; `/tgf sparkle` prints the last one. Nothing is shown on screen yet. Needs a full restart of the game (new file).
 
 ### Changed
 

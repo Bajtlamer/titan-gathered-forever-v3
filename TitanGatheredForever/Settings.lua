@@ -41,6 +41,15 @@ function ns.Settings.Initialize(saved)
         settings.showGatheringMinimap = settings.gatheringMap ~= false and settings.mapMinimap ~= false
     end
     if type(settings.recordPvP) ~= 'boolean' then settings.recordPvP = true end
+    if type(settings.herbSparkle) ~= 'boolean' then settings.herbSparkle = true end
+    -- 0.6.104 saved 80 as its default, which was too low: it becomes the new default 40 once.
+    if settings.herbSparkleHeightStep ~= 2 then
+        if settings.herbSparkleHeight == 80 then settings.herbSparkleHeight = 40 end
+        settings.herbSparkleHeightStep = 2
+    end
+    if settings.herbSparkleHeight ~= 0 and settings.herbSparkleHeight ~= 40 and settings.herbSparkleHeight ~= 80
+        and settings.herbSparkleHeight ~= 120 then settings.herbSparkleHeight = 40 end
+    if type(settings.herbSparkleSaved) ~= 'table' then settings.herbSparkleSaved = nil end
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end
     if type(settings.mapWeaponMasters) ~= 'boolean' then settings.mapWeaponMasters = true end
@@ -163,9 +172,14 @@ local function encode(value, out, depth)
     else return false end
 end
 
+-- Settings that describe this computer, not a preference: never exported, and kept when settings are imported.
+-- herbSparkleSaved holds the player's own client settings the herb sparkle changed, to put them back.
+local MACHINE = { herbSparkleSaved = true }
+
 function ns.Settings.Export(settings)
-    local out = {}
-    encode(settings, out, 0)
+    local out, copy = {}, {}
+    for key, value in pairs(settings) do if not MACHINE[key] then copy[key] = value end end
+    encode(copy, out, 0)
     local body = table.concat(out)
     return HEADER .. checksum(body) .. ':' .. body
 end
@@ -226,8 +240,12 @@ end
 function ns.Settings.Import(settings, text)
     local imported, reason = ns.Settings.Decode(text)
     if not imported then return false, reason end
+    for key in pairs(MACHINE) do imported[key] = nil end
     local _, clean = ns.Settings.Initialize({ schema = 1, settings = imported })
+    local kept = {}
+    for key in pairs(MACHINE) do kept[key] = settings[key] end
     for key in pairs(settings) do settings[key] = nil end
     for key, value in pairs(clean) do settings[key] = value end
+    for key, value in pairs(kept) do settings[key] = value end
     return true
 end

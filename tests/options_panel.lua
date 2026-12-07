@@ -41,7 +41,7 @@ ns = {
     Map = { Update = count('map') }, Minimap = { Update = count('minimap') },
     Transport = { Update = count('transport') }, FlightPaths = { Update = count('flights') },
     Titan = { SORTS = { { id = 'id', label = 'Item ID' }, { id = 'name', label = 'Name' } }, Refresh = count('titan') },
-    Catalog = { Rebuild = count('catalog'), Modules = function()
+    Catalog = { modules = { Herbs = {}, Mining = {}, Skinning = {} }, Rebuild = count('catalog'), Modules = function()
         return { { id = 'Mining', label = 'Mining', kind = 'profession' }, { id = 'Auction', label = 'Auction items', kind = 'other' } }
     end },
     Professions = { Rows = function() return { { kind = 'Mining', rank = 75, maxRank = 150 } } end },
@@ -56,6 +56,7 @@ ns = {
     },
     NpcSources = { Kinds = { 'Mining', 'Cooking' }, InstalledKinds = function(kinds) return kinds end, Label = function(kind) return kind end },
     UpdateGathering = count('gathering'), Reports = { Refresh = count('reports') },
+    HerbSparkle = { Toggle = count('sparkle'), Update = count('sparkleUpdate'), HEIGHTS = { 0, 40, 80, 120 } },
     AuctionScan = { Status = function() return 'No scan yet.' end },
     MinimapButton = { Update = count('button') },
     NpcToggleAxes = function() ns.settings.npcAxisSwap = not ns.settings.npcAxisSwap end,
@@ -158,6 +159,43 @@ test('combo boxes set the travel route style', function()
     drops[3].row.set('dotted')
     eq(ns.settings.transportPattern, 'dotted')
     eq(calls.transport, 2)
+end)
+
+test('the Gathering spots page switches the herb sparkle', function()
+    local page = Options.pages.gathering
+    ns.settings.herbSparkle = nil
+    page.frame:Show()
+    local box = checkFor(page, 'Gathering sparkle: mark the herb, ore or corpse in front of you, in the dark too')
+    eq(box:GetChecked(), true)
+    click(box)
+    eq(ns.settings.herbSparkle, false); eq(calls.sparkle, 1)
+    local found = false
+    for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'note' and row.text == 'Marks one at a time: what the game would gather if you pressed the interact key, only for professions your character has.' then found = true end
+    end
+    eq(found, true)
+    local height
+    for _, row in ipairs(page.spec.rows(page)) do if row.kind == 'choice' and row.label == 'Sparkle height' then height = row end end
+    eq(height.get(), 40)
+    local labels = {}
+    for _, option in ipairs(height.options()) do labels[#labels + 1] = option.value .. '=' .. option.label end
+    eq(table.concat(labels, ','), '0=On the icon,40=A bit lower,80=Lower,120=Lowest')
+    height.set(120)
+    eq(ns.settings.herbSparkleHeight, 120); eq(calls.sparkleUpdate, 1)
+    click(checkFor(page, 'Ore'))
+    eq(ns.settings.sparkleMining, false); eq(calls.sparkleUpdate, 2)
+    click(checkFor(page, 'Skinnable corpses'))
+    eq(ns.settings.sparkleSkinning, false)
+    eq(checkFor(page, 'Herbs'):GetChecked(), true)
+    local skinNote = false
+    for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'note' and row.text == 'Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.' then skinNote = true end
+    end
+    eq(skinNote, true)
+    local objects = checkFor(page, 'Other objects: chests, mailboxes, quest objects and the like')
+    eq(objects:GetChecked(), false)
+    click(objects)
+    eq(ns.settings.sparkleObjects, true)
 end)
 
 test('profession modules switch the catalogue like the menu', function()
