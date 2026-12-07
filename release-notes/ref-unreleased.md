@@ -4,6 +4,10 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ## Unreleased after 0.6.99
 
+### Fixed
+
+- **Herb sparkle Lua error on the herb label, 0.6.102.** Walking up to a herb raised "Can't measure restricted regions" (NamePlate GetTop) from the live check log, which also stopped the sparkle from showing. The label frame is no longer measured, the log can no longer stop the sparkle, and the label of the targeted herb is also found through its nameplate token.
+
 ### Added
 
 - **Herb sparkle, 0.6.101.** With the Herbalism module, the herb the game targets for the interact key (the nearest in front of you) gets an animated gold sparkle under its icon, so herbs can be found at night and in dark zones. While the switch is on (Options, Gathering spots, on by default) the addon keeps the game's soft-target settings on: interact targeting, a 15-yard reach all around the player, the label frame and the icon over world objects. Your own values are saved and put back when you switch it off, a graphics preset that changes them is undone, and nothing is changed in combat. When NodeIcons is loaded it keeps those settings and the sparkle still shows. One herb at a time: the game labels only the object it targets.

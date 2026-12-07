@@ -62,6 +62,19 @@ function Sparkle.IsSoftTarget(unit)
     return ns.IsPublic(result) and result == true
 end
 
+-- The nameplate units shown now (from NAME_PLATE_UNIT_ADDED): the label of the soft target may be known only by its
+-- nameplateN token. Nameplates are restricted regions: they are anchored to, never measured.
+local plates = {}
+
+local function softPlate()
+    local plate = plateOf(SOFT)
+    if plate then return plate end
+    for unit in pairs(plates) do
+        if Sparkle.IsSoftTarget(unit) then return plateOf(unit) end
+    end
+    return nil
+end
+
 -- unit: the unit of a nameplate event; nil or 'softinteract' means the soft target itself. A nameplate of another
 -- unit is logged only when it is the soft target or a herb, so enemy nameplates do not push the herbs out of the log.
 function Sparkle.Record(event, unit)
@@ -77,10 +90,6 @@ function Sparkle.Record(event, unit)
     local plate = plateOf(other and unit or SOFT)
     local entry = { at = time and time() or 0, event = event, name = name, herb = herb, plate = plate ~= nil,
         unit = other and unit or nil, soft = soft, cvars = cvars() }
-    if plate then
-        entry.plateTop = plate.GetTop and plate:GetTop() or nil
-        entry.plateWidth = plate.GetWidth and plate:GetWidth() or nil
-    end
     ns.db.herbSparkleLog = ns.db.herbSparkleLog or {}
     local list = ns.db.herbSparkleLog
     local previous = list[#list]
@@ -198,10 +207,13 @@ function Sparkle.OnEvent(event, arg)
         end
         return
     end
-    Sparkle.Record(event, arg)
-    if event == 'NAME_PLATE_UNIT_REMOVED' and (arg == SOFT or (arg and Sparkle.IsSoftTarget(arg))) then
-        Sparkle.Hide()
-        return
+    -- The live check log must never stop the sparkle.
+    pcall(Sparkle.Record, event, arg)
+    if event == 'NAME_PLATE_UNIT_ADDED' and type(arg) == 'string' then plates[arg] = true end
+    if event == 'NAME_PLATE_UNIT_REMOVED' then
+        local soft = arg == SOFT or (arg and Sparkle.IsSoftTarget(arg))
+        if type(arg) == 'string' then plates[arg] = nil end
+        if soft then Sparkle.Hide(); return end
     end
     Sparkle.Update()
 end
@@ -261,7 +273,7 @@ end
 
 -- Shows the sparkle on the soft target when it is a herb with a label frame, hides it otherwise.
 function Sparkle.Update()
-    local plate = Sparkle.Enabled() and Sparkle.IsHerb(nameOf(SOFT)) and plateOf(SOFT) or nil
+    local plate = Sparkle.Enabled() and Sparkle.IsHerb(nameOf(SOFT)) and softPlate() or nil
     if not plate or not CreateFrame then Sparkle.Hide(); return end
     Sparkle.sparkle = Sparkle.sparkle or createSparkle()
     local unitFrame = plate.UnitFrame

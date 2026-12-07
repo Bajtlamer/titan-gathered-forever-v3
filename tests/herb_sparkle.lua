@@ -47,7 +47,7 @@ test('a herb target is logged with its plate and the client settings', function(
     eq(#ns.db.herbSparkleLog, 1)
     local entry = last(ns)
     eq(entry.at, 1000); eq(entry.event, 'PLAYER_SOFT_INTERACT_CHANGED'); eq(entry.name, 'Briarthorn')
-    eq(entry.herb, true); eq(entry.plate, true); eq(entry.plateTop, 400); eq(entry.plateWidth, 110)
+    eq(entry.herb, true); eq(entry.plate, true); eq(entry.plateTop, nil); eq(entry.plateWidth, nil)
     eq(entry.cvars.SoftTargetInteract, '3'); eq(entry.cvars.SoftTargetIconGameObject, '0')
     eq(entry.cvars.SoftTargetInteractRange, '10'); eq(entry.cvars.SoftTargetNameplateInteract, nil)
 end)
@@ -373,6 +373,45 @@ test('the saved originals are machine state: not exported, kept on import', func
     other.herbSparkleSaved = nil
     eq(ns.Settings.Import(settings, ns.Settings.Export(other)), true)
     eq(settings.herbSparkle, false); eq(settings.herbSparkleSaved.SoftTargetIconGameObject, '0')
+end)
+
+-- Live 0.6.101: a nameplate is a restricted region, measuring it errors.
+
+test('a restricted label frame is never measured and the sparkle still shows', function()
+    local _, H, p = sparkleWorld()
+    p.GetTop = function() error("Can't measure restricted regions") end
+    p.GetWidth = p.GetTop
+    world.plates.softinteract = nil
+    world.plates.nameplate2 = p
+    world.names.nameplate2 = 'Briarthorn'
+    world.same['nameplate2=softinteract'] = true
+    H.OnEvent('NAME_PLATE_UNIT_ADDED', 'nameplate2')
+    eq(H.sparkle:IsShown(), true)
+    eq(H.sparkle.points[1].relative ~= nil, true)
+    CreateFrame = nil
+end)
+
+test('a failing log entry never stops the sparkle', function()
+    local ns, H = sparkleWorld()
+    ns.db = setmetatable({}, { __newindex = function() error('log broken') end })
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    eq(H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('the label of the soft target is found through its nameplate token, and forgotten when removed', function()
+    local _, H, p = sparkleWorld()
+    world.plates.softinteract = nil
+    world.plates.nameplate7 = p
+    world.same['nameplate7=softinteract'] = true
+    H.OnEvent('NAME_PLATE_UNIT_ADDED', 'nameplate7')
+    eq(H.sparkle:IsShown(), true)
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'nameplate7')
+    eq(H.sparkle:IsShown(), false)
+    world.same['nameplate7=softinteract'] = nil
+    H.Update()
+    eq(H.sparkle:IsShown(), false)
+    CreateFrame = nil
 end)
 
 for _, entry in ipairs(tests) do
