@@ -23,13 +23,14 @@ Sparkle.WANTED = {
     { 'SoftTargetLowPriorityIcons', '1' },
 }
 local MANAGED = {}
-for _, pair in ipairs(Sparkle.WANTED) do MANAGED[pair[1]] = pair[2] end
+-- By lower-case name: CVAR_UPDATE may report the name in another case.
+for _, pair in ipairs(Sparkle.WANTED) do MANAGED[pair[1]:lower()] = pair[2] end
 local SOFT = 'softinteract'
 
 -- The name of a unit: nil when there is none, 'secret' when the client hides it.
 local function nameOf(unit)
     local name = UnitName and UnitName(unit)
-    if name == nil then return nil end
+    -- A secret value is never compared or indexed: IsPublic is asked first.
     if not ns.IsPublic(name) then return 'secret' end
     return type(name) == 'string' and name or nil
 end
@@ -55,6 +56,12 @@ local function cvars()
     return values
 end
 
+function Sparkle.IsSoftTarget(unit)
+    if not UnitIsUnit then return false end
+    local result = UnitIsUnit(unit, SOFT)
+    return ns.IsPublic(result) and result == true
+end
+
 -- unit: the unit of a nameplate event; nil or 'softinteract' means the soft target itself. A nameplate of another
 -- unit is logged only when it is the soft target or a herb, so enemy nameplates do not push the herbs out of the log.
 function Sparkle.Record(event, unit)
@@ -64,7 +71,7 @@ function Sparkle.Record(event, unit)
     local herb = isHerb(name)
     local soft = nil
     if other then
-        soft = UnitIsUnit and UnitIsUnit(unit, SOFT) == true or false
+        soft = Sparkle.IsSoftTarget(unit)
         if not soft and not herb then return end
     end
     local plate = plateOf(other and unit or SOFT)
@@ -139,6 +146,8 @@ end
 
 -- Settings are never changed in combat: the change waits for PLAYER_REGEN_ENABLED.
 local pending
+-- True while the addon writes settings: the CVAR_UPDATE those writes fire is its own and is not answered.
+local busy
 local function inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
 
 function Sparkle.ApplySettings()
@@ -146,7 +155,10 @@ function Sparkle.ApplySettings()
     if inCombat() then pending = 'apply'; return end
     pending = nil
     -- An original not known before ('') is marked, so a second apply does not save the addon's own value.
+    -- The table is stored before the first write, so nothing the writes trigger can start a second one.
     local saved = ns.settings.herbSparkleSaved or {}
+    ns.settings.herbSparkleSaved = saved
+    busy = true
     for _, pair in ipairs(Sparkle.WANTED) do
         local name, wanted = pair[1], pair[2]
         local current = readCVar(name)
@@ -155,7 +167,8 @@ function Sparkle.ApplySettings()
             writeCVar(name, wanted)
         end
     end
-    if next(saved) then ns.settings.herbSparkleSaved = saved end
+    busy = false
+    if not next(saved) then ns.settings.herbSparkleSaved = nil end
 end
 
 function Sparkle.RestoreSettings()
@@ -165,10 +178,12 @@ function Sparkle.RestoreSettings()
     local saved = ns.settings.herbSparkleSaved
     ns.settings.herbSparkleSaved = nil
     if type(saved) ~= 'table' then return end
+    busy = true
     for _, pair in ipairs(Sparkle.WANTED) do
         local value = saved[pair[1]]
         if type(value) == 'string' and value ~= '' then writeCVar(pair[1], value) end
     end
+    busy = false
 end
 
 function Sparkle.OnEvent(event, arg)
@@ -178,11 +193,13 @@ function Sparkle.OnEvent(event, arg)
     end
     if event == 'CVAR_UPDATE' then
         -- A graphics preset or another addon changed a kept setting: it is put back while the sparkle is on.
-        if MANAGED[arg] and Sparkle.Enabled() then Sparkle.ApplySettings() end
+        if not busy and type(arg) == 'string' and ns.IsPublic(arg) and MANAGED[arg:lower()] and Sparkle.Enabled() then
+            Sparkle.ApplySettings()
+        end
         return
     end
     Sparkle.Record(event, arg)
-    if event == 'NAME_PLATE_UNIT_REMOVED' and (arg == SOFT or (arg and UnitIsUnit and UnitIsUnit(arg, SOFT))) then
+    if event == 'NAME_PLATE_UNIT_REMOVED' and (arg == SOFT or (arg and Sparkle.IsSoftTarget(arg))) then
         Sparkle.Hide()
         return
     end

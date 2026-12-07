@@ -339,6 +339,42 @@ test('turning off restores the settings and hides, turning on applies and shows'
     CreateFrame = nil
 end)
 
+-- Final review fixes.
+
+test('a CVAR_UPDATE fired inside SetCVar keeps every original', function()
+    local ns, H = fresh()
+    SetCVar = function(name, value)
+        world.set[#world.set + 1] = name .. '=' .. value; world.cvars[name] = value
+        H.OnEvent('CVAR_UPDATE', name)
+    end
+    H.ApplySettings()
+    local saved = ns.settings.herbSparkleSaved
+    eq(saved.SoftTargetIconGameObject, '0'); eq(saved.SoftTargetInteractRange, '10'); eq(saved.SoftTargetInteractArc, '')
+    ns.settings.herbSparkle = false
+    H.Toggle()
+    eq(world.cvars.SoftTargetIconGameObject, '0'); eq(world.cvars.SoftTargetInteractRange, '10')
+end)
+
+test('CVAR_UPDATE matches the setting name in any case', function()
+    local _, H = fresh()
+    H.ApplySettings(); world.set = {}
+    world.cvars.SoftTargetIconGameObject = '0'
+    H.OnEvent('CVAR_UPDATE', 'softtargeticongameobject')
+    eq(table.concat(world.set, ','), 'SoftTargetIconGameObject=1')
+end)
+
+test('the saved originals are machine state: not exported, kept on import', function()
+    local ns = {}
+    assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+    local settings = select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleSaved = { SoftTargetIconGameObject = '0' } } }))
+    local text = ns.Settings.Export(settings)
+    eq(ns.Settings.Decode(text).herbSparkleSaved, nil)
+    local other = select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkle = false, herbSparkleSaved = { SoftTargetIconGameObject = '1' } } }))
+    other.herbSparkleSaved = nil
+    eq(ns.Settings.Import(settings, ns.Settings.Export(other)), true)
+    eq(settings.herbSparkle, false); eq(settings.herbSparkleSaved.SoftTargetIconGameObject, '0')
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

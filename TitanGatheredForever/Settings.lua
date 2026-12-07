@@ -165,9 +165,14 @@ local function encode(value, out, depth)
     else return false end
 end
 
+-- Settings that describe this computer, not a preference: never exported, and kept when settings are imported.
+-- herbSparkleSaved holds the player's own client settings the herb sparkle changed, to put them back.
+local MACHINE = { herbSparkleSaved = true }
+
 function ns.Settings.Export(settings)
-    local out = {}
-    encode(settings, out, 0)
+    local out, copy = {}, {}
+    for key, value in pairs(settings) do if not MACHINE[key] then copy[key] = value end end
+    encode(copy, out, 0)
     local body = table.concat(out)
     return HEADER .. checksum(body) .. ':' .. body
 end
@@ -228,8 +233,12 @@ end
 function ns.Settings.Import(settings, text)
     local imported, reason = ns.Settings.Decode(text)
     if not imported then return false, reason end
+    for key in pairs(MACHINE) do imported[key] = nil end
     local _, clean = ns.Settings.Initialize({ schema = 1, settings = imported })
+    local kept = {}
+    for key in pairs(MACHINE) do kept[key] = settings[key] end
     for key in pairs(settings) do settings[key] = nil end
     for key, value in pairs(clean) do settings[key] = value end
+    for key, value in pairs(kept) do settings[key] = value end
     return true
 end

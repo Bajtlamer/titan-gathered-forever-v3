@@ -431,7 +431,7 @@ local function start()
             return
         end
         if command == 'sparkle' then
-            if ns.HerbSparkle then ns.HerbSparkle.Report() else ns.Print('The herb sparkle check loads after a full restart of the game.') end
+            if ns.HerbSparkle then ns.HerbSparkle.Report() else ns.Print(ns.Style.Label('The herb sparkle loads after a full restart of the game.')) end
             return
         end
         if command == 'npc' then ns.NpcNearest(); return end
