@@ -246,13 +246,22 @@ local function widget(kind)
     function w:CreateTexture() return widget('Texture') end
     function w:CreateAnimationGroup() return widget('AnimationGroup') end
     function w:CreateAnimation() return widget('Animation') end
+    w.alpha = 1
+    function w:SetAlpha(value) self.alpha = value end
+    function w:GetAlpha() return self.alpha end
+    function w:SetAtlas(name) self.atlas = name; return true end
+    function w:GetAtlas() return self.atlas end
+    function w:SetTexture(path) self.texture = path end
+    function w:GetTexture() return self.texture end
+    function w:SetDesaturated(value) self.desaturated = value end
+    function w:IsDesaturated() return self.desaturated == true end
     return setmetatable(w, { __index = function() return function() end end })
 end
 
 local function sparkleWorld()
     local ns, H = fresh()
     CreateFrame = function(kind) return widget(kind) end
-    local icon = widget('Texture')
+    local icon = widget('Texture'); icon.atlas = 'Cursor_GatherHerbs_64'
     local p = widget('Frame'); p.UnitFrame = { SoftTargetFrame = { Icon = icon } }
     world.names.softinteract = 'Briarthorn'
     world.plates.softinteract = p
@@ -416,10 +425,10 @@ end)
 
 -- The sparkle height.
 
-test('the sparkle sits lower by the chosen height, 80 by default', function()
+test('the sparkle sits lower by the chosen height, 40 by default', function()
     local ns, H = sparkleWorld()
     H.Update()
-    eq(H.sparkle.points[1].y, -80)
+    eq(H.sparkle.points[1].y, -40)
     ns.settings.herbSparkleHeight = 0
     H.Update()
     eq(H.sparkle.points[1].y, 0)
@@ -428,17 +437,75 @@ test('the sparkle sits lower by the chosen height, 80 by default', function()
     eq(H.sparkle.points[1].y, -120)
     ns.settings.herbSparkleHeight = 55                     -- not a choice: the default
     H.Update()
-    eq(H.sparkle.points[1].y, -80)
+    eq(H.sparkle.points[1].y, -40)
     CreateFrame = nil
 end)
 
 test('the settings keep a valid sparkle height and drop others', function()
     local ns = {}
     assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
-    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = {} })).herbSparkleHeight, 80)
-    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 40 } })).herbSparkleHeight, 40)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = {} })).herbSparkleHeight, 40)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 120 } })).herbSparkleHeight, 120)
     eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 0 } })).herbSparkleHeight, 0)
-    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 7 } })).herbSparkleHeight, 80)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 7 } })).herbSparkleHeight, 40)
+end)
+
+-- The herb icon goes down with the sparkle.
+
+test('below the icon the game icon is hidden and its copy sits in the sparkle', function()
+    local _, H, _, icon = sparkleWorld()
+    H.Update()
+    eq(icon.alpha, 0)
+    eq(H.sparkle.icon:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_GatherHerbs_64')
+    eq(H.sparkle.icon.desaturated, false)
+    icon.desaturated = true                                 -- out of reach: the game greys its icon
+    H.Update()
+    eq(H.sparkle.icon.desaturated, true)
+    CreateFrame = nil
+end)
+
+test('a game icon given as a texture is copied as a texture', function()
+    local _, H, _, icon = sparkleWorld()
+    icon.atlas = nil; icon.texture = 'Interface\\Icons\\Herb'
+    H.Update()
+    eq(H.sparkle.icon.texture, 'Interface\\Icons\\Herb')
+    CreateFrame = nil
+end)
+
+test('on the icon the game icon stays and no copy is drawn', function()
+    local ns, H, _, icon = sparkleWorld()
+    H.Update(); eq(icon.alpha, 0)
+    ns.settings.herbSparkleHeight = 0
+    H.Update()
+    eq(icon.alpha, 1); eq(H.sparkle.icon:IsShown(), false)
+    CreateFrame = nil
+end)
+
+test('the game icon comes back when the sparkle hides or moves to another label', function()
+    local _, H, p, icon = sparkleWorld()
+    H.Update(); eq(icon.alpha, 0)
+    world.names.softinteract = 'Mailbox'
+    H.Update(); eq(icon.alpha, 1)
+    world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(icon.alpha, 0)
+    local other = widget('Texture'); other.atlas = 'Cursor_GatherHerbs_64'
+    local q = widget('Frame'); q.UnitFrame = { SoftTargetFrame = { Icon = other } }
+    world.plates.softinteract = q
+    H.Update()
+    eq(icon.alpha, 1); eq(other.alpha, 0)
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'softinteract')
+    eq(other.alpha, 1)
+    CreateFrame = nil
+end)
+
+test('the 80 saved by 0.6.104 as its default becomes 40 once, a later choice of 80 stays', function()
+    local ns = {}
+    assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+    local settings = select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 80 } }))
+    eq(settings.herbSparkleHeight, 40)
+    settings.herbSparkleHeight = 80
+    settings = select(2, ns.Settings.Initialize({ schema = 1, settings = settings }))
+    eq(settings.herbSparkleHeight, 80)
 end)
 
 for _, entry in ipairs(tests) do

@@ -42,8 +42,13 @@ function ns.Settings.Initialize(saved)
     end
     if type(settings.recordPvP) ~= 'boolean' then settings.recordPvP = true end
     if type(settings.herbSparkle) ~= 'boolean' then settings.herbSparkle = true end
+    -- 0.6.104 saved 80 as its default, which was too low: it becomes the new default 40 once.
+    if settings.herbSparkleHeightStep ~= 2 then
+        if settings.herbSparkleHeight == 80 then settings.herbSparkleHeight = 40 end
+        settings.herbSparkleHeightStep = 2
+    end
     if settings.herbSparkleHeight ~= 0 and settings.herbSparkleHeight ~= 40 and settings.herbSparkleHeight ~= 80
-        and settings.herbSparkleHeight ~= 120 then settings.herbSparkleHeight = 80 end
+        and settings.herbSparkleHeight ~= 120 then settings.herbSparkleHeight = 40 end
     if type(settings.herbSparkleSaved) ~= 'table' then settings.herbSparkleSaved = nil end
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end

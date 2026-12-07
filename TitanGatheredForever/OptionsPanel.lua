@@ -99,7 +99,7 @@ local function gatheringRows(rows)
             local options = {}
             for _, value in ipairs(ns.HerbSparkle.HEIGHTS) do options[#options + 1] = { value = value, label = labels[value] } end
             return options
-        end, function() return ns.settings.herbSparkleHeight or 80 end, function(value)
+        end, function() return ns.settings.herbSparkleHeight or 40 end, function(value)
             ns.settings.herbSparkleHeight = value
             ns.HerbSparkle.Update()
         end)

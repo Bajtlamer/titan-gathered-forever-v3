@@ -228,7 +228,7 @@ local STARS = { { -24, -10 }, { 22, -16 }, { -14, 18 }, { 26, 12 }, { 2, -26 } }
 -- position of the plant itself and the gap between icon and plant changes with distance and camera zoom, so the
 -- player picks the height that suits them.
 Sparkle.HEIGHTS = { 0, 40, 80, 120 }
-Sparkle.DEFAULT_HEIGHT = 80
+Sparkle.DEFAULT_HEIGHT = 40
 
 function Sparkle.Height()
     local height = type(ns.settings) == 'table' and ns.settings.herbSparkleHeight
@@ -268,6 +268,11 @@ local function createSparkle()
         out:SetFromAlpha(1); out:SetToAlpha(0); out:SetDuration(1.2); out:SetStartDelay((i - 1) * 0.3)
         drift:Play()
     end
+    -- The copy of the game's herb icon, drawn in the sparkle when it sits below the icon (the game icon cannot move).
+    frame.icon = frame:CreateTexture(nil, 'OVERLAY', nil, 7)
+    frame.icon:SetSize(32, 32)
+    frame.icon:SetPoint('CENTER', frame, 'CENTER', 0, 0)
+    frame.icon:Hide()
     local elapsed = 0
     frame:SetScript('OnUpdate', function(_, delta)
         elapsed = elapsed + (delta or 0)
@@ -278,7 +283,30 @@ local function createSparkle()
     return frame
 end
 
+-- The game icon made invisible while its copy sits in the sparkle; it is shown again whenever the sparkle leaves it.
+local hiddenIcon
+local function showGameIcon()
+    if hiddenIcon then pcall(hiddenIcon.SetAlpha, hiddenIcon, 1) end
+    hiddenIcon = nil
+end
+
+-- Copies the image and the grey (out of reach) state of the game icon; false when nothing could be read.
+local function copyIcon(copy, icon)
+    local ok, atlas = pcall(icon.GetAtlas, icon)
+    if ok and type(atlas) == 'string' and ns.IsPublic(atlas) then
+        copy:SetAtlas(atlas)
+    else
+        local read, texture = pcall(icon.GetTexture, icon)
+        if not read or texture == nil or not ns.IsPublic(texture) then return false end
+        copy:SetTexture(texture)
+    end
+    local grey, value = pcall(icon.IsDesaturated, icon)
+    copy:SetDesaturated(grey and ns.IsPublic(value) and value == true or false)
+    return true
+end
+
 function Sparkle.Hide()
+    showGameIcon()
     if Sparkle.sparkle then Sparkle.sparkle:Hide() end
 end
 
@@ -293,7 +321,17 @@ function Sparkle.Update()
     local anchor = type(icon) == 'table' and icon.IsShown and icon:IsShown() and icon or plate
     local frame = Sparkle.sparkle
     frame:ClearAllPoints()
-    if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, -Sparkle.Height()) then frame:Hide(); return end
+    if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, -Sparkle.Height()) then Sparkle.Hide(); return end
+    if anchor == icon and Sparkle.Height() > 0 and copyIcon(frame.icon, icon) then
+        if hiddenIcon ~= icon then
+            showGameIcon()
+            if pcall(icon.SetAlpha, icon, 0) then hiddenIcon = icon end
+        end
+        frame.icon:Show()
+    else
+        showGameIcon()
+        frame.icon:Hide()
+    end
     frame:Show()
 end
 

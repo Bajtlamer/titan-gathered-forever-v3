@@ -133,7 +133,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 - **Observed chances** come from complete loot samples: a gem from 3 of 20 complete mining sources is 15 % (3 / 20).
 - Action counters track Mining, Herbalism, Skinning, Fishing and Disenchanting. Value per hour appears after five measured minutes.
 - Herb and ore tooltips show the skill they need, in green when you have it and red when you do not.
-- **Herb sparkle** (with the Herbalism module): the herb in front of you, the one the interact key would gather, gets a gold sparkle so it stands out at night and in dark zones. While it is on, the game's own icon and label over the object stay on, with a 15-yard reach all around you; your own client settings come back when you switch it off (Options, Gathering spots, where Sparkle height also moves it lower, nearer the plant). One herb at a time: the game only labels the object it targets. With NodeIcons installed, NodeIcons keeps those client settings and the sparkle still shows.
+- **Herb sparkle** (with the Herbalism module): the herb in front of you, the one the interact key would gather, gets a gold sparkle so it stands out at night and in dark zones. While it is on, the game's own icon and label over the object stay on, with a 15-yard reach all around you; your own client settings come back when you switch it off (Options, Gathering spots, where Sparkle height also moves it lower, nearer the plant, with a copy of the herb icon in its middle). One herb at a time: the game only labels the object it targets. With NodeIcons installed, NodeIcons keeps those client settings and the sparkle still shows.
 
 ### Trainers and vendors
 

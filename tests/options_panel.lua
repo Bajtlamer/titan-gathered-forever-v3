@@ -176,7 +176,7 @@ test('the Gathering spots page switches the herb sparkle', function()
     eq(found, true)
     local height
     for _, row in ipairs(page.spec.rows(page)) do if row.kind == 'choice' and row.label == 'Sparkle height' then height = row end end
-    eq(height.get(), 80)
+    eq(height.get(), 40)
     local labels = {}
     for _, option in ipairs(height.options()) do labels[#labels + 1] = option.value .. '=' .. option.label end
     eq(table.concat(labels, ','), '0=On the icon,40=A bit lower,80=Lower,120=Lowest')
