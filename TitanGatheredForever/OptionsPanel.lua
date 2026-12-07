@@ -94,6 +94,15 @@ local function gatheringRows(rows)
             ns.HerbSparkle.Toggle()
         end)
         rows[#rows + 1] = note('Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.')
+        rows[#rows + 1] = choice('Sparkle height', function()
+            local labels = { [0] = 'On the icon', [40] = 'A bit lower', [80] = 'Lower', [120] = 'Lowest' }
+            local options = {}
+            for _, value in ipairs(ns.HerbSparkle.HEIGHTS) do options[#options + 1] = { value = value, label = labels[value] } end
+            return options
+        end, function() return ns.settings.herbSparkleHeight or 80 end, function(value)
+            ns.settings.herbSparkleHeight = value
+            ns.HerbSparkle.Update()
+        end)
     end
 end
 

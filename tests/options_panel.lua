@@ -56,7 +56,7 @@ ns = {
     },
     NpcSources = { Kinds = { 'Mining', 'Cooking' }, InstalledKinds = function(kinds) return kinds end, Label = function(kind) return kind end },
     UpdateGathering = count('gathering'), Reports = { Refresh = count('reports') },
-    HerbSparkle = { Toggle = count('sparkle') },
+    HerbSparkle = { Toggle = count('sparkle'), Update = count('sparkleUpdate'), HEIGHTS = { 0, 40, 80, 120 } },
     AuctionScan = { Status = function() return 'No scan yet.' end },
     MinimapButton = { Update = count('button') },
     NpcToggleAxes = function() ns.settings.npcAxisSwap = not ns.settings.npcAxisSwap end,
@@ -174,6 +174,14 @@ test('the Gathering spots page switches the herb sparkle', function()
         if row.kind == 'note' and row.text == 'Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.' then found = true end
     end
     eq(found, true)
+    local height
+    for _, row in ipairs(page.spec.rows(page)) do if row.kind == 'choice' and row.label == 'Sparkle height' then height = row end end
+    eq(height.get(), 80)
+    local labels = {}
+    for _, option in ipairs(height.options()) do labels[#labels + 1] = option.value .. '=' .. option.label end
+    eq(table.concat(labels, ','), '0=On the icon,40=A bit lower,80=Lower,120=Lowest')
+    height.set(120)
+    eq(ns.settings.herbSparkleHeight, 120); eq(calls.sparkleUpdate, 1)
 end)
 
 test('profession modules switch the catalogue like the menu', function()

@@ -414,6 +414,33 @@ test('the label of the soft target is found through its nameplate token, and for
     CreateFrame = nil
 end)
 
+-- The sparkle height.
+
+test('the sparkle sits lower by the chosen height, 80 by default', function()
+    local ns, H = sparkleWorld()
+    H.Update()
+    eq(H.sparkle.points[1].y, -80)
+    ns.settings.herbSparkleHeight = 0
+    H.Update()
+    eq(H.sparkle.points[1].y, 0)
+    ns.settings.herbSparkleHeight = 120
+    H.Update()
+    eq(H.sparkle.points[1].y, -120)
+    ns.settings.herbSparkleHeight = 55                     -- not a choice: the default
+    H.Update()
+    eq(H.sparkle.points[1].y, -80)
+    CreateFrame = nil
+end)
+
+test('the settings keep a valid sparkle height and drop others', function()
+    local ns = {}
+    assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = {} })).herbSparkleHeight, 80)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 40 } })).herbSparkleHeight, 40)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 0 } })).herbSparkleHeight, 0)
+    eq(select(2, ns.Settings.Initialize({ schema = 1, settings = { herbSparkleHeight = 7 } })).herbSparkleHeight, 80)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

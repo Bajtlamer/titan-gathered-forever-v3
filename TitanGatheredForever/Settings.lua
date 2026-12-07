@@ -42,6 +42,8 @@ function ns.Settings.Initialize(saved)
     end
     if type(settings.recordPvP) ~= 'boolean' then settings.recordPvP = true end
     if type(settings.herbSparkle) ~= 'boolean' then settings.herbSparkle = true end
+    if settings.herbSparkleHeight ~= 0 and settings.herbSparkleHeight ~= 40 and settings.herbSparkleHeight ~= 80
+        and settings.herbSparkleHeight ~= 120 then settings.herbSparkleHeight = 80 end
     if type(settings.herbSparkleSaved) ~= 'table' then settings.herbSparkleSaved = nil end
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end

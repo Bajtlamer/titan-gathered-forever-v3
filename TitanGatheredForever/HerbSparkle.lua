@@ -224,9 +224,17 @@ local GLOW = 'Interface\\GLUES\\MODELS\\UI_Draenei\\GenericGlow64'
 local STAR = 'Interface\\Cooldown\\star4'
 local GOLD = { 1, 0.82, 0.2 }
 local STARS = { { -24, -10 }, { 22, -16 }, { -14, 18 }, { 26, 12 }, { 2, -26 } }
--- Centred on the game icon: the client gives no position of the plant itself, and the gap between icon and plant
--- changes with distance and camera zoom, so the icon is what glows.
-Sparkle.OFFSET_Y = 0
+-- How far below the game icon the sparkle sits, in pixels (ns.settings.herbSparkleHeight). The client gives no
+-- position of the plant itself and the gap between icon and plant changes with distance and camera zoom, so the
+-- player picks the height that suits them.
+Sparkle.HEIGHTS = { 0, 40, 80, 120 }
+Sparkle.DEFAULT_HEIGHT = 80
+
+function Sparkle.Height()
+    local height = type(ns.settings) == 'table' and ns.settings.herbSparkleHeight
+    for _, value in ipairs(Sparkle.HEIGHTS) do if value == height then return value end end
+    return Sparkle.DEFAULT_HEIGHT
+end
 local CHECK_EVERY = 0.25      -- seconds between backstop checks while shown
 
 local function createSparkle()
@@ -285,7 +293,7 @@ function Sparkle.Update()
     local anchor = type(icon) == 'table' and icon.IsShown and icon:IsShown() and icon or plate
     local frame = Sparkle.sparkle
     frame:ClearAllPoints()
-    if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, Sparkle.OFFSET_Y) then frame:Hide(); return end
+    if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, -Sparkle.Height()) then frame:Hide(); return end
     frame:Show()
 end
 
