@@ -696,6 +696,76 @@ test('no hint with enemy nameplates on, skinning off, untrained or without the m
     end
 end)
 
+-- Other objects: every world object the interact key would use, off by default, with the game's own icon.
+
+local function objectWorld(texture, isObject)
+    local ns, H, p, icon = sparkleWorld()
+    world.names.softinteract = 'Mailbox'
+    icon.atlas = nil; icon.texture = texture
+    icon.GetAtlas = function() error('restricted') end
+    UnitIsGameObject = function(unit) return unit == 'softinteract' and isObject end
+    return ns, H, p, icon
+end
+
+test('other objects are off by default', function()
+    local _, H = objectWorld('Cursor Crosshair_Mail_64', true)
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    UnitIsGameObject, CreateFrame = nil, nil
+end)
+
+test('switched on, a mailbox sparkles with the game icon it shows', function()
+    local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
+    ns.settings.sparkleObjects = true
+    H.Update()
+    eq(H.sparkle:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_Mail_64')
+    UnitIsGameObject, CreateFrame = nil, nil
+end)
+
+test('the gear stands in when the game icon cannot be read or drawn', function()
+    local ns, H, _, icon = objectWorld(SECRET, true)
+    ns.settings.sparkleObjects = true
+    H.Update()
+    eq(H.sparkle.icon.texture, 'Interface\\Icons\\INV_Misc_Gear_01')
+    icon.texture = 'Cursor Crosshair_Unknown_64'
+    H.sparkle.icon.SetAtlas = function() return false end
+    H.sparkle.icon.texture = nil
+    H.Update()
+    eq(H.sparkle.icon.texture, 'Interface\\Icons\\INV_Misc_Gear_01')
+    UnitIsGameObject, CreateFrame = nil, nil
+end)
+
+test('characters are never other objects', function()
+    local ns, H = objectWorld('Cursor Crosshair_Speak_64', false)
+    ns.settings.sparkleObjects = true
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    UnitIsGameObject = nil
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('a herb without Herbalism stays unmarked even with other objects on', function()
+    local ns, H = sparkleWorld()
+    UnitIsGameObject = function() return true end
+    ns.NpcSources = { Skills = function() return { Skinning = 1 } end }
+    ns.settings.sparkleObjects = true
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    UnitIsGameObject, CreateFrame = nil, nil
+end)
+
+test('other objects work without any gathering module', function()
+    local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
+    ns.Catalog.modules = {}
+    eq(H.Enabled(), false)
+    ns.settings.sparkleObjects = true
+    eq(H.Enabled(), true)
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    UnitIsGameObject, CreateFrame = nil, nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

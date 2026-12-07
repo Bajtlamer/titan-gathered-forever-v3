@@ -12,6 +12,7 @@ Updated 2026-12-04. Versions up to 0.6.99 are published (released 2026-12-04) in
 
 ### Added
 
+- **Gathering sparkle: other objects, 0.6.110.** A new switch, Other objects (off by default), marks every world object the interact key would use: chests, mailboxes, quest objects and the like, never characters. The sparkle carries the game's own icon for that object, or a gear when it cannot be drawn. Herbs, ore and corpses keep their own rules.
 - **Skinning sparkle needs enemy nameplates, 0.6.109.** The game gives a corpse its label (which the sparkle hangs on) only while Enemy Unit Nameplate is on; NodeIcons has the same limit. The addon leaves that setting to you: a note under Skinnable corpses says so, and a chat line at login reminds you when the skinning sparkle is on and enemy nameplates are off.
 - **Gathering sparkle: skinnable corpses, 0.6.108.** A corpse you can skin gets the sparkle with the skinning icon, for characters with Skinning. It is recognised from the game's own icon over it (its texture names the action), which also marks herbs and ore veins whose names are not in the gathering list.
 - **Gathering sparkle: ore veins, 0.6.107.** The herb sparkle becomes the gathering sparkle and also marks the ore vein in front of you, with the mining icon in its middle. It marks only what your character can gather: herbs with Herbalism, ore with Mining. Options, Gathering spots has a switch per type (Herbs, Ore, Skinnable corpses) under the main switch. Skinnable corpses are recorded for a live check first and get the sparkle in a later version.
