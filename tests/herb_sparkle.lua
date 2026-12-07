@@ -464,11 +464,36 @@ test('below the icon the game icon is hidden and its copy sits in the sparkle', 
     CreateFrame = nil
 end)
 
-test('a game icon given as a texture is copied as a texture', function()
+test('the copy is always the herb gathering icon, with a herb texture when the atlas is missing', function()
     local _, H, _, icon = sparkleWorld()
-    icon.atlas = nil; icon.texture = 'Interface\\Icons\\Herb'
+    icon.atlas = 'something_else'; icon.texture = 1234
     H.Update()
-    eq(H.sparkle.icon.texture, 'Interface\\Icons\\Herb')
+    eq(H.sparkle.icon.atlas, 'Cursor_GatherHerbs_64')
+    CreateFrame = nil
+    local _, H2 = sparkleWorld()
+    local plain = widget('Texture')
+    plain.SetAtlas = function() return false end
+    local made = 0
+    CreateFrame = function(kind)
+        local w = widget(kind)
+        w.CreateTexture = function()
+            made = made + 1
+            if made == 7 then return plain end            -- glow, five stars, then the icon copy
+            return widget('Texture')
+        end
+        return w
+    end
+    H2.Update()
+    eq(plain.texture, 'Interface\\Icons\\INV_Misc_Flower_02')
+    CreateFrame = nil
+end)
+
+test('what the game icon reports is kept for the live check', function()
+    local ns, H, _, icon = sparkleWorld()
+    icon.atlas = 'Cursor_GatherHerbs_64'; icon.texture = 5678
+    H.Update()
+    local seen = ns.db.herbSparkleIcon
+    eq(seen.atlas, 'Cursor_GatherHerbs_64'); eq(seen.texture, 5678); eq(seen.copied, 'atlas')
     CreateFrame = nil
 end)
 

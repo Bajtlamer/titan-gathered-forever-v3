@@ -290,18 +290,31 @@ local function showGameIcon()
     hiddenIcon = nil
 end
 
--- Copies the image and the grey (out of reach) state of the game icon; false when nothing could be read.
+-- The copy is always the herb gathering icon (copying the game icon's image drew nothing live in 0.6.105); a herb
+-- item icon stands in when the atlas is missing. The grey (out of reach) state of the game icon is copied.
+local HERB_ATLAS = 'Cursor_GatherHerbs_64'
+local HERB_TEXTURE = 'Interface\\Icons\\INV_Misc_Flower_02'
+
+-- What the game icon reports, kept in TitanGatheredForeverDB.herbSparkleIcon for the live check.
+local function public(value)
+    if not ns.IsPublic(value) then return 'secret' end
+    if type(value) == 'string' or type(value) == 'number' or type(value) == 'boolean' then return value end
+    return value ~= nil and type(value) or nil
+end
+
 local function copyIcon(copy, icon)
-    local ok, atlas = pcall(icon.GetAtlas, icon)
-    if ok and type(atlas) == 'string' and ns.IsPublic(atlas) then
-        copy:SetAtlas(atlas)
-    else
-        local read, texture = pcall(icon.GetTexture, icon)
-        if not read or texture == nil or not ns.IsPublic(texture) then return false end
-        copy:SetTexture(texture)
-    end
+    local readAtlas, atlas = pcall(icon.GetAtlas, icon)
+    local readTexture, texture = pcall(icon.GetTexture, icon)
+    local set, result = pcall(copy.SetAtlas, copy, HERB_ATLAS)
+    local copied = 'atlas'
+    if not set or result == false then copy:SetTexture(HERB_TEXTURE); copied = 'texture' end
     local grey, value = pcall(icon.IsDesaturated, icon)
     copy:SetDesaturated(grey and ns.IsPublic(value) and value == true or false)
+    if type(ns.db) == 'table' then
+        local seen = { atlas = readAtlas and public(atlas) or 'error', texture = readTexture and public(texture) or 'error',
+            copied = copied }
+        pcall(function() ns.db.herbSparkleIcon = seen end)
+    end
     return true
 end
 
