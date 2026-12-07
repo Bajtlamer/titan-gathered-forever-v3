@@ -71,3 +71,10 @@ Sparkle size, offsets and animation timing; the exact poll interval; tests in `t
 - Owner decision after comparing with NodeIcons: keep our own feature, the sparkle look, herbs only (option 2). When NodeIcons is loaded it owns the client settings and ours leaves them alone; the sparkle still shows.
 
 Settings the feature keeps while on: `SoftTargetInteract = 3`, `SoftTargetInteractRange = 15`, `SoftTargetInteractArc = 2` (all around the player), `SoftTargetNameplateInteract = 1`, `SoftTargetIconInteract = 1`, `SoftTargetIconGameObject = 1`, `SoftTargetLowPriorityIcons = 1`. They are re-applied when the client changes them (`CVAR_UPDATE`), so a graphics preset cannot switch them off.
+
+## Live result (2026-12-07, 0.6.101 to 0.6.106)
+
+- 0.6.101: the label frame is a restricted region; measuring it (GetTop) raised an error. 0.6.102 anchors without measuring and finds the label by its nameplateN token too.
+- 0.6.103: the action button border drew a square; a round glow (GenericGlow64) replaced it.
+- 0.6.104 to 0.6.106: on the owner's request the sparkle sits below the icon (Sparkle height: On the icon, A bit lower 40 px default, Lower, Lowest), and the game icon is hidden with a copy in the sparkle. Copying the game icon's image drew nothing, so the copy is the fixed herb gathering atlas.
+- Owner check 0.6.106: works ("excellent"); the herb icon with the round glow and five stars sits just above the plant. The saved originals in the SavedVariables match the client values before the feature.
