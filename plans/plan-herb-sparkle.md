@@ -1,6 +1,6 @@
 # Herb sparkle: design
 
-Status: design, awaiting owner approval (2026-12-07).
+Status: approved by the owner 2026-12-07; live check done, approach 2 confirmed (see Live check).
 
 ## Intent
 
@@ -62,3 +62,12 @@ The answers settle the anchoring and the range choice before the real build.
 ## Left to the builder
 
 Sparkle size, offsets and animation timing; the exact poll interval; tests in `tests/` with the style stub; README, `release-notes/ref-unreleased.md`, a patch version bump and live installation per AGENTS.md.
+
+## Live check (2026-12-07, 0.6.100)
+
+- `PLAYER_SOFT_INTERACT_CHANGED` fires when the soft target changes; Mageroyal was recognised as a herb from the gathering seed.
+- No label frame for `softinteract`: the owner's client had `SoftTargetNameplateInteract = 0`, `SoftTargetIconGameObject = 0` (`SoftTargetIconInteract = 1`, `SoftTargetInteract = 3`, range 10, arc 0).
+- Prior art settles the frame question: NodeIcons (https://github.com/Ironship/NodeIcons, GPLv3, supports Forever 1.60.1) turns `SoftTargetNameplateInteract` on and anchors its own icon to `C_NamePlate.GetNamePlateForUnit('softinteract')` (`plate.UnitFrame.SoftTargetFrame.Icon` when shown). It also marks one node at a time. We reuse the facts (setting names and values), not its code.
+- Owner decision after comparing with NodeIcons: keep our own feature, the sparkle look, herbs only (option 2). When NodeIcons is loaded it owns the client settings and ours leaves them alone; the sparkle still shows.
+
+Settings the feature keeps while on: `SoftTargetInteract = 3`, `SoftTargetInteractRange = 15`, `SoftTargetInteractArc = 2` (all around the player), `SoftTargetNameplateInteract = 1`, `SoftTargetIconInteract = 1`, `SoftTargetIconGameObject = 1`, `SoftTargetLowPriorityIcons = 1`. They are re-applied when the client changes them (`CVAR_UPDATE`), so a graphics preset cannot switch them off.

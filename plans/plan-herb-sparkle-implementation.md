@@ -70,7 +70,8 @@ Records what the client does when the soft target changes, so Tasks 3 and 4 are 
 - Consumes: `GatherTooltip.Names()` -> `{ [nodeName] = { skill, kind } }`.
 - Produces: `HerbSparkle.IsHerb(name) -> boolean` (false when the Herbs module is not registered, name not public, or kind not `'Herbs'`); `HerbSparkle.Enabled() -> boolean` (`ns.settings.herbSparkle ~= false` and the Herbs module registered); `HerbSparkle.ApplySettings()`; `HerbSparkle.RestoreSettings()`.
 - Settings: `ns.settings.herbSparkle` (boolean, default `true`); `ns.settings.herbSparkleSaved` (table name -> original string value, kept only while the addon has changed something).
-- Wanted values: `SoftTargetInteract = '3'`, `SoftTargetIconGameObject = '1'`, `SoftTargetIconInteract = '1'`, `SoftTargetNameplateInteract = '1'`, plus `SoftTargetInteractRange` only if Task 1 recorded that the client accepts a larger value (record the chosen value in the spec).
+- Wanted values (live check section of the spec): `SoftTargetInteract = '3'`, `SoftTargetInteractRange = '15'`, `SoftTargetInteractArc = '2'`, `SoftTargetNameplateInteract = '1'`, `SoftTargetIconInteract = '1'`, `SoftTargetIconGameObject = '1'`, `SoftTargetLowPriorityIcons = '1'`.
+- When NodeIcons is loaded (`C_AddOns.IsAddOnLoaded('NodeIcons')`, or the global `IsAddOnLoaded`), `ApplySettings` changes nothing. `CVAR_UPDATE` for a managed name re-applies while enabled. `Initialize` restores saved originals when the feature is not enabled (for example the Herbalism module was removed).
 
 - [ ] **Step 1: Write the failing tests:**
   - `IsHerb is false without the Herbs module` and `true for Briarthorn with it`.
@@ -78,6 +79,9 @@ Records what the client does when the soft target changes, so Tasks 3 and 4 are 
   - `a value already wanted is not saved or set`: `SoftTargetInteract='3'` gives no `SetCVar` call and no saved entry.
   - `restore puts originals back and clears the saved table`.
   - `in combat apply and restore wait for PLAYER_REGEN_ENABLED`: `InCombatLockdown` true gives no `SetCVar`; firing the regen handler applies.
+  - `NodeIcons loaded: no setting is touched`.
+  - `a changed setting is put back on CVAR_UPDATE`.
+  - `initialize restores leftovers when the feature is not enabled`.
 - [ ] **Step 2:** Run `luajit tests/herb_sparkle.lua`. Expected: new tests FAIL.
 - [ ] **Step 3:** Implement. `Initialize` calls `ApplySettings()` when `Enabled()`; register `PLAYER_REGEN_ENABLED` for the deferred call. Add the `herbSparkle` default to `Settings.Initialize`.
 - [ ] **Step 4:** Run the test file and `python3 tools/check.py`. Expected: PASS.
@@ -98,7 +102,7 @@ Records what the client does when the soft target changes, so Tasks 3 and 4 are 
   - `switching to a mailbox hides it` and `NAME_PLATE_UNIT_REMOVED for softinteract hides it`.
   - `disabled or no Herbs module never shows it`.
 - [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3:** Implement. One frame, created lazily: a glow texture `Interface\Buttons\UI-ActionButton-Border` (blend `ADD`, gold vertex color 1, 0.82, 0.2) and four star textures `Interface\Cooldown\star4` (blend `ADD`), anchored at the plate's `BOTTOM` with an offset placing it under the label, near the plant. Animation group: glow alpha pulse 0.4 to 1 over 1.2 s, looping; stars drift upward 12 px with fade, staggered 0.3 s. Event handlers from Task 1 call `Update()` after `Record()`. Size and offsets are the builder's call, then tuned live.
+- [ ] **Step 3:** Implement. One frame, created lazily: a glow texture `Interface\Buttons\UI-ActionButton-Border` (blend `ADD`, gold vertex color 1, 0.82, 0.2) and four star textures `Interface\Cooldown\star4` (blend `ADD`), anchored to `plate.UnitFrame.SoftTargetFrame.Icon` when it is shown, else to the plate, with a downward offset placing it under the icon, near the plant. Animation group: glow alpha pulse 0.4 to 1 over 1.2 s, looping; stars drift upward 12 px with fade, staggered 0.3 s. Event handlers from Task 1 call `Update()` after `Record()`. Size and offsets are the builder's call, then tuned live.
 - [ ] **Step 4:** Run the test file and `python3 tools/check.py`. Expected: PASS.
 - [ ] **Step 5:** Commit `Sparkle on the soft-targeted herb`.
 
