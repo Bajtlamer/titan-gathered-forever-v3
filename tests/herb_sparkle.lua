@@ -533,6 +533,81 @@ test('the 80 saved by 0.6.104 as its default becomes 40 once, a later choice of 
     eq(settings.herbSparkleHeight, 80)
 end)
 
+-- Gathering sparkle: ore now, skinning evidence.
+
+local function oreWorld(skills)
+    local ns, H, p, icon = sparkleWorld()
+    ns.Catalog.modules.Mining = {}
+    ns.NpcSources = { Skills = function() return skills end }
+    world.names.softinteract = 'Copper Vein'
+    return ns, H, p, icon
+end
+
+test('a Copper Vein sparkles with the mining icon for a miner', function()
+    local _, H = oreWorld({ Mining = 50 })
+    H.Update()
+    eq(H.sparkle:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_Mine_64')
+    eq(H.Kind('Copper Vein'), 'Mining'); eq(H.Kind('Briarthorn'), 'Herbs'); eq(H.Kind('Mailbox'), nil)
+    CreateFrame = nil
+end)
+
+test('no Mining skill, no sparkle on ore, herbs still sparkle', function()
+    local _, H, _, icon = oreWorld({ Herbs = 10 })
+    H.Update()
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true); eq(icon.alpha, 1)
+    world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(H.sparkle:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_GatherHerbs_64')
+    CreateFrame = nil
+end)
+
+test('unreadable professions mark every switched-on type', function()
+    local _, H = oreWorld(nil)
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    CreateFrame = nil
+end)
+
+test('a type switched off hides its sparkle at once and brings the game icon back', function()
+    local ns, H, _, icon = oreWorld({ Mining = 50, Herbs = 1 })
+    H.Update(); eq(icon.alpha, 0)
+    ns.settings.sparkleMining = false
+    H.Update()
+    eq(H.sparkle:IsShown(), false); eq(icon.alpha, 1)
+    world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    eq(H.Marks('Mining'), false); eq(H.Marks('Herbs'), true)
+    CreateFrame = nil
+end)
+
+test('without the Mining module ore never sparkles, and the feature runs with any one module', function()
+    local ns, H = oreWorld({ Mining = 50 })
+    ns.Catalog.modules.Mining = nil
+    H.Update(); eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    ns.Catalog.modules = { Mining = {} }
+    eq(H.Enabled(), true)
+    H.Update(); eq(H.sparkle:IsShown(), true)
+    ns.Catalog.modules = {}
+    eq(H.Enabled(), false)
+    CreateFrame = nil
+end)
+
+test('a dead creature soft target is logged with its tooltip lines and icon, a living one is not', function()
+    local ns, H, _, icon = sparkleWorld()
+    icon.atlas = 'Cursor_Skin_64'
+    world.names.softinteract = 'Gray Wolf'
+    local dead = false
+    UnitIsDead = function(unit) return unit == 'softinteract' and dead end
+    C_TooltipInfo = { GetUnit = function() return { lines = { { leftText = 'Gray Wolf' }, { leftText = 'Skinnable' } } } end }
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    eq(ns.db.herbSparkleCorpse, nil)
+    dead = true
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    local entry = ns.db.herbSparkleCorpse[1]
+    eq(entry.name, 'Gray Wolf'); eq(entry.dead, true); eq(entry.lines[2], 'Skinnable'); eq(entry.atlas, 'Cursor_Skin_64')
+    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
+    UnitIsDead, C_TooltipInfo = nil, nil
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

@@ -41,7 +41,7 @@ ns = {
     Map = { Update = count('map') }, Minimap = { Update = count('minimap') },
     Transport = { Update = count('transport') }, FlightPaths = { Update = count('flights') },
     Titan = { SORTS = { { id = 'id', label = 'Item ID' }, { id = 'name', label = 'Name' } }, Refresh = count('titan') },
-    Catalog = { Rebuild = count('catalog'), Modules = function()
+    Catalog = { modules = { Herbs = {}, Mining = {}, Skinning = {} }, Rebuild = count('catalog'), Modules = function()
         return { { id = 'Mining', label = 'Mining', kind = 'profession' }, { id = 'Auction', label = 'Auction items', kind = 'other' } }
     end },
     Professions = { Rows = function() return { { kind = 'Mining', rank = 75, maxRank = 150 } } end },
@@ -165,13 +165,13 @@ test('the Gathering spots page switches the herb sparkle', function()
     local page = Options.pages.gathering
     ns.settings.herbSparkle = nil
     page.frame:Show()
-    local box = checkFor(page, 'Herb sparkle: mark the herb in front of you, in the dark too')
+    local box = checkFor(page, 'Gathering sparkle: mark the herb, ore or corpse in front of you, in the dark too')
     eq(box:GetChecked(), true)
     click(box)
     eq(ns.settings.herbSparkle, false); eq(calls.sparkle, 1)
     local found = false
     for _, row in ipairs(page.spec.rows(page)) do
-        if row.kind == 'note' and row.text == 'Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.' then found = true end
+        if row.kind == 'note' and row.text == 'Marks one at a time: what the game would gather if you pressed the interact key, only for professions your character has.' then found = true end
     end
     eq(found, true)
     local height
@@ -182,6 +182,11 @@ test('the Gathering spots page switches the herb sparkle', function()
     eq(table.concat(labels, ','), '0=On the icon,40=A bit lower,80=Lower,120=Lowest')
     height.set(120)
     eq(ns.settings.herbSparkleHeight, 120); eq(calls.sparkleUpdate, 1)
+    click(checkFor(page, 'Ore'))
+    eq(ns.settings.sparkleMining, false); eq(calls.sparkleUpdate, 2)
+    click(checkFor(page, 'Skinnable corpses'))
+    eq(ns.settings.sparkleSkinning, false)
+    eq(checkFor(page, 'Herbs'):GetChecked(), true)
 end)
 
 test('profession modules switch the catalogue like the menu', function()

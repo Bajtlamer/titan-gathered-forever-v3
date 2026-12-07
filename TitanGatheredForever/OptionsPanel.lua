@@ -89,11 +89,17 @@ local function gatheringRows(rows)
         else rows[#rows + 1] = tableSwitch(category.label .. ' spots', 'mapProfessions', kind, function() ns.UpdateGathering() end) end
     end
     if ns.HerbSparkle then
-        rows[#rows + 1] = header('Herb sparkle')
-        rows[#rows + 1] = onUnlessOff('Herb sparkle: mark the herb in front of you, in the dark too', 'herbSparkle', function()
+        rows[#rows + 1] = header('Gathering sparkle')
+        rows[#rows + 1] = onUnlessOff('Gathering sparkle: mark the herb, ore or corpse in front of you, in the dark too', 'herbSparkle', function()
             ns.HerbSparkle.Toggle()
         end)
-        rows[#rows + 1] = note('Marks one herb at a time: the one the game would gather if you pressed the interact key. Needs the Herbalism module.')
+        rows[#rows + 1] = note('Marks one at a time: what the game would gather if you pressed the interact key, only for professions your character has.')
+        local modules = ns.Catalog and ns.Catalog.modules or {}
+        for _, kind in ipairs({ { 'Herbs', 'Herbs' }, { 'Mining', 'Ore' }, { 'Skinning', 'Skinnable corpses' } }) do
+            if modules[kind[1]] then
+                rows[#rows + 1] = onUnlessOff(kind[2], 'sparkle' .. kind[1], function() ns.HerbSparkle.Update() end)
+            end
+        end
         rows[#rows + 1] = choice('Sparkle height', function()
             local labels = { [0] = 'On the icon', [40] = 'A bit lower', [80] = 'Lower', [120] = 'Lowest' }
             local options = {}

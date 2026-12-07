@@ -1,6 +1,6 @@
 local _, ns = ...
--- The herb sparkle marks the herb the client soft-targets (the one the interact key would gather), so it can be seen
--- in dark zones. The client shows a label over that object (icon, name, "Herbalism 70"); the sparkle hangs on it.
+-- The gathering sparkle (first the herb sparkle) marks the herb or ore vein the client soft-targets (the one the
+-- interact key would gather), so it can be seen in dark zones; only for professions the character has. The client shows a label over that object (icon, name, "Herbalism 70"); the sparkle hangs on it.
 -- While on, the client settings that make that label are kept on (the player's own values are saved and put back when
 -- it is turned off); when NodeIcons is loaded it owns those settings and they are left alone.
 -- The live check records what the client does when the soft target changes (the last ten
@@ -33,6 +33,23 @@ local function nameOf(unit)
     -- A secret value is never compared or indexed: IsPublic is asked first.
     if not ns.IsPublic(name) then return 'secret' end
     return type(name) == 'string' and name or nil
+end
+
+-- The gathering types the sparkle marks, each with the icon drawn in its middle: an atlas of the game and an item icon
+-- for when the atlas is missing. Skinning is recognised once the live check shows how a skinnable corpse is reported.
+Sparkle.KINDS = { 'Herbs', 'Mining', 'Skinning' }
+local ICONS = {
+    Herbs = { 'Cursor_GatherHerbs_64', 'Interface\\Icons\\INV_Misc_Flower_02' },
+    Mining = { 'Cursor_Mine_64', 'Interface\\Icons\\INV_Ore_Copper_01' },
+    Skinning = { 'Cursor_Skin_64', 'Interface\\Icons\\INV_Misc_Pelt_Wolf_01' },
+}
+
+-- The seed kind of a node name ('Herbs' or 'Mining'), nil for anything else.
+local function kindOf(name)
+    if type(name) ~= 'string' or name == 'secret' or not (ns.GatherTooltip and ns.GatherTooltip.Names) then return nil end
+    local node = ns.GatherTooltip.Names()[name]
+    local kind = node and node[2]
+    return (kind == 'Herbs' or kind == 'Mining') and kind or nil
 end
 
 local function isHerb(name)
@@ -119,15 +136,40 @@ function Sparkle.Report()
     ns.Print(table.concat(parts))
 end
 
-local function herbsModule() return ns.Catalog and ns.Catalog.modules and ns.Catalog.modules.Herbs ~= nil or false end
+local function hasModule(kind) return ns.Catalog and ns.Catalog.modules and ns.Catalog.modules[kind] ~= nil or false end
+local function herbsModule() return hasModule('Herbs') end
 
 function Sparkle.IsHerb(name)
     if name == nil or not ns.IsPublic(name) or not herbsModule() then return false end
     return isHerb(name)
 end
 
+function Sparkle.Kind(name)
+    if name == nil or not ns.IsPublic(name) then return nil end
+    return kindOf(name)
+end
+
+-- The character has the profession; when the professions cannot be read the type counts as known, so the marker
+-- does not vanish on an unreadable state.
+local function trained(kind)
+    local skills = ns.NpcSources and ns.NpcSources.Skills and ns.NpcSources.Skills()
+    if type(skills) ~= 'table' then return true end
+    return skills[kind] ~= nil
+end
+
+-- A type is marked when its module is loaded, its switch is on (sparkleHerbs, sparkleMining, sparkleSkinning) and the
+-- character has the profession.
+function Sparkle.Marks(kind)
+    if not ICONS[kind] or not hasModule(kind) or type(ns.settings) ~= 'table' then return false end
+    if ns.settings['sparkle' .. kind] == false then return false end
+    return trained(kind)
+end
+
+-- The master switch (key herbSparkle, kept from the herb sparkle) with at least one gathering module loaded.
 function Sparkle.Enabled()
-    return type(ns.settings) == 'table' and ns.settings.herbSparkle ~= false and herbsModule()
+    if type(ns.settings) ~= 'table' or ns.settings.herbSparkle == false then return false end
+    for _, kind in ipairs(Sparkle.KINDS) do if hasModule(kind) then return true end end
+    return false
 end
 
 local function nodeIconsLoaded()
@@ -207,8 +249,9 @@ function Sparkle.OnEvent(event, arg)
         end
         return
     end
-    -- The live check log must never stop the sparkle.
+    -- The live check logs must never stop the sparkle.
     pcall(Sparkle.Record, event, arg)
+    if event == 'PLAYER_SOFT_INTERACT_CHANGED' then pcall(Sparkle.RecordCorpse) end
     if event == 'NAME_PLATE_UNIT_ADDED' and type(arg) == 'string' then plates[arg] = true end
     if event == 'NAME_PLATE_UNIT_REMOVED' then
         local soft = arg == SOFT or (arg and Sparkle.IsSoftTarget(arg))
@@ -290,10 +333,8 @@ local function showGameIcon()
     hiddenIcon = nil
 end
 
--- The copy is always the herb gathering icon (copying the game icon's image drew nothing live in 0.6.105); a herb
--- item icon stands in when the atlas is missing. The grey (out of reach) state of the game icon is copied.
-local HERB_ATLAS = 'Cursor_GatherHerbs_64'
-local HERB_TEXTURE = 'Interface\\Icons\\INV_Misc_Flower_02'
+-- The copy is the gathering icon of its type (copying the game icon's image drew nothing live in 0.6.105); an item
+-- icon stands in when the atlas is missing. The grey (out of reach) state of the game icon is copied.
 
 -- What the game icon reports, kept in TitanGatheredForeverDB.herbSparkleIcon for the live check.
 local function public(value)
@@ -302,20 +343,56 @@ local function public(value)
     return value ~= nil and type(value) or nil
 end
 
-local function copyIcon(copy, icon)
+local function copyIcon(copy, icon, kind)
     local readAtlas, atlas = pcall(icon.GetAtlas, icon)
     local readTexture, texture = pcall(icon.GetTexture, icon)
-    local set, result = pcall(copy.SetAtlas, copy, HERB_ATLAS)
+    local image = ICONS[kind] or ICONS.Herbs
+    local set, result = pcall(copy.SetAtlas, copy, image[1])
     local copied = 'atlas'
-    if not set or result == false then copy:SetTexture(HERB_TEXTURE); copied = 'texture' end
+    if not set or result == false then copy:SetTexture(image[2]); copied = 'texture' end
     local grey, value = pcall(icon.IsDesaturated, icon)
     copy:SetDesaturated(grey and ns.IsPublic(value) and value == true or false)
     if type(ns.db) == 'table' then
         local seen = { atlas = readAtlas and public(atlas) or 'error', texture = readTexture and public(texture) or 'error',
-            copied = copied }
+            copied = copied, kind = kind }
         pcall(function() ns.db.herbSparkleIcon = seen end)
     end
     return true
+end
+
+-- The live check for skinning: a dead creature soft target is logged (the last five in
+-- TitanGatheredForeverDB.herbSparkleCorpse) with its tooltip lines and the game icon over it.
+local function iconOf(plate)
+    local unitFrame = plate and plate.UnitFrame
+    local target = type(unitFrame) == 'table' and unitFrame.SoftTargetFrame or nil
+    local icon = type(target) == 'table' and target.Icon or nil
+    return type(icon) == 'table' and icon or nil
+end
+
+function Sparkle.RecordCorpse()
+    if type(ns.db) ~= 'table' or not UnitIsDead then return end
+    local dead = UnitIsDead(SOFT)
+    if not ns.IsPublic(dead) or dead ~= true then return end
+    local entry = { at = time and time() or 0, name = nameOf(SOFT), dead = true, lines = {} }
+    local data = C_TooltipInfo and C_TooltipInfo.GetUnit and C_TooltipInfo.GetUnit(SOFT)
+    local lines = type(data) == 'table' and ns.IsPublic(data) and data.lines
+    if type(lines) == 'table' then
+        for i = 1, math.min(#lines, 8) do
+            local text = type(lines[i]) == 'table' and lines[i].leftText
+            entry.lines[i] = public(text) or ''
+        end
+    end
+    local icon = iconOf(softPlate())
+    if icon then
+        local readAtlas, atlas = pcall(icon.GetAtlas, icon)
+        local readTexture, texture = pcall(icon.GetTexture, icon)
+        entry.atlas = readAtlas and public(atlas) or 'error'
+        entry.texture = readTexture and public(texture) or 'error'
+    end
+    ns.db.herbSparkleCorpse = ns.db.herbSparkleCorpse or {}
+    local list = ns.db.herbSparkleCorpse
+    list[#list + 1] = entry
+    while #list > 5 do table.remove(list, 1) end
 end
 
 function Sparkle.Hide()
@@ -323,19 +400,18 @@ function Sparkle.Hide()
     if Sparkle.sparkle then Sparkle.sparkle:Hide() end
 end
 
--- Shows the sparkle on the soft target when it is a herb with a label frame, hides it otherwise.
+-- Shows the sparkle on the soft target when it is a marked gathering type with a label frame, hides it otherwise.
 function Sparkle.Update()
-    local plate = Sparkle.Enabled() and Sparkle.IsHerb(nameOf(SOFT)) and softPlate() or nil
+    local kind = Sparkle.Enabled() and Sparkle.Kind(nameOf(SOFT)) or nil
+    local plate = kind and Sparkle.Marks(kind) and softPlate() or nil
     if not plate or not CreateFrame then Sparkle.Hide(); return end
     Sparkle.sparkle = Sparkle.sparkle or createSparkle()
-    local unitFrame = plate.UnitFrame
-    local target = type(unitFrame) == 'table' and unitFrame.SoftTargetFrame or nil
-    local icon = type(target) == 'table' and target.Icon or nil
-    local anchor = type(icon) == 'table' and icon.IsShown and icon:IsShown() and icon or plate
+    local icon = iconOf(plate)
+    local anchor = icon and icon.IsShown and icon:IsShown() and icon or plate
     local frame = Sparkle.sparkle
     frame:ClearAllPoints()
     if not pcall(frame.SetPoint, frame, 'CENTER', anchor, 'CENTER', 0, -Sparkle.Height()) then Sparkle.Hide(); return end
-    if anchor == icon and Sparkle.Height() > 0 and copyIcon(frame.icon, icon) then
+    if anchor == icon and Sparkle.Height() > 0 and copyIcon(frame.icon, icon, kind) then
         if hiddenIcon ~= icon then
             showGameIcon()
             if pcall(icon.SetAlpha, icon, 0) then hiddenIcon = icon end
