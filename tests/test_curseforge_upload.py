@@ -57,5 +57,10 @@ class UploadMetadataTests(unittest.TestCase):
                          {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'}]})
 
 
+    def test_token_and_ledger_live_in_the_repository_curseforge_folder(self):
+        self.assertEqual(upload.ENV, upload.ROOT / 'curseforge' / '.env')
+        self.assertEqual(upload.LEDGER, upload.ROOT / 'curseforge' / 'ref-uploaded-files.json')
+
+
 if __name__ == '__main__':
     unittest.main()
