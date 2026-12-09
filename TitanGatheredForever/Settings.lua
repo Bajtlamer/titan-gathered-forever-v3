@@ -17,6 +17,12 @@ function ns.Settings.Initialize(saved)
         or settings.minimapButtonAngle == math.huge or settings.minimapButtonAngle == -math.huge then
         settings.minimapButtonAngle = 205
     end
+    -- The own minimap button of the Discovery module: shown unless switched off, at its own angle next to the main one.
+    if type(settings.showDiscoveryButton) ~= 'boolean' then settings.showDiscoveryButton = true end
+    if type(settings.discoveryButtonAngle) ~= 'number' or settings.discoveryButtonAngle ~= settings.discoveryButtonAngle
+        or settings.discoveryButtonAngle == math.huge or settings.discoveryButtonAngle == -math.huge then
+        settings.discoveryButtonAngle = 235
+    end
     if type(settings.flightPoints) ~= 'boolean' then settings.flightPoints = true end
     if type(settings.transportRoutes) ~= 'boolean' then settings.transportRoutes = true end
     if settings.transportPattern ~= 'dashed' and settings.transportPattern ~= 'solid' and settings.transportPattern ~= 'dotted' then

@@ -369,6 +369,10 @@ test('the window of the collected data is in the menu of the add-on (the minimap
     local extensions = {}
     local ns = load({ raw = true })
     _G.TitanGatheredForeverV3.Titan = { AddMenuExtension = function(fn) extensions[#extensions + 1] = fn end }
+    _G.TitanGatheredForeverV3.Style = { green = 'ff20ff20', Text = function(color, text) return '|c' .. color .. text .. '|r' end,
+        Icon = function(texture) return '|T' .. texture .. '|t ' end }
+    local extra
+    _G.TitanGatheredForeverV3.MinimapButton = { AddExtra = function(spec) extra = spec; return true end }
     ns.Main.Start()
     frames[1].OnEvent(frames[1], 'ADDON_LOADED', FOLDER)
     frames[1].OnEvent(frames[1], 'PLAYER_LOGIN')
@@ -376,9 +380,20 @@ test('the window of the collected data is in the menu of the add-on (the minimap
     local buttons = {}
     extensions[1]({ CreateButton = function(_, label, fn) buttons[#buttons + 1] = { label, fn } end })
     eq(#buttons, 1); has(buttons[1][1], 'Discovery')
+    has(buttons[1][1], '|cff20ff20'); has(buttons[1][1], 'TitanGatheredForever_Discovery')    -- green, with the module icon
     local toggled = 0
     ns.Window.Toggle = function() toggled = toggled + 1 end
     buttons[1][2](); eq(toggled, 1)
+    -- its own minimap button opens the same window; the core keeps the switch and the angle
+    assert(extra, 'no minimap button registered')
+    eq(extra.showKey, 'showDiscoveryButton'); eq(extra.angleKey, 'discoveryButtonAngle')
+    has(extra.texture, 'TitanGatheredForever_Discovery')
+    extra.onClick(); eq(toggled, 2)
+    local tip = {}
+    extra.tooltip({ AddLine = function(_, text) tip[#tip + 1] = text end,
+        AddDoubleLine = function(_, left, right) tip[#tip + 1] = left .. right end })
+    has(tip[1], 'Discovery')
+    _G.TitanGatheredForeverV3.Style, _G.TitanGatheredForeverV3.MinimapButton = nil, nil
 end)
 
 test('a newer saved schema is reported at login and blocks collection', function()

@@ -229,6 +229,47 @@ test('nothing is created without a minimap', function()
     ns.MinimapButton.Update()
 end)
 
+test('a module adds its own button with its own switch, angle, click and tooltip', function()
+    local ns, lines = env({ showMinimapButton = true, minimapButtonAngle = 205, showDiscoveryButton = true, discoveryButtonAngle = 235 })
+    local opened = 0
+    local spec = { id = 'Discovery', label = 'Discovery', frameName = 'TGFDButton', texture = 'discovery-icon',
+        showKey = 'showDiscoveryButton', angleKey = 'discoveryButtonAngle', defaultAngle = 235,
+        onClick = function() opened = opened + 1 end, tooltip = function(tip) tip:AddLine('Discovery state') end }
+    -- registered before the core attaches: created together with the main button
+    eq(ns.MinimapButton.AddExtra(spec), true)
+    eq(spec.button, nil)
+    ns.MinimapButton.Attach()
+    local button = assert(spec.button, 'extra button not created')
+    eq(button.name, 'TGFDButton'); eq(button.textures[2].path, 'discovery-icon')
+    near(button.point[4], math.cos(math.rad(235)) * 92); near(button.point[5], math.sin(math.rad(235)) * 92)
+    button.scripts.OnClick(button, 'LeftButton'); eq(opened, 1); eq(ns.calls.browser, 0)
+    button.scripts.OnClick(button, 'RightButton'); eq(ns.calls.menuOwner, button)
+    button.scripts.OnEnter(button)
+    eq(lines[1], 'Discovery state'); assert(lines[2]:find('Right click'), 'right click hint missing')
+    -- dragging saves its own angle and leaves the main button alone
+    button.scripts.OnDragStart(button)
+    cursor.x, cursor.y = 500, 800
+    button.scripts.OnUpdate(button)
+    near(ns.settings.discoveryButtonAngle, 90); eq(ns.settings.minimapButtonAngle, 205)
+    near(button.point[4], 0); near(button.point[5], 92)
+    button.scripts.OnDragStop(button); cursor.x, cursor.y = 0, 0
+    ns.settings.showDiscoveryButton = false; ns.MinimapButton.Update()
+    eq(button.shown, false); eq(ns.MinimapButton.button.shown, true)
+    ns.settings.showDiscoveryButton = true; ns.MinimapButton.Update(); eq(button.shown, true)
+    eq(#ns.MinimapButton.Extras(), 1); eq(ns.MinimapButton.Extras()[1], spec)
+end)
+
+test('a module registered after the core attached gets its button at once', function()
+    local ns = env({ showMinimapButton = true, minimapButtonAngle = 205, showDiscoveryButton = false })
+    ns.MinimapButton.Attach()
+    local spec = { id = 'Discovery', label = 'Discovery', onClick = function() end }
+    ns.MinimapButton.AddExtra(spec)
+    assert(spec.button, 'extra button not created')
+    eq(spec.showKey, 'showDiscoveryButton'); eq(spec.angleKey, 'discoveryButtonAngle')
+    eq(spec.button.shown, false)
+    eq(ns.MinimapButton.AddExtra({ id = 'Broken' }), false)
+end)
+
 test('settings defaults keep explicit choices and repair invalid angles', function()
     local ns = {}
     assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
@@ -240,6 +281,10 @@ test('settings defaults keep explicit choices and repair invalid angles', functi
     eq(settings.minimapButtonAngle, 205)
     _, settings = ns.Settings.Initialize({ schema = 1, settings = { minimapButtonAngle = 1 / 0 } })
     eq(settings.minimapButtonAngle, 205)
+    _, settings = ns.Settings.Initialize({ schema = 1 })
+    eq(settings.showDiscoveryButton, true); eq(settings.discoveryButtonAngle, 235)
+    _, settings = ns.Settings.Initialize({ schema = 1, settings = { showDiscoveryButton = false, discoveryButtonAngle = 0 / 0 } })
+    eq(settings.showDiscoveryButton, false); eq(settings.discoveryButtonAngle, 235)
 end)
 
 for _, entry in ipairs(tests) do

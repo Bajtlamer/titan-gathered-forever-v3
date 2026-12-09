@@ -78,7 +78,11 @@ end
 local function checkFor(page, label)
     local labels, boxes = shown(page, 'label'), shown(page, 'check')
     local box = 0
+    local rows = {}
     for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'group' then for _, inner in ipairs(row) do rows[#rows + 1] = inner end else rows[#rows + 1] = row end
+    end
+    for _, row in ipairs(rows) do
         if row.kind == 'check' then box = box + 1; if row.label == label then return boxes[box] end end
     end
     error('no switch ' .. label .. ' among ' .. #labels .. ' labels')
@@ -252,6 +256,26 @@ test('the General page says where the material list is, with and without Titan P
     ns.Titan.PanelState = function() return 'active' end
     assert(Options.ButtonNote().text:find('Titan Panel entry', 1, true))
     ns.Titan.broker, ns.Titan.PanelState, ns.settings.showMinimapButton = nil, nil, true
+end)
+
+test('the General page switches the own minimap button of Discovery only when it is loaded', function()
+    local page = Options.pages.general
+    page.frame:Show()
+    local ok = pcall(checkFor, page, 'Show the Discovery minimap button')
+    eq(ok, false)
+    ns.MinimapButton.Extras = function()
+        return { { id = 'Discovery', label = 'Discovery', menuLabel = 'Show the Discovery minimap button', showKey = 'showDiscoveryButton' } }
+    end
+    Options.Draw(page)
+    local box = checkFor(page, 'Show the Discovery minimap button')
+    eq(box:GetChecked(), true)
+    local before = calls.button or 0
+    click(box)
+    eq(ns.settings.showDiscoveryButton, false); eq(calls.button, before + 1)
+    click(checkFor(page, 'Show the Discovery minimap button'))
+    eq(ns.settings.showDiscoveryButton, true)
+    ns.MinimapButton.Extras = nil
+    Options.Draw(page)
 end)
 
 test('Open shows the page asked for, or the first one', function()

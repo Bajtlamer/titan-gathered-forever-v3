@@ -179,7 +179,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 ### Discovery (diagnostics module)
 
-Discovery is an optional diagnostic module, included in the complete collection. It records what the client shows and compares it with the TGF data, so the catalogue can be completed from evidence. Recording starts by itself at the first login after installing; `/tgfd stop` pauses it. It never records chat, mail, names or GUIDs, and it sends nothing anywhere. Contributors hand over their saved file themselves. [Details](ref-feature-details.md#discovery-data-collection-module) and [the contributor guide](book-discovery-contributors.md).
+Discovery is an optional diagnostic module, included in the complete collection. It records what the client shows and compares it with the TGF data, so the catalogue can be completed from evidence. Recording starts by itself at the first login after installing; `/tgfd stop` pauses it. Its window opens from its own minimap button (with the Discovery icon, next to the main button), from the green **Titan Gathered Forever: Discovery** entry of the right-click menu, or with `/tgfd`. The button can be hidden in Display > Show the Discovery minimap button or on the General page of the game's Options window. It never records chat, mail, names or GUIDs, and it sends nothing anywhere. Contributors hand over their saved file themselves. [Details](ref-feature-details.md#discovery-data-collection-module) and [the contributor guide](book-discovery-contributors.md).
 
 ## Reading the numbers
 
