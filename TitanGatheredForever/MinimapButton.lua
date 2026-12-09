@@ -203,9 +203,9 @@ end
 -- shares the right-click menu of the main button. The core keeps their settings, so the menu and the Options page can
 -- switch them. spec: id, label, frameName, texture, showKey, angleKey, defaultAngle, onClick(button), tooltip(tip).
 Button.extras, Button.extraOrder = {}, {}
--- An extra button sits closer to the minimap edge than the main one, touching the minimap border (live 0.6.112: at the
--- main button's distance it looked detached below the minimap).
-Button.EXTRA_OFFSET = 10
+-- An extra button sits at the same distance from the minimap edge as the main one and the buttons of other addons
+-- (live 0.6.113: 10 put it visibly closer than the others).
+Button.EXTRA_OFFSET = OFFSET
 Button.EXTRA_HINTS = { 'Right click: Titan Gathered Forever menu', 'Drag: move around the minimap' }
 
 local function attachExtra(spec)
