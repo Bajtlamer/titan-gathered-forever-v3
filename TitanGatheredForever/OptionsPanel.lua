@@ -202,6 +202,17 @@ function Options.ButtonNote()
     return note('Your materials are in the My materials tab of the main window (left click on the minimap button).')
 end
 
+-- The switches of the own minimap buttons of other modules (Discovery), only when such a module is loaded. Draw
+-- spreads the rows of a group in place, so this returns one group.
+function Options.ExtraButtons()
+    local rows = { kind = 'group' }
+    for _, extra in ipairs(ns.MinimapButton and ns.MinimapButton.Extras and ns.MinimapButton.Extras() or {}) do
+        rows[#rows + 1] = onUnlessOff(extra.menuLabel or ('Show ' .. extra.label .. ' minimap button'), extra.showKey,
+            function() ns.MinimapButton.Update() end)
+    end
+    return rows
+end
+
 local function backupRows(page)
     local folder, known, mac = Options.DataFolder()
     local rows = {
@@ -248,6 +259,7 @@ Options.PAGES = {
             header('General'),
             onUnlessOff('Show minimap button', 'showMinimapButton', function() ns.MinimapButton.Update() end),
             Options.ButtonNote(),
+            Options.ExtraButtons(),
             onUnlessOff('Let me move the profession and auction house windows', 'moveBlizzard'),
             onUnlessOff('Show vendor-ready numbers and craftable rows in the profession window', 'vendorReadyRows', function()
                 if ns.RecipeRows then ns.RecipeRows.Refresh() end
@@ -435,7 +447,16 @@ function Options.Draw(page)
     end
     local width = page.width or 600
     local y = -8
+    -- a row of kind 'group' stands for the rows inside it (none when the module that adds them is not loaded)
+    local rows = {}
     for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'group' then
+            for _, inner in ipairs(row) do rows[#rows + 1] = inner end
+        else
+            rows[#rows + 1] = row
+        end
+    end
+    for _, row in ipairs(rows) do
         if row.kind == 'header' then
             local text = acquire(page, 'header', function() return fontString(content, 'GameFontHighlightLarge') end)
             y = y - 8

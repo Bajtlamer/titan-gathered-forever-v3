@@ -231,6 +231,15 @@ function Titan.Menu(owner)
             ns.settings.showMinimapButton = ns.settings.showMinimapButton == false
             ns.MinimapButton.Update()
         end)
+        -- the own buttons of other modules (Discovery), each with its own switch
+        for _, extra in ipairs(ns.MinimapButton.Extras and ns.MinimapButton.Extras() or {}) do
+            local key = extra.showKey
+            display:CreateCheckbox(extra.menuLabel or ('Show ' .. extra.label .. ' minimap button'),
+                function() return ns.settings[key] ~= false end, function()
+                    ns.settings[key] = ns.settings[key] == false
+                    ns.MinimapButton.Update()
+                end)
+        end
         display:CreateCheckbox('Let me move the profession and auction house windows', function() return ns.settings.moveBlizzard ~= false end, function()
             ns.settings.moveBlizzard = ns.settings.moveBlizzard == false
         end)

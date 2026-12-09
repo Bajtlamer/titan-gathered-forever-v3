@@ -1,6 +1,16 @@
 # Unreleased development updates
 
-Updated 2026-12-08. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Source 0.6.112 (not released)
+
+### Added
+
+- **Discovery minimap button, 0.6.112.** Discovery has its own minimap button next to the main one: left click opens the Discovery window, right click the Titan Gathered Forever menu, drag moves it around the minimap. Without Titan Panel the window no longer needs the chat command. The button is on by default and is switched in the right-click menu (Display, Show the Discovery minimap button) and on the General page of the game's Options window (both only while Discovery is loaded). Its position is saved apart from the main button.
+
+### Changed
+
+- **The Discovery entry of the menu stands out, 0.6.112.** Titan Gathered Forever: Discovery in the right-click menu is green and carries the module icon.
 
 ## Release 0.6.111 (published 2026-12-08)
 

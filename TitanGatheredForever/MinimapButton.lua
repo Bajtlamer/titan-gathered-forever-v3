@@ -135,22 +135,10 @@ function Button.AngleFromCursor(cursorX, cursorY, centerX, centerY)
     return angle
 end
 
-local function place()
-    local button = Button.button
-    if not button or not Minimap then return end
-    local x, y = Button.Position(ns.settings.minimapButtonAngle or DEFAULT_ANGLE, Minimap:GetWidth(), Minimap:GetHeight())
-    button:ClearAllPoints()
-    button:SetPoint('CENTER', Minimap, 'CENTER', x, y)
-end
-
-function Button.Update()
-    if Button.button then Button.button:SetShown(ns.settings.showMinimapButton ~= false) end
-end
-
-function Button.Attach()
-    if Button.button or not Minimap then return end
-    local button = CreateFrame('Button', 'TitanGatheredForeverMinimapButton', UIParent)
-    Button.button = button
+-- Builds one round minimap button: the background, the masked icon and the tracking border of the game's own buttons,
+-- left and right clicks, the tooltip and dragging around the minimap edge. spec.angleKey names the saved angle.
+local function create(spec)
+    local button = CreateFrame('Button', spec.frameName, UIParent)
     button:SetSize(32, 32)
     button:SetFrameStrata('MEDIUM')
     button:SetFrameLevel(8)
@@ -160,7 +148,7 @@ function Button.Attach()
     background:SetSize(24, 24)
     background:SetPoint('CENTER')
     local icon = button:CreateTexture(nil, 'ARTWORK')
-    icon:SetTexture('Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon')
+    icon:SetTexture(spec.texture)
     icon:SetSize(20, 20)
     icon:SetPoint('CENTER')
     icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
@@ -177,14 +165,20 @@ function Button.Attach()
     border:SetSize(54, 54)
     border:SetPoint('TOPLEFT')
 
+    local function place()
+        local x, y = Button.Position(ns.settings[spec.angleKey] or spec.defaultAngle, Minimap:GetWidth(), Minimap:GetHeight())
+        button:ClearAllPoints()
+        button:SetPoint('CENTER', Minimap, 'CENTER', x, y)
+    end
     button:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
     button:RegisterForDrag('LeftButton')
     button:SetScript('OnClick', function(self, which)
-        if which == 'RightButton' then ns.Titan.Menu(self) else ns.Nav.Toggle() end
+        if which == 'RightButton' then ns.Titan.Menu(self) else spec.onClick(self) end
     end)
     button:SetScript('OnEnter', function(self)
         GameTooltip:SetOwner(self, 'ANCHOR_LEFT')
-        Button.Tooltip(GameTooltip)
+        local ok = pcall(spec.tooltip, GameTooltip)
+        if not ok then GameTooltip:AddLine(spec.label or 'Titan Gathered Forever') end
         GameTooltip:Show()
     end)
     button:SetScript('OnLeave', function() GameTooltip:Hide() end)
@@ -194,11 +188,63 @@ function Button.Attach()
             if not centerX then return end
             local scale = Minimap:GetEffectiveScale()
             local cursorX, cursorY = GetCursorPosition()
-            ns.settings.minimapButtonAngle = Button.AngleFromCursor(cursorX / scale, cursorY / scale, centerX, centerY)
+            ns.settings[spec.angleKey] = Button.AngleFromCursor(cursorX / scale, cursorY / scale, centerX, centerY)
             place()
         end)
     end)
     button:SetScript('OnDragStop', function(self) self:SetScript('OnUpdate', nil) end)
     place()
+    return button
+end
+
+-- Buttons of other modules (Discovery): each is shown when its setting is not false, sits at its own saved angle and
+-- shares the right-click menu of the main button. The core keeps their settings, so the menu and the Options page can
+-- switch them. spec: id, label, frameName, texture, showKey, angleKey, defaultAngle, onClick(button), tooltip(tip).
+Button.extras, Button.extraOrder = {}, {}
+Button.EXTRA_HINTS = { 'Right click: Titan Gathered Forever menu', 'Drag: move around the minimap' }
+
+local function attachExtra(spec)
+    if spec.button or not Minimap or not ns.settings then return end
+    local tooltip = spec.tooltip
+    spec.button = create({ frameName = spec.frameName, texture = spec.texture, angleKey = spec.angleKey,
+        defaultAngle = spec.defaultAngle, label = spec.label, onClick = spec.onClick, tooltip = function(tip)
+            if tooltip then tooltip(tip) else tip:AddLine(ns.Style.Text(ns.Style.gold, spec.label)) end
+            for _, hint in ipairs(Button.EXTRA_HINTS) do tip:AddLine(ns.Style.Text(ns.Style.gray, hint)) end
+        end })
+end
+
+function Button.AddExtra(spec)
+    if type(spec) ~= 'table' or type(spec.id) ~= 'string' or type(spec.onClick) ~= 'function' then return false end
+    if not Button.extras[spec.id] then Button.extraOrder[#Button.extraOrder + 1] = spec.id end
+    Button.extras[spec.id] = spec
+    spec.showKey = spec.showKey or ('show' .. spec.id .. 'Button')
+    spec.angleKey = spec.angleKey or (spec.id:sub(1, 1):lower() .. spec.id:sub(2) .. 'ButtonAngle')
+    spec.defaultAngle = spec.defaultAngle or 235
+    if Button.button then attachExtra(spec) end
+    Button.Update()
+    return true
+end
+
+-- The registered extra buttons in registration order, for the menu and the Options page.
+function Button.Extras()
+    local list = {}
+    for _, id in ipairs(Button.extraOrder) do list[#list + 1] = Button.extras[id] end
+    return list
+end
+
+function Button.Update()
+    if Button.button then Button.button:SetShown(ns.settings.showMinimapButton ~= false) end
+    for _, spec in pairs(Button.extras) do
+        if spec.button then spec.button:SetShown(ns.settings[spec.showKey] ~= false) end
+    end
+end
+
+function Button.Attach()
+    if Button.button or not Minimap then return end
+    Button.button = create({ frameName = 'TitanGatheredForeverMinimapButton',
+        texture = 'Interface\\AddOns\\TitanGatheredForever\\Artwork\\AddonIcon',
+        angleKey = 'minimapButtonAngle', defaultAngle = DEFAULT_ANGLE, onClick = function() ns.Nav.Toggle() end,
+        tooltip = Button.Tooltip })
+    for _, id in ipairs(Button.extraOrder) do attachExtra(Button.extras[id]) end
     Button.Update()
 end

@@ -36,6 +36,16 @@ local function onAddonLoaded()
     ns.frame:RegisterEvent('PLAYER_LOGIN')
 end
 
+Main.ICON = 'Interface\\AddOns\\TitanGatheredForever_Discovery\\Artwork\\AddonIcon'
+
+-- The menu entry of the window: the module icon and the name in green (plain text when the core has no Style).
+function Main.MenuLabel(core)
+    local Style = core and core.Style
+    if not Style or not Style.Text then return 'Titan Gathered Forever: Discovery' end
+    local icon = Style.Icon and Style.Icon(Main.ICON, 16, true) or ''
+    return icon .. Style.Text(Style.green or 'ff20ff20', 'Titan Gathered Forever: Discovery')
+end
+
 local function onLogin()
     local Text = ns.Text
     pcall(ns.Stats.Initialize)           -- the Titan Panel plugin is optional; a failure must never stop the start
@@ -43,12 +53,28 @@ local function onLogin()
         ns.Print(Text.Label('Discovery is off: the saved data are from a newer version of this module and are left untouched. Update the module.'))
     end
     if ns.runtime.schemaBlocked then return end
-    -- The window of the collected data is also in the menu of the core (minimap button and Titan Panel).
+    -- The window of the collected data is also in the menu of the core (minimap button and Titan Panel), in green with
+    -- the module icon so it stands out from the settings around it.
     local core = _G.TitanGatheredForeverV3
     if core and core.Titan and core.Titan.AddMenuExtension then
         pcall(core.Titan.AddMenuExtension, function(root)
-            root:CreateButton('Titan Gathered Forever: Discovery', function() ns.Window.Toggle() end)
+            root:CreateButton(Main.MenuLabel(core), function() ns.Window.Toggle() end)
         end)
+    end
+    -- Its own minimap button, so the window opens without Titan Panel and without the chat command. The core keeps the
+    -- switch (Display menu and the Options page) and the position.
+    if core and core.MinimapButton and core.MinimapButton.AddExtra then
+        pcall(core.MinimapButton.AddExtra, {
+            id = 'Discovery', label = 'Discovery', menuLabel = 'Show the Discovery minimap button',
+            frameName = 'TitanGatheredForeverDiscoveryMinimapButton', texture = Main.ICON,
+            showKey = 'showDiscoveryButton', angleKey = 'discoveryButtonAngle', defaultAngle = 235,
+            onClick = function() ns.Window.Toggle() end,
+            tooltip = function(tip)
+                for _, line in ipairs(ns.Stats.TooltipLines(ns.db, ns.runtime)) do
+                    if line.right then tip:AddDoubleLine(line.left, line.right) else tip:AddLine(line.left, 1, 1, 1, true) end
+                end
+            end,
+        })
     end
     local began = ns.Consent.Auto(ns.db, ns.runtime, ns.env.now())
     ns.Manager.Begin()
