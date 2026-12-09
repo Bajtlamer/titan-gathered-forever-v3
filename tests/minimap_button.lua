@@ -241,7 +241,7 @@ test('a module adds its own button with its own switch, angle, click and tooltip
     ns.MinimapButton.Attach()
     local button = assert(spec.button, 'extra button not created')
     eq(button.name, 'TGFDButton'); eq(button.textures[2].path, 'discovery-icon')
-    near(button.point[4], math.cos(math.rad(235)) * 92); near(button.point[5], math.sin(math.rad(235)) * 92)
+    near(button.point[4], math.cos(math.rad(235)) * 80); near(button.point[5], math.sin(math.rad(235)) * 80)
     button.scripts.OnClick(button, 'LeftButton'); eq(opened, 1); eq(ns.calls.browser, 0)
     button.scripts.OnClick(button, 'RightButton'); eq(ns.calls.menuOwner, button)
     button.scripts.OnEnter(button)
@@ -251,6 +251,7 @@ test('a module adds its own button with its own switch, angle, click and tooltip
     cursor.x, cursor.y = 500, 800
     button.scripts.OnUpdate(button)
     near(ns.settings.discoveryButtonAngle, 90); eq(ns.settings.minimapButtonAngle, 205)
+    near(button.point[4], 0); near(button.point[5], 80)
     button.scripts.OnDragStop(button); cursor.x, cursor.y = 0, 0
     ns.settings.showDiscoveryButton = false; ns.MinimapButton.Update()
     eq(button.shown, false); eq(ns.MinimapButton.button.shown, true)

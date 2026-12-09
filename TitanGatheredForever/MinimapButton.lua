@@ -124,9 +124,11 @@ function Button.Tooltip(tip)
     for _, hint in ipairs(Button.HINTS) do tip:AddLine(Style.Text(Style.gray, hint)) end
 end
 
-function Button.Position(angle, width, height)
+-- offset: how far the button center sits outside the minimap edge (OFFSET for the main button).
+function Button.Position(angle, width, height, offset)
     local radians = math.rad(angle)
-    return math.cos(radians) * (width / 2 + OFFSET), math.sin(radians) * (height / 2 + OFFSET)
+    offset = offset or OFFSET
+    return math.cos(radians) * (width / 2 + offset), math.sin(radians) * (height / 2 + offset)
 end
 
 function Button.AngleFromCursor(cursorX, cursorY, centerX, centerY)
@@ -166,7 +168,7 @@ local function create(spec)
     border:SetPoint('TOPLEFT')
 
     local function place()
-        local x, y = Button.Position(ns.settings[spec.angleKey] or spec.defaultAngle, Minimap:GetWidth(), Minimap:GetHeight())
+        local x, y = Button.Position(ns.settings[spec.angleKey] or spec.defaultAngle, Minimap:GetWidth(), Minimap:GetHeight(), spec.offset)
         button:ClearAllPoints()
         button:SetPoint('CENTER', Minimap, 'CENTER', x, y)
     end
@@ -201,13 +203,16 @@ end
 -- shares the right-click menu of the main button. The core keeps their settings, so the menu and the Options page can
 -- switch them. spec: id, label, frameName, texture, showKey, angleKey, defaultAngle, onClick(button), tooltip(tip).
 Button.extras, Button.extraOrder = {}, {}
+-- An extra button sits closer to the minimap edge than the main one, touching the minimap border (live 0.6.112: at the
+-- main button's distance it looked detached below the minimap).
+Button.EXTRA_OFFSET = 10
 Button.EXTRA_HINTS = { 'Right click: Titan Gathered Forever menu', 'Drag: move around the minimap' }
 
 local function attachExtra(spec)
     if spec.button or not Minimap or not ns.settings then return end
     local tooltip = spec.tooltip
     spec.button = create({ frameName = spec.frameName, texture = spec.texture, angleKey = spec.angleKey,
-        defaultAngle = spec.defaultAngle, label = spec.label, onClick = spec.onClick, tooltip = function(tip)
+        defaultAngle = spec.defaultAngle, offset = spec.offset or Button.EXTRA_OFFSET, label = spec.label, onClick = spec.onClick, tooltip = function(tip)
             if tooltip then tooltip(tip) else tip:AddLine(ns.Style.Text(ns.Style.gold, spec.label)) end
             for _, hint in ipairs(Button.EXTRA_HINTS) do tip:AddLine(ns.Style.Text(ns.Style.gray, hint)) end
         end })

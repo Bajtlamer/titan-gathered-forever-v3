@@ -4,7 +4,7 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
-Source 0.6.112 (2026-12-09, not released; branch discovery-minimap-button): Discovery gets its own minimap button (MinimapButton.AddExtra in the core, registered by Discovery at login; settings showDiscoveryButton and discoveryButtonAngle in the core SavedVariables), switched in Display and on the Options General page, and the menu entry of Discovery is green with its icon. Live: not yet checked.
+Source 0.6.113 (2026-12-09, not released; branch discovery-minimap-button, PR #47): Discovery gets its own minimap button (MinimapButton.AddExtra in the core, registered by Discovery at login; settings showDiscoveryButton and discoveryButtonAngle in the core SavedVariables), switched in Display and on the Options General page, and the menu entry of Discovery is green with its icon. Live 0.6.112 (owner): the button shows but stood too far below the minimap at the main button's distance (22); 0.6.113 places extra buttons 10 outside the edge. Live 0.6.113: not yet checked.
 
 Release 0.6.111 (2026-12-08; Discovery in the collection at the core version): the gathering sparkle (herbs, ore, skinnable corpses with enemy nameplates on, other objects off by default; per-type switches, sparkle height, the game icon copied into the sparkle, the player's soft-target settings saved and restored), Discovery uploaded to CurseForge with the release. GitHub (twenty assets), CurseForge 10123878 to 10123893 and 10123897, website 1.4.24 deployed. Live: every type confirmed by the owner. Versioned notes: [release-notes/ref-0.6.111.md](release-notes/ref-0.6.111.md).
 

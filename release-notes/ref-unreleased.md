@@ -2,7 +2,7 @@
 
 Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.112 (not released)
+## Source 0.6.113 (not released)
 
 ### Added
 
@@ -10,6 +10,7 @@ Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) i
 
 ### Changed
 
+- **Discovery minimap button closer to the minimap, 0.6.113.** At the distance of the main button it stood detached below the minimap; it now sits on the minimap border.
 - **The Discovery entry of the menu stands out, 0.6.112.** Titan Gathered Forever: Discovery in the right-click menu is green and carries the module icon.
 
 ## Release 0.6.111 (published 2026-12-08)
