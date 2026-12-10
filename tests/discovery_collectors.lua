@@ -435,6 +435,28 @@ test('the client adapter skips pets and units whose player flags the client keep
     _G.UnitIsOtherPlayersPet, _G.issecretvalue = nil, nil
 end)
 
+test('the placeholder name "Unknown" is never recorded and an old one is cleared', function()
+    _G.issecretvalue = function() return false end
+    _G.UnitGUID = function() return 'Creature-0-1-2-3-6491-0000ABCD' end
+    _G.UnitName = function() return 'Unknown' end
+    _G.UnitLevel = function() return 60 end
+    _G.UnitIsPlayer = function() return false end
+    _G.UnitPlayerControlled = function() return false end
+    _G.UnitIsUnit = function() return false end
+    local ns = load()
+    eq(ns.Api.Default().Unit('target').name, nil)
+    _G.UNKNOWNOBJECT = 'Inconnu'
+    _G.UnitName = function() return 'Inconnu' end                           -- the localized placeholder too
+    eq(ns.Api.Default().Unit('target').name, nil)
+    _G.UNKNOWNOBJECT, _G.issecretvalue = nil, nil
+    local unit = { guid = creature(6491), name = nil, level = 60, classification = 'normal', creatureType = 'Humanoid' }
+    local collecting = accepted({ Unit = function() return unit end })
+    collecting.db.data.npcs[6491] = { name = 'Unknown', first = 1, last = 1, seen = 1 }
+    collecting.Npc.Seen('target')
+    eq(collecting.db.data.npcs[6491].name, nil)
+    eq(collecting.db.data.npcs[6491].minLevel, 60)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

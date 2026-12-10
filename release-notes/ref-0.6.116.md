@@ -1,4 +1,4 @@
-# Titan Gathered Forever 0.6.115
+# Titan Gathered Forever 0.6.116
 
 Update from 0.6.111. This text is the changelog for the release page.
 
@@ -24,6 +24,9 @@ This version gives the Discovery module its own minimap button, and Discovery no
 - **Discovery: summoned creatures showed as different by level.** Totems, wards, minions and warlock demons take the level of their summoner and are no longer compared by level.
 - **Discovery: pets could be recorded.** Your own pet, other players' pets and units the game does not let the addon identify are skipped.
 - **Discovery: every record was marked as seen on another build.** The mark compared with the build of the catalogue source; it now says when a record was not seen again on your current client build.
+- **Discovery: recipes were compared with too little.** In the game, recipes the catalogue knows could show as new, and changed reagents went unnoticed. The comparison now uses the full recipe books of the installed professions and checks the product and the reagents too.
+- **Discovery: poisons showed as new.** The catalogue has no poison recipes, so they now show as without baseline.
+- **Discovery: the Spirit Healer was recorded as Unknown.** The placeholder name the game gives a unit it cannot describe is no longer recorded or compared.
 
 ## Upgrading
 

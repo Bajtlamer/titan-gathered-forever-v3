@@ -1,4 +1,4 @@
-# Titan Gathered Forever: Discovery 0.6.115
+# Titan Gathered Forever: Discovery 0.6.116
 
 Update from 0.6.111.
 
@@ -22,6 +22,9 @@ Update from 0.6.111.
 - **Summoned creatures showed as Different by level.** Totems, wards, minions and warlock demons are no longer compared by level.
 - **Pets could be recorded.** Your own pet, other players' pets and units whose player flag the client keeps secret are skipped.
 - **Every record was marked as seen on another build.** The mark now means not seen again on the current client build.
+- **Recipes were compared with too little.** The comparison looked recipes up only among those tied to gathered materials, so recipes the catalogue knows (36 in the owner's data) showed as new, and changed reagents went unnoticed. It now uses the full recipe books of the installed professions and compares the product and the reagents too (Skywall Souffle and Pincer Bites now show their changed reagents).
+- **Poisons showed as new.** The catalogue has no poison recipes, so they now show as without baseline. Recipes of Skinning and Fishing, which had none in Classic, still show as new.
+- **The Spirit Healer was recorded as Unknown.** The placeholder name the game gives a unit it cannot describe is no longer recorded or compared, and an old one is cleared when the creature is seen again.
 
 ## Known limitations
 
@@ -29,4 +32,4 @@ Update from 0.6.111.
 
 ## Upgrading
 
-Requires the Titan Gathered Forever core 0.6.115 (the button and its switch live in the core). Restart WoW fully: the module has a new file. Titan Panel is optional.
+Requires the Titan Gathered Forever core 0.6.116 (the button and its switch live in the core). Restart WoW fully: the module has a new file. Titan Panel is optional.

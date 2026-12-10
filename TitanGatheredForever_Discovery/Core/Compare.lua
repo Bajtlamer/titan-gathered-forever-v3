@@ -40,6 +40,9 @@ function Compare.Summoned(record, classicName)
     return false
 end
 
+-- A placeholder name ("Unknown") is no name, so it is never compared (see ns.RealName in Core/Api.lua).
+function Compare.RealName(name) return ns.RealName(name) end
+
 local function classifyLoot(key, record, baseline)
     if baseline.item(key) then return 'unchanged', 'In the installed catalogue.', {} end
     if not baseline.classicLoaded then
@@ -68,8 +71,9 @@ local function classifyNpc(key, record, baseline)
             return 'new', 'Not in the Classic creature data: an NPC of WoW Forever\'s own.', {}
         end
         local details = {}
-        if type(record.name) == 'string' and record.name ~= classic[1] then
-            details[#details + 1] = { field = 'name', baseline = classic[1], observed = record.name }
+        local name = Compare.RealName(record.name)
+        if name and name ~= classic[1] then
+            details[#details + 1] = { field = 'name', baseline = classic[1], observed = name }
         end
         -- a level outside the Classic range (0 there means not set)
         local low, high = classic[2], classic[3]
@@ -87,8 +91,9 @@ local function classifyNpc(key, record, baseline)
         return 'unchanged', 'In the Classic creature data.', details
     end
     local details = {}
-    if type(record.name) == 'string' and seed.n and record.name ~= seed.n then
-        details[#details + 1] = { field = 'name', baseline = seed.n, observed = record.name }
+    local name = Compare.RealName(record.name)
+    if name and seed.n and name ~= seed.n then
+        details[#details + 1] = { field = 'name', baseline = seed.n, observed = name }
     end
     if #details > 0 then return 'different', 'The name differs from the seed.', details end
     return 'unchanged', 'In the NPC seed.', details
@@ -184,14 +189,55 @@ end
 
 local function normalize(name) return (tostring(name):lower():gsub('%s+', '')) end
 
+-- Recipes against the recipe books of the installed profession modules (every recipe of a profession with its
+-- product and reagents). A profession the catalogue does not cover (Poisons) or whose module is not installed has no
+-- baseline. Skinning, Fishing and Herbalism had no recipes in Classic at all, so every recipe of theirs is new. An
+-- observed reagent slot lists the items that may fill it, so a slot matches when one of them does.
+Compare.NO_CLASSIC_RECIPES = { skinning = true, fishing = true, herbalism = true }
 local function classifyRecipe(key, record, baseline)
+    local profession = record.profession
     local seed = baseline.recipe(key)
-    if not seed then return 'new', 'Not in the installed catalogue modules (the catalogue is not complete).', {} end
-    if record.profession and seed.profession and normalize(record.profession) ~= normalize(seed.profession) then
-        return 'different', 'The profession differs from the catalogue.',
-            { { field = 'profession', baseline = seed.profession, observed = record.profession } }
+    if not seed then
+        if type(profession) == 'string' and Compare.NO_CLASSIC_RECIPES[normalize(profession)] then
+            return 'new', 'Classic had no recipes for this profession: one of WoW Forever\'s own.', {}
+        end
+        if type(profession) == 'string' and not baseline.recipeProfession(profession) then
+            return 'unbaselined', 'The catalogue has no recipe book for this profession (not covered or not installed).', {}
+        end
+        return 'new', 'Not in the recipe book of the installed profession module.', {}
     end
-    return 'unchanged', 'In the installed catalogue.', {}
+    local details = {}
+    if type(profession) == 'string' and seed.profession and normalize(profession) ~= normalize(seed.profession) then
+        details[#details + 1] = { field = 'profession', baseline = seed.profession, observed = profession }
+    end
+    if type(record.outputItemID) == 'number' and seed.product and record.outputItemID ~= seed.product then
+        details[#details + 1] = { field = 'output', baseline = seed.product, observed = record.outputItemID }
+    end
+    if type(record.reagents) == 'table' and #record.reagents > 0 and type(seed.reagents) == 'table' and #seed.reagents > 0 then
+        local base, observed, unmatched = {}, {}, false
+        for _, r in ipairs(seed.reagents) do base[r[1] .. 'x' .. r[2]] = r end
+        for _, slot in ipairs(record.reagents) do
+            local matched = false
+            for _, item in ipairs(type(slot.items) == 'table' and slot.items or {}) do
+                observed[item .. 'x' .. tostring(slot.quantity)] = { item, slot.quantity }
+                if base[item .. 'x' .. tostring(slot.quantity)] then matched = true end
+            end
+            if not matched then unmatched = true end
+        end
+        local missing = false
+        for pair in pairs(base) do if not observed[pair] then missing = true end end
+        if missing or unmatched then
+            local function list(set)
+                local out = {}
+                for _, r in pairs(set) do out[#out + 1] = { r[1], r[2] } end
+                table.sort(out, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return (a[2] or 0) < (b[2] or 0) end)
+                return out
+            end
+            details[#details + 1] = { field = 'reagent', baseline = list(base), observed = list(observed) }
+        end
+    end
+    if #details > 0 then return 'different', 'The profession, the product or the reagents differ from the catalogue.', details end
+    return 'unchanged', 'In the recipe book of the installed profession module.', {}
 end
 
 local function unbaselined() return 'unbaselined', NO_BASELINE, {} end

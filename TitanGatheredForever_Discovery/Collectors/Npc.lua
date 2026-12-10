@@ -21,7 +21,8 @@ local function addPosition(record)
 end
 
 local function describe(record, info)
-    if type(info.name) == 'string' then record.name = info.name end
+    if type(info.name) == 'string' then record.name = info.name
+    elseif not ns.RealName(record.name) then record.name = nil end
     if type(info.level) == 'number' and info.level > 0 then
         record.minLevel = math.min(record.minLevel or info.level, info.level)
         record.maxLevel = math.max(record.maxLevel or info.level, info.level)

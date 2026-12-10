@@ -19,9 +19,20 @@ function Baseline.FromCore()
     local seed = type(core.NpcSeed) == 'table' and core.NpcSeed.npcs or {}
     local professions = {}
     for _, name in ipairs(Baseline.PROFESSIONS) do professions[name] = true end
-    local modules = {}
+    local modules, bookProfessions = {}, {}
     for _, module in ipairs(type(core.Catalog.Modules) == 'function' and core.Catalog.Modules() or {}) do
         modules[#modules + 1] = type(module) == 'table' and module.id or tostring(module)
+        if type(module) == 'table' and type(module.book) == 'table' and type(module.label) == 'string'
+            and (type(core.Catalog.Installed) ~= 'function' or core.Catalog.Installed(module.id)) then
+            bookProfessions[module.label:lower():gsub('%s+', '')] = true
+        end
+    end
+    -- every recipe of the installed professions: { product, module id, { { item, quantity }, ... }, label }
+    local book = type(core.Catalog.Book) == 'function' and core.Catalog.Book() or {}
+    local function recipe(id)
+        local entry = book[id]
+        if type(entry) == 'table' then return { product = entry[1], reagents = entry[3], profession = entry[4] } end
+        return nil
     end
     -- the Classic quest database of the Quests module (TitanGatheredForever_Quests), when it is installed
     local questSeed = type(core.QuestSeed) == 'table' and type(core.QuestSeed.quests) == 'table' and core.QuestSeed.quests or nil
@@ -41,7 +52,8 @@ function Baseline.FromCore()
         questsLoaded = questSeed ~= nil,
         item = function(id) return core.Catalog.Get(id) ~= nil end,
         items = function() return core.Items or {} end,
-        recipe = function(id) return type(core.Recipes) == 'table' and core.Recipes[id] or nil end,
+        recipe = recipe,
+        recipeProfession = function(name) return bookProfessions[(tostring(name):lower():gsub('%s+', ''))] == true end,
         npc = function(id) return seed[id] end,
         npcs = function() return seed end,
         professions = professions,

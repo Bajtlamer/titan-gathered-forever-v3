@@ -154,6 +154,13 @@ function View.Cells(row)
     }
 end
 
+-- Reagents as "2x Copper Ore, 1x Coal": the item names when the client knows them.
+local function reagentList(pairs)
+    local Text, parts = ns.Text, {}
+    for _, pair in ipairs(pairs or {}) do parts[#parts + 1] = Text.Value(tostring(pair[2] or '?') .. 'x ' .. Text.Item(pair[1])) end
+    return #parts > 0 and table.concat(parts, Text.Label(', ')) or Text.Label('none')
+end
+
 local function detailLine(detail)
     local Text = ns.Text
     local name = detail.name and ('"' .. detail.name .. '"') or ''
@@ -168,6 +175,11 @@ local function detailLine(detail)
             .. Text.Label(', observed ') .. Text.Value(detail.observed)
     elseif detail.field == 'profession' then
         return Text.Label('Profession: seed ') .. Text.Value(detail.baseline) .. Text.Label(', observed ') .. Text.Value(detail.observed)
+    elseif detail.field == 'output' then
+        return Text.Label('Product: catalogue ') .. Text.Value(Text.Item(detail.baseline)) .. Text.Label(', observed ')
+            .. Text.Value(Text.Item(detail.observed))
+    elseif detail.field == 'reagent' then
+        return Text.Label('Reagents: catalogue ') .. reagentList(detail.baseline) .. Text.Label('; observed ') .. reagentList(detail.observed)
     elseif detail.field == 'name' then
         return Text.Label('Name: seed ') .. Text.Value(detail.baseline) .. Text.Label(', observed ') .. Text.Value(detail.observed)
     elseif detail.field == 'notOffered' then

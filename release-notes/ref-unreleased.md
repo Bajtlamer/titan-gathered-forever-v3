@@ -1,8 +1,16 @@
 # Unreleased development updates
 
-Updated 2026-12-10. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-11. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.115 (not released; notes prepared in release-notes/ref-0.6.115.md)
+## Source 0.6.116 (not released; notes prepared in release-notes/ref-0.6.116.md)
+
+### Fixed
+
+- **Discovery: the in-game recipe comparison used only the recipes tied to gathered materials, 0.6.116.** It looked recipes up in the core's gathered-material table, not in the recipe books of the installed professions, so 36 known recipes of the owner's data showed as new, and it compared only the profession. It now uses Catalog.Book() and compares the product and the reagents like tools/read_discovery.py. On the owner's 196 recipes the game and the offline tool now agree: 8 new (Skinning, Fishing and Cooking recipes of WoW Forever), 2 different (Skywall Souffle, Pincer Bites), 160 unchanged, 26 without baseline.
+- **Discovery: poisons counted as new recipes, 0.6.116.** A profession without a recipe book in the catalogue (Poisons, or a profession whose module is not installed) has no baseline. Skinning, Fishing and Herbalism had no recipes in Classic, so their recipes stay new.
+- **Discovery: the Spirit Healer was recorded as "Unknown", 0.6.116.** The client's placeholder name (UNKNOWNOBJECT) is no longer recorded or compared, and a stored one is cleared when the creature is seen again. The offline tool ignores it as well.
+
+## Source 0.6.115 (internal step, never released; its notes became release-notes/ref-0.6.116.md)
 
 ### Added
 
