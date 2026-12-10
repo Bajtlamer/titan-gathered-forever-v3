@@ -5,6 +5,15 @@ local _, ns = ...
 local Api = {}
 ns.Api = Api
 
+-- The client names a unit it cannot describe "Unknown" (UNKNOWNOBJECT; the Spirit Healer is always seen so). That is
+-- no name: it is never recorded and never compared.
+Api.PLACEHOLDER_NAMES = { Unknown = true }
+function ns.RealName(name)
+    if type(name) ~= 'string' or name == '' then return nil end
+    if Api.PLACEHOLDER_NAMES[name] or (type(_G.UNKNOWNOBJECT) == 'string' and name == _G.UNKNOWNOBJECT) then return nil end
+    return name
+end
+
 function Api.Default()
     local S = ns.Safe
     local api = {}
@@ -24,7 +33,7 @@ function Api.Default()
             if not S.Public(value) then return true end
             return value == true
         end
-        return { guid = guid, name = S.String(S.Call(UnitName, unit)), level = S.Number(S.Call(UnitLevel, unit)),
+        return { guid = guid, name = ns.RealName(S.String(S.Call(UnitName, unit))), level = S.Number(S.Call(UnitLevel, unit)),
             classification = S.String(S.Call(UnitClassification, unit)), creatureType = S.String(S.Call(UnitCreatureType, unit)),
             family = S.String(S.Call(UnitCreatureFamily, unit)), isPlayer = flag(UnitIsPlayer, unit),
             playerControlled = flag(UnitPlayerControlled, unit),

@@ -74,6 +74,7 @@ local function add(target, block) for key, entry in pairs(block) do target[key] 
 add(seed.creatures, (function() return {
 [448]={"Hogger",11,11,1},
 [777]={"Mangy Wolf",5,6},
+[778]={"Spirit Healer",0,0},
 [61]={"Thuros Lightfingers",14,14,4},
 } end)())
 add(seed.objects, (function() return {
@@ -342,10 +343,16 @@ class ReportTests(unittest.TestCase):
             3292: rec(name='Bar', profession='Engineering', outputItemID=1, reagents={1: {'quantity': 1, 'items': {1: 2840}}}),
             13626: rec(name='Enchant', profession='Enchanting', reagents={1: {'quantity': 1, 'items': {1: 10998}}}),
             9999: rec(name='Scribe', profession='Inscription', reagents={}),
+            9998: rec(name='Instant Poison', profession='Poisons', reagents={}),
+            9997: rec(name='Smelt Forever', profession='Mining', reagents={}),
+            9996: rec(name='Camp Chair', profession='Skinning', reagents={}),
         }})
         rows = self.rows(self.report(('a', db)), 'recipes')
         self.assertEqual(rows['2657']['state'], 'unchanged')
-        self.assertEqual(rows['9999']['state'], 'new')
+        self.assertEqual(rows['9999']['state'], 'unbaselined')   # no recipe book for the profession
+        self.assertEqual(rows['9998']['state'], 'unbaselined')
+        self.assertEqual(rows['9997']['state'], 'new')           # a covered profession without this recipe
+        self.assertEqual(rows['9996']['state'], 'new')           # Classic Skinning had no recipes
         self.assertEqual(rows['13626']['state'], 'unchanged')
         different = rows['3292']
         self.assertEqual(different['state'], 'different')
@@ -354,7 +361,7 @@ class ReportTests(unittest.TestCase):
 
     def test_npcs_and_vendors_follow_the_seed(self):
         db = database({
-            'npcs': {223: rec(name='Dan the Elder'), 777: rec(name='Hogger')},
+            'npcs': {223: rec(name='Dan the Elder'), 777: rec(name='Hogger'), 778: rec(name='Unknown')},
             'vendors': {340: rec(goods={728: {'price': 250, 'seen': 1}}, taught={}),
                         223: rec(goods={}, taught={'Handstitched Leather Pants': {'cost': 50, 'skillName': 'Leatherworking', 'skillRank': 15},
                                                  'Handstitched Leather Vest': {'cost': 9, 'skillName': 'Leatherworking', 'skillRank': 5}}),
@@ -364,6 +371,7 @@ class ReportTests(unittest.TestCase):
         npcs = self.rows(report, 'npcs')
         self.assertEqual(npcs['223']['state'], 'different')
         self.assertEqual(npcs['777']['state'], 'different')              # outside the seed: a Classic creature, renamed
+        self.assertNotEqual(npcs['778']['state'], 'different')           # "Unknown" is no name, never a difference
         vendors = self.rows(report, 'vendors')
         self.assertEqual(vendors['340']['state'], 'different')
         self.assertEqual(sorted(d['field'] for d in vendors['340']['details']), ['notOffered', 'price'])

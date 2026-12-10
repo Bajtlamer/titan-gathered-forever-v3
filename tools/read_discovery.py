@@ -483,6 +483,7 @@ class Baseline:
         self.legacy_names = {row['itemID']: row['name'] for row in read('catalogue/legacy-items.json')}
         self.gatherable = set(self.legacy_names) | {row['itemID'] for row in read('catalogue/module-membership.json')}
         self.items = set(self.gatherable)
+        self.recipe_professions = {normalize(r['profession']) for r in self.recipes.values() if r.get('profession')}
         for recipe in self.recipes.values():
             if recipe.get('outputItemID'):
                 self.items.add(recipe['outputItemID'])
@@ -508,10 +509,24 @@ def classify_loot(key, fields, baseline):
     return 'unchanged', 'In the catalogue files.', []
 
 
+NO_CLASSIC_RECIPES = {'skinning', 'fishing', 'herbalism'}
+PLACEHOLDER_NAMES = {'Unknown'}
+
+
+def real_name(name):
+    """The client names a unit it cannot describe "Unknown": that is no name and is never compared."""
+    return name if isinstance(name, str) and name and name not in PLACEHOLDER_NAMES else None
+
+
 def classify_recipe(key, fields, baseline):
     base = baseline.recipes.get(key)
     if base is None:
-        return 'new', 'Not in the catalogue recipe files (the catalogue is not complete).', []
+        profession = fields.get('profession')
+        if isinstance(profession, str) and normalize(profession) in NO_CLASSIC_RECIPES:
+            return 'new', "Classic had no recipes for this profession: one of WoW Forever's own.", []
+        if isinstance(profession, str) and normalize(profession) not in baseline.recipe_professions:
+            return 'unbaselined', 'The catalogue has no recipe book for this profession (not covered or not installed).', []
+        return 'new', 'Not in the recipe book of the installed profession module.', []
     details = []
     profession = fields.get('profession')
     if profession and base.get('profession') and normalize(profession) != normalize(base['profession']):
@@ -532,7 +547,7 @@ def classify_recipe(key, fields, baseline):
             details.append({'field': 'reagent', 'baseline': sorted(base_pairs), 'observed': sorted(observed_pairs)})
     if details:
         return 'different', 'The profession, the product or the reagents differ from the catalogue.', details
-    return 'unchanged', 'In the catalogue recipe files.', []
+    return 'unchanged', 'In the recipe book of the installed profession module.', []
 
 
 RANKS = {'normal': 0, 'elite': 1, 'rareelite': 2, 'worldboss': 3, 'rare': 4}
@@ -565,8 +580,8 @@ def classify_classic_creature(key, fields, baseline):
             return 'new', "A rare NPC that is not in the Classic creature data: one of WoW Forever's own.", []
         return 'new', "Not in the Classic creature data: an NPC of WoW Forever's own.", []
     details = []
-    name = fields.get('name')
-    if isinstance(name, str) and name != classic[0]:
+    name = real_name(fields.get('name'))
+    if name and name != classic[0]:
         details.append({'field': 'name', 'baseline': classic[0], 'observed': name})
     low, high = classic[1], classic[2]
     minimum, maximum = fields.get('minLevel'), fields.get('maxLevel')
@@ -588,8 +603,8 @@ def classify_npc(key, fields, baseline):
     seed = baseline.seed.get(key)
     if not seed:
         return classify_classic_creature(key, fields, baseline)
-    name = fields.get('name')
-    if isinstance(name, str) and seed.get('n') and name != seed['n']:
+    name = real_name(fields.get('name'))
+    if name and seed.get('n') and name != seed['n']:
         return 'different', 'The name differs from the seed.', [{'field': 'name', 'baseline': seed['n'], 'observed': name}]
     return 'unchanged', 'In the NPC seed.', []
 

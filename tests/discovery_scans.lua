@@ -21,8 +21,28 @@ local function fakeCore()
     local core = { Style = {} }
     styleStub(core.Style)
     core.Items = {}
-    core.Recipes = { [2657] = { profession = 'Mining' }, [3292] = { profession = 'Blacksmithing' }, [7000] = { profession = 'FirstAid' } }
-    core.Catalog = { Get = function(id) return core.Items[id] end, Modules = function() return {} end }
+    -- core.Recipes holds only the recipes tied to gathered materials; the comparison must use the full books
+    core.Recipes = { [2657] = { profession = 'Mining' } }
+    local books = {
+        Mining = { [2657] = { 2840, { { 2770, 1 } } } },
+        Blacksmithing = { [3292] = { 3469, { { 2840, 2 } } } },
+        FirstAid = { [7000] = { 1251, { { 2589, 1 } } } },
+    }
+    local labels = { Mining = 'Mining', Blacksmithing = 'Blacksmithing', FirstAid = 'First Aid' }
+    local modules = { { id = 'Skinning', label = 'Skinning' } }
+    for id, book in pairs(books) do modules[#modules + 1] = { id = id, label = labels[id], book = book } end
+    core.Catalog = {
+        Get = function(id) return core.Items[id] end,
+        Modules = function() return modules end,
+        Installed = function() return true end,
+        Book = function()
+            local result = {}
+            for id, book in pairs(books) do
+                for recipeID, r in pairs(book) do result[recipeID] = { r[1], id, r[2], labels[id] } end
+            end
+            return result
+        end,
+    }
     core.NpcSeed = { npcs = {} }
     core.DataMetadata = { targetBuild = '70790' }
     return core
@@ -274,22 +294,42 @@ test('the help lists both scans', function()
     has(printed(ns), '/tgfd scan recipes'); has(printed(ns), '/tgfd scan areas')
 end)
 
-test('a recipe is new outside the installed catalogue, different when the profession differs, otherwise unchanged', function()
+test('a recipe is compared with the full recipe books: profession, product and reagents', function()
     local ns = accepted()
     local baseline = assert(ns.Baseline.FromCore())
-    eq(ns.Compare.Classify('recipes', 2657, { name = 'Smelt Copper', profession = 'Mining' }, baseline).state, 'unchanged')
-    eq(ns.Compare.Classify('recipes', 7000, { name = 'Bandage', profession = 'First Aid' }, baseline).state, 'unchanged')
-    local new = ns.Compare.Classify('recipes', 9999, { name = 'Scribe', profession = 'Inscription' }, baseline)
-    eq(new.state, 'new'); has(new.why, 'catalogue')
-    local different = ns.Compare.Classify('recipes', 3292, { name = 'X', profession = 'Engineering' }, baseline)
+    local function state(id, record) return ns.Compare.Classify('recipes', id, record, baseline) end
+    local copper = { name = 'Smelt Copper', profession = 'Mining', outputItemID = 2840, reagents = { { quantity = 1, items = { 2770 } } } }
+    eq(state(2657, copper).state, 'unchanged')
+    -- 7000 is in the First Aid book only, not in core.Recipes: still known
+    eq(state(7000, { name = 'Bandage', profession = 'First Aid', outputItemID = 1251, reagents = { { quantity = 1, items = { 2589 } } } }).state, 'unchanged')
+    -- a slot listing several items matches when one of them is the book's reagent
+    eq(state(2657, { profession = 'Mining', reagents = { { quantity = 1, items = { 2771, 2770 } } } }).state, 'unchanged')
+    local new = state(8888, { name = 'Smelt Forever', profession = 'Mining' })
+    eq(new.state, 'new'); has(new.why, 'recipe book')
+    eq(state(9996, { name = 'Camp Chair', profession = 'Skinning' }).state, 'new')            -- Classic Skinning had no recipes
+    eq(state(9999, { name = 'Scribe', profession = 'Inscription' }).state, 'unbaselined')
+    eq(state(9998, { name = 'Instant Poison', profession = 'Poisons' }).state, 'unbaselined')
+    local different = state(3292, { name = 'X', profession = 'Engineering' })
     eq(different.state, 'different'); eq(different.details[1].field, 'profession')
     eq(different.details[1].baseline, 'Blacksmithing'); eq(different.details[1].observed, 'Engineering')
-    eq(ns.Compare.Classify('recipes', 2657, { name = 'Smelt Copper' }, baseline).state, 'unchanged')   -- profession unknown
+    local reagents = state(2657, { profession = 'Mining', outputItemID = 2841, reagents = { { quantity = 2, items = { 2770 } } } })
+    eq(reagents.state, 'different'); eq(reagents.details[1].field, 'output'); eq(reagents.details[2].field, 'reagent')
+    eq(reagents.details[2].baseline[1][1], 2770); eq(reagents.details[2].observed[1][2], 2)
+    eq(state(2657, { name = 'Smelt Copper' }).state, 'unchanged')   -- profession, product and reagents unknown
     -- maps against the Classic Era client: a zone map it lacks is new, its own maps are unchanged, dungeon maps have no baseline
     eq(ns.Compare.Classify('maps', 5, { name = 'Mount Hyjal', mapType = 3 }, baseline).state, 'new')
     eq(ns.Compare.Classify('maps', 1432, { name = 'Loch Modan', mapType = 3 }, baseline).state, 'unchanged')
     eq(ns.Compare.Classify('maps', 1432, { name = 'Loch Modan Valley', mapType = 3 }, baseline).state, 'different')
     eq(ns.Compare.Classify('maps', 1581, { name = 'The Deadmines', mapType = 4 }, baseline).state, 'unbaselined')
+end)
+
+test('a product or reagent difference reads well in the detail text', function()
+    local ns = accepted()
+    local text = plain(table.concat(ns.View.DetailText({ why = 'x', details = {
+        { field = 'output', baseline = 2840, observed = 2841 },
+        { field = 'reagent', baseline = { { 2770, 1 } }, observed = { { 2770, 2 }, { 2771, 1 } } } } }), '\n'))
+    has(text, 'Product: catalogue item 2840, observed item 2841')
+    has(text, 'Reagents: catalogue 1x item 2770; observed 2x item 2770, 1x item 2771')
 end)
 
 test('a profession difference reads well in the detail text', function()
