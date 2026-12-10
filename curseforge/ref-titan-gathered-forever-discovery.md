@@ -22,7 +22,8 @@ The catalogue of Titan Gathered Forever (recipes, trainers, vendors, item source
 - An overview window with two tabs: Collected data (what is new, different or not seen, with filters, search and the detail of every row) and How it works (what is recorded, how it is used and how to hand it over).
 - Opens from the right click menu of the Titan Gathered Forever minimap button ("Titan Gathered Forever: Discovery"), from the Titan Panel plugin, or with `/tgfd show`.
 - With Titan Panel installed, a Titan Panel plugin "Titan Gathered Forever: Discovery" with the number of records.
-- Scans run only when you type a command, show their progress and can be cancelled.
+- The comparison (Compare button) and the map scan (Scan maps button) run only when you ask, show their progress and can be cancelled. The recipes of a profession window you open are read by themselves, once per profession and client build.
+- Its own minimap button opens the window; it can be hidden in the Titan Gathered Forever menu (Display) or in the game's Options.
 - Checks the data for private values before an export, refuses to go on if it finds one, and stamps the export with versions and checksums.
 
 ### What it records

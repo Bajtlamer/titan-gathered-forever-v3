@@ -46,6 +46,7 @@ function Baseline.FromCore()
         npcs = function() return seed end,
         professions = professions,
         build = type(core.DataMetadata) == 'table' and core.DataMetadata.targetBuild or nil,
+        clientBuild = ns.state and ns.state.build or nil,
         version = ns.env.coreVersion and ns.env.coreVersion() or nil,
         modules = modules,
     }

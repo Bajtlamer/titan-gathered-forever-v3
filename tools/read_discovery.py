@@ -539,6 +539,24 @@ RANKS = {'normal': 0, 'elite': 1, 'rareelite': 2, 'worldboss': 3, 'rare': 4}
 RANK_NAMES = {value: name for name, value in RANKS.items()}
 
 
+def within_discount(observed, base):
+    """A price or cost may be lower than the baseline by the reputation discount (up to 20 percent), never higher."""
+    return base * 0.8 - 0.5 <= observed <= base * 1.001
+
+
+SUMMON_FAMILIES = {'Imp', 'Voidwalker', 'Succubus', 'Felhunter', 'Felguard'}
+
+
+def summoned(fields, classic_name):
+    """Totems, wards, minions and warlock demons take the level of whoever summons them."""
+    if fields.get('creatureType') == 'Totem' or fields.get('family') in SUMMON_FAMILIES:
+        return True
+    for name in (fields.get('name'), classic_name):
+        if isinstance(name, str) and ('Totem' in name or name.endswith(' Minion') or name.endswith(' Ward')):
+            return True
+    return False
+
+
 def classify_classic_creature(key, fields, baseline):
     classic = baseline.classic['creatures'].get(key)
     classification = fields.get('classification')
@@ -552,7 +570,7 @@ def classify_classic_creature(key, fields, baseline):
         details.append({'field': 'name', 'baseline': classic[0], 'observed': name})
     low, high = classic[1], classic[2]
     minimum, maximum = fields.get('minLevel'), fields.get('maxLevel')
-    if isinstance(minimum, (int, float)) and low and high and low > 0 and high > 0:
+    if isinstance(minimum, (int, float)) and low and high and low > 0 and high > 0 and not summoned(fields, classic[0]):
         maximum = maximum if isinstance(maximum, (int, float)) else minimum
         if minimum < low or maximum > high:
             details.append({'field': 'level', 'baseline': str(low) if low == high else f'{low}-{high}',
@@ -591,7 +609,7 @@ def classify_vendor(key, fields, baseline):
             item = goods.get(row[0])
             if item is None:
                 details.append({'field': 'notOffered', 'itemID': row[0]})
-            elif row[2] and row[2] > 0 and item.get('price') and item['price'] != row[2]:
+            elif row[2] and row[2] > 0 and item.get('price') and not within_discount(item['price'], row[2]):
                 details.append({'field': 'price', 'itemID': row[0], 'baseline': row[2], 'observed': item['price']})
     if seed.get('t') and taught:
         by_name = {row[1]: row for row in seed['t']}
@@ -601,7 +619,9 @@ def classify_vendor(key, fields, baseline):
                 if row.get('skillName') in PROFESSIONS:
                     details.append({'field': 'notInSeed', 'name': name})
             else:
-                if row.get('cost') is not None and row['cost'] != seeded[2]:
+                base = seeded[2]
+                if row.get('cost') is not None and row['cost'] != base and not (
+                        isinstance(base, (int, float)) and base > 0 and within_discount(row['cost'], base)):
                     details.append({'field': 'cost', 'name': name, 'baseline': seeded[2], 'observed': row['cost']})
                 if row.get('skillRank') and seeded[3] > 0 and row['skillRank'] != seeded[3]:
                     details.append({'field': 'skill', 'name': name, 'baseline': seeded[3], 'observed': row['skillRank']})
@@ -633,7 +653,7 @@ def classic_goods(key, goods, baseline):
             unit = base / (classic[2] if len(classic) > 2 else 1)
             stack = item.get('stack') if isinstance(item.get('stack'), (int, float)) and item.get('stack') > 0 else 1
             seen = price / stack
-            if seen > unit * 1.001 or seen < unit * 0.8 - 0.5:
+            if not within_discount(seen, unit):
                 details.append({'field': 'classicPrice', 'itemID': item_id, 'baseline': base, 'observed': price})
     if details:
         return 'different', 'The goods differ from the Classic data.', details

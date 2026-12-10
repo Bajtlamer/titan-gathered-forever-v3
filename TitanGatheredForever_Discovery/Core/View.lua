@@ -205,7 +205,7 @@ end
 function View.DetailText(row)
     local lines = { ns.Text.Label(row.why or '') }
     for _, detail in ipairs(row.details or {}) do lines[#lines + 1] = detailLine(detail) end
-    if row.otherBuild then lines[#lines + 1] = ns.Text.Label('Seen on another build than the target build of the baseline.') end
+    if row.otherBuild then lines[#lines + 1] = ns.Text.Label('Not seen again on the current client build.') end
     if row.severalBuilds then lines[#lines + 1] = ns.Text.Label('Seen on more than one build.') end
     return lines
 end
@@ -219,7 +219,7 @@ function View.EmptyText(rows)
     if #rows > 0 then return '' end
     local label = ns.Compare.LABELS[View.category] or 'This category'
     if View.show ~= 'all' and not ns.results then
-        return Text.Label('The comparison runs when the window opens and takes a moment; the rows follow.')
+        return Text.Label('Click Compare to list what is new or different. Everything observed lists the records without a comparison.')
     end
     if View.show ~= 'all' and View.NO_BASELINE[View.category] then
         return Text.Label(label .. ' have nothing to compare with in the Titan Gathered Forever data yet. Everything observed lists them, and the export carries them for an offline comparison.')
@@ -234,11 +234,32 @@ function View.EmptyText(rows)
     return Text.Label('Nothing in this category for this filter.')
 end
 
+-- Records seen again or for the first time since the last saved comparison (a record keeps its last time).
+function View.CountChanged()
+    local saved, count = ns.db and ns.db.compare, 0
+    local since = type(saved) == 'table' and saved.ranAt or nil
+    if since then
+        for _, category in ipairs(ns.Database.CATEGORIES) do
+            for _, record in pairs(ns.db.data[category]) do
+                if type(record) == 'table' and type(record.last) == 'number' and record.last > since then count = count + 1 end
+            end
+        end
+    end
+    View.changed = since and count or nil
+    return View.changed
+end
+
 function View.Header()
     local Text = ns.Text
     if not ns.results then
-        return Text.Label('Comparing the observations with the Titan Gathered Forever data. ') .. Text.Value('/tgfd compare')
-            .. Text.Label(' runs the comparison again at any time.')
+        local saved = ns.db and ns.db.compare
+        if type(saved) ~= 'table' or not saved.ranAt or type(saved.totals) ~= 'table' then
+            return Text.Label('Not compared yet. Compare lists what is new or different from Classic and the Titan Gathered Forever data.')
+        end
+        return Text.Label('Last comparison ') .. Text.Date(ns.env.date('%Y-%m-%d %H:%M', saved.ranAt))
+            .. Text.Label(': ') .. Text.Value(saved.totals.new or 0) .. Text.Label(' new, ') .. Text.Value(saved.totals.different or 0)
+            .. Text.Label(' different. ') .. Text.Value(View.changed or 0)
+            .. Text.Label(' records were seen since then. Compare lists the rows again.')
     end
     local saved = ns.db.compare or {}
     return Text.Label('Baseline: Titan Gathered Forever ') .. Text.Value(saved.baselineVersion or 'n/a')

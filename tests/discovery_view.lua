@@ -111,7 +111,7 @@ local function compared()
     local ns = load()
     local data = ns.db.data
     data.loot[765] = { name = 'Silverleaf', seen = 2, last = 3000, firstBuild = '70862', lastBuild = '70862' }
-    data.loot[12345] = { name = 'Strange Herb', seen = 1, last = 4000, firstBuild = '70790', lastBuild = '70862' }
+    data.loot[12345] = { name = 'Strange Herb', seen = 1, last = 4000, firstBuild = '70790', lastBuild = '70790' }
     data.npcs[223] = { name = 'Dan the Elder', seen = 1 }
     data.npcs[777] = { name = 'Hogger', seen = 1 }
     data.vendors[340] = { goods = { [728] = { price = 250 } }, taught = {} }
@@ -125,7 +125,8 @@ end
 test('without a comparison there are no rows and the header says how to get them', function()
     local ns = load()
     eq(ns.View.Rows(), nil)
-    has(plain(ns.View.Header()), '/tgfd compare')
+    has(plain(ns.View.Header()), 'Not compared yet. Compare lists')
+    has(plain(ns.View.EmptyText({})), 'Click Compare')
 end)
 
 test('by default the rows are what is new or different, in category order', function()
@@ -181,13 +182,13 @@ end)
 test('a row becomes cells with the category, key, name, colored state, count and date', function()
     local ns = compared()
     local rows = ns.View.Rows()
-    local cells = ns.View.Cells(rows[1])                -- loot 12345: new, seen on two builds, another build than the baseline
+    local cells = ns.View.Cells(rows[1])                -- loot 12345: new, last seen on an older build than the client's
     eq(#cells, 6)                                       -- there is no column of notes: the room is for the name
     eq(plain(cells[1]), 'Loot'); eq(plain(cells[2]), '12345'); eq(plain(cells[3]), 'Strange Herb')
     has(cells[4], '|ccyan'); eq(plain(cells[4]), 'New'); eq(plain(cells[5]), '1')
     has(cells[6], '|cgreen'); has(cells[6], 'D4000')
     local detail = plain(table.concat(ns.View.DetailText(rows[1]), '\n'))
-    has(detail, 'another build'); has(detail, 'more than one build')
+    has(detail, 'Not seen again on the current client build')
     local different = ns.View.Cells(rows[3])            -- vendors 340
     has(different[4], '|corange'); eq(plain(different[4]), 'Different (1)')
     eq(plain(ns.View.Cells({ category = 'npcs', key = 1, state = 'notseen' })[4]), 'Not yet seen')
@@ -438,16 +439,36 @@ test('the guide explains the module, the data, their use and how to hand them ov
     ns.Guide.CONTACTS.email = nil
 end)
 
-test('opening the window compares at once; before the result the header and the empty list say so', function()
+test('opening the window does not compare; the Compare and Scan maps buttons start the operations', function()
     local ns = load()
-    eq(ns.View.EmptyText({}) ~= '', true)
-    has(plain(ns.View.Header()), '/tgfd compare')                       -- before any comparison
     ns.Window.Show()
     local window = ns.Window.window
-    eq(ns.runtime.autoCompared, true)                                    -- started by the window, once per session
-    eq(ns.Commands.AutoCompare(), false)
+    eq(ns.Runner.Active(), false)                                        -- nothing runs by itself
     has(plain(window.rangeText.text), 'No records')
     eq(window.lines[1].shown, false)
+    ns.db.data.loot[765] = { name = 'Silverleaf', seen = 1 }
+    ns.Consent.Accept(ns.db, ns.runtime, 1)
+    window.compareButton.OnClick()
+    eq(ns.Runner.Progress().name, 'Comparison')
+    ns.Runner.Cancel('test')
+    window.scanButton.OnClick()
+    eq(ns.Runner.Progress().name, 'Map scan')
+    ns.Runner.Cancel('test')
+    -- both runs are measured
+    local runs = ns.db.timings.runs
+    eq(runs[#runs - 1].name, 'Comparison'); eq(runs[#runs].name, 'Map scan'); eq(runs[#runs].result, 'abort')
+    assert(ns.db.timings.events['window: open'], 'opening the window is measured')
+end)
+
+test('after a saved comparison the header gives its counts and how many records were seen since', function()
+    local ns = load()
+    ns.db.compare = { ranAt = 100, totals = { new = 3, different = 2 } }
+    ns.db.data.loot[1] = { seen = 1, last = 50 }
+    ns.db.data.loot[2] = { seen = 1, last = 150 }
+    ns.db.data.npcs[3] = { seen = 1, last = 200 }
+    eq(ns.View.CountChanged(), 2)
+    local header = plain(ns.View.Header())
+    has(header, '3 new, 2 different'); has(header, '2 records were seen since then')
 end)
 
 test('an empty category says why: no baseline yet, or nothing for the filter', function()

@@ -5,7 +5,7 @@ local _, ns = ...
 --   unchanged    in the baseline and equal in everything that can be compared
 --   unbaselined  the baseline cannot answer for this category; it is compared offline with the catalogue files
 -- Quests are compared with the Classic quest database of the Quests module when it is installed.
--- A row also says whether it was seen on another build than the baseline's target build and on more than one build.
+-- A row also says whether it was last seen on another build than the client's current one and on more than one build.
 -- The seed holds only profession trainers and recipe vendors, so an NPC outside it is not "new" by that alone.
 local Compare = {}
 ns.Compare = Compare
@@ -20,6 +20,25 @@ Compare.LABELS = { loot = 'Loot', npcs = 'NPCs', vendors = 'Vendors and trainers
 local NO_BASELINE = 'No baseline in the game for this category without the Classic data of the module. It is compared offline with the catalogue files.'
 
 local sortedKeys = ns.Util.SortedKeys
+
+-- A vendor price or a training cost may be lower than the baseline by the reputation discount (up to 20 percent at
+-- Exalted, 10 at Honored), never higher.
+function Compare.WithinDiscount(observed, base)
+    return observed <= base * 1.001 and observed >= base * 0.8 - 0.5
+end
+
+-- Creatures that take the level of whoever summons them (totems, wards, minions, warlock demons): their level says
+-- nothing about WoW Forever, so it is not compared.
+Compare.SUMMON_FAMILIES = { Imp = true, Voidwalker = true, Succubus = true, Felhunter = true, Felguard = true }
+function Compare.Summoned(record, classicName)
+    if record.creatureType == 'Totem' or Compare.SUMMON_FAMILIES[record.family] then return true end
+    for _, name in ipairs({ record.name, classicName }) do
+        if type(name) == 'string' and (name:find('Totem', 1, true) or name:find(' Minion$') or name:find(' Ward$')) then
+            return true
+        end
+    end
+    return false
+end
 
 local function classifyLoot(key, record, baseline)
     if baseline.item(key) then return 'unchanged', 'In the installed catalogue.', {} end
@@ -54,7 +73,7 @@ local function classifyNpc(key, record, baseline)
         end
         -- a level outside the Classic range (0 there means not set)
         local low, high = classic[2], classic[3]
-        if type(record.minLevel) == 'number' and low and low > 0 and high and high > 0
+        if type(record.minLevel) == 'number' and low and low > 0 and high and high > 0 and not Compare.Summoned(record, classic[1])
             and (record.minLevel < low or (record.maxLevel or record.minLevel) > high) then
             details[#details + 1] = { field = 'level', baseline = low == high and tostring(low) or (low .. '-' .. high),
                 observed = record.minLevel == record.maxLevel and tostring(record.minLevel) or (record.minLevel .. '-' .. record.maxLevel) }
@@ -97,7 +116,7 @@ local function classicGoods(key, goods, baseline)
             -- per item: Classic prices a stack of classic[3] items, the vendor a stack of item.stack
             local unit = base / (classic[3] or 1)
             local seen = item.price / (type(item.stack) == 'number' and item.stack > 0 and item.stack or 1)
-            if seen > unit * 1.001 or seen < unit * 0.8 - 0.5 then
+            if not Compare.WithinDiscount(seen, unit) then
                 details[#details + 1] = { field = 'classicPrice', itemID = itemID, baseline = base, observed = item.price,
                     count = classic[3], stack = item.stack }
             end
@@ -125,7 +144,7 @@ local function classifyVendor(key, record, baseline)
             local item = goods[row[1]]
             if not item then
                 details[#details + 1] = { field = 'notOffered', itemID = row[1] }
-            elseif row[3] and row[3] > 0 and item.price and item.price ~= row[3] then
+            elseif row[3] and row[3] > 0 and item.price and not Compare.WithinDiscount(item.price, row[3]) then
                 details[#details + 1] = { field = 'price', itemID = row[1], baseline = row[3], observed = item.price }
             end
         end
@@ -140,7 +159,9 @@ local function classifyVendor(key, record, baseline)
                     details[#details + 1] = { field = 'notInSeed', name = name }
                 end
             else
-                if row.cost and row.cost ~= seeded[3] then
+                local base = seeded[3]
+                if row.cost and row.cost ~= base
+                    and not (type(base) == 'number' and base > 0 and Compare.WithinDiscount(row.cost, base)) then
                     details[#details + 1] = { field = 'cost', name = name, baseline = seeded[3], observed = row.cost }
                 end
                 if row.skillRank and seeded[4] > 0 and row.skillRank ~= seeded[4] then
@@ -281,7 +302,8 @@ function Compare.Classify(category, key, record, baseline, db)
         category = category, key = key, name = name, mapID = record.mapID, state = state, why = why, details = details,
         differences = #details, seen = record.seen, first = record.first, last = record.last,
         firstBuild = record.firstBuild, lastBuild = record.lastBuild,
-        otherBuild = baseline.build ~= nil and record.lastBuild ~= nil and record.lastBuild ~= baseline.build,
+        -- not seen again on the client build of this comparison (it may have changed since)
+        otherBuild = baseline.clientBuild ~= nil and record.lastBuild ~= nil and record.lastBuild ~= baseline.clientBuild,
         severalBuilds = record.firstBuild ~= nil and record.lastBuild ~= nil and record.firstBuild ~= record.lastBuild,
     }
 end

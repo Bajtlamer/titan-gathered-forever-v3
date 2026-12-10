@@ -15,6 +15,7 @@ end
 local function realEnv()
     return {
         now = time, date = date, build = GetBuildInfo, clock = debugprofilestop, inCombat = InCombatLockdown,
+        framerate = GetFramerate,
         moduleVersion = metadata(FOLDER, 'Version') or 'n/a',
         coreVersion = function() return metadata('TitanGatheredForever', 'Version') end,
     }
@@ -27,8 +28,10 @@ local function onAddonLoaded()
     ns.runtime = {}
     ns.state.session = tostring(ns.env.now()) .. '-' .. tostring(math.floor(ns.env.clock()))
     local status
+    local began = ns.env.clock()
     _G.TitanGatheredForeverDiscoveryDB, status = ns.Database.Init(_G.TitanGatheredForeverDiscoveryDB, ns.env.moduleVersion, ns.env.now())
     ns.db = _G.TitanGatheredForeverDiscoveryDB
+    ns.runtime.loadMs = ns.env.clock() - began
     ns.runtime.schemaBlocked = status == 'newer'
     _G.SLASH_TGFD1 = '/tgfd'
     _G.SlashCmdList = _G.SlashCmdList or {}
@@ -115,7 +118,12 @@ function Main.Start()
         if event == 'ADDON_LOADED' then
             if (...) == FOLDER then onAddonLoaded() end
         elseif event == 'PLAYER_LOGIN' then
+            local began = ns.env.clock()
             onLogin()
+            -- the login: preparing the saved table, the whole login step and how many records it holds by now
+            if ns.Timings and not ns.runtime.schemaBlocked then
+                pcall(ns.Timings.Login, ns.runtime.loadMs, ns.env.clock() - began, ns.Database.Count(ns.db))
+            end
         elseif ABORT_EVENTS[event] then
             ns.Runner.Cancel(ABORT_EVENTS[event])
         else

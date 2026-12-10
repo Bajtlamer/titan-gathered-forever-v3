@@ -206,6 +206,7 @@ Install with `python3 tools/install.py --addons-dir <path> --standalone-only --a
 7. Export: `/tgfd export`, then `/reload`, then open `WTF/Account/<account>/SavedVariables/TitanGatheredForever_Discovery.lua`: it must contain the export stamp. Run `python3 tools/read_discovery.py <file> --output tmp-discovery-report.json`: the stamp must read verified.
 8. Archive: with recording stopped, after the export and a reload, `/tgfd archive confirm` clears the data; before the reload or while recording it must refuse and say why.
 9. The assumption that a client recipe ID equals the catalogue spell ID: compare a few scanned recipes in the report with the catalogue.
+10. Timings (since 0.6.115): opening the Discovery window no longer compares; the Compare and Scan maps buttons start their operations with the progress window. Opening a profession window reads its recipes once per profession and build, without chat lines or a progress window. Walk through towns, open vendors, enter a dungeon and an instance, open several profession windows, run Compare and Scan maps, then `/reload` and read `timings` in the saved file: events (count, total, longest), runs (wall and work time, frames, longest frame, frame rate), slow events with their zone and logins. Note which operations still have no measurement.
 
 ## Faction-aware flight points, local candidate
 

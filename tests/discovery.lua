@@ -636,7 +636,7 @@ test('abort events are registered only while an operation runs and cancel it', f
     local created = client()
     -- A paused module: it listens to nothing but the operation (a collecting one also registers its collectors).
     _G.TitanGatheredForeverDiscoveryDB = { meta = { schemaVersion = 1, moduleVersion = '0.1.0', createdAt = 5 },
-        consent = { accepted = true, version = 3, acceptedAt = 7, paused = true } }
+        consent = { accepted = true, version = 4, acceptedAt = 7, paused = true } }
     local ns = load({ raw = true })
     ns.Main.Start()
     local frame = created[1]

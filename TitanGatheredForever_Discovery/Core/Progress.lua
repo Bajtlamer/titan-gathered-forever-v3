@@ -60,7 +60,9 @@ function Progress.Refresh()
 end
 
 function Progress.Attach()
-    ns.Runner.Listen(function(event)
+    ns.Runner.Listen(function(event, state)
+        -- a quiet scan the module starts by itself (the recipes of an opened profession window) shows no window
+        if event == 'start' and type(state) == 'table' and state.quiet then return end
         if event == 'start' then
             if not Progress.frame and not Progress.failed then
                 local ok, frame = pcall(build)

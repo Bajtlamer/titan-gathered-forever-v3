@@ -372,6 +372,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(vendors['5000']['state'], 'new')
         self.assertEqual(vendors['5001']['state'], 'different')          # Classic sold 117 there, not item 1
 
+    def test_reputation_discounts_and_summoned_creatures_are_not_differences(self):
+        self.assertTrue(tool.within_discount(90, 100))
+        self.assertTrue(tool.within_discount(80, 100))
+        self.assertFalse(tool.within_discount(79, 100))
+        self.assertFalse(tool.within_discount(101, 100))
+        self.assertTrue(tool.summoned({'creatureType': 'Totem'}, 'Searing Totem II'))
+        self.assertTrue(tool.summoned({'family': 'Voidwalker'}, 'Voidwalker'))
+        self.assertTrue(tool.summoned({}, 'Imp Minion'))
+        self.assertTrue(tool.summoned({'name': 'Healing Ward'}, None))
+        self.assertFalse(tool.summoned({'family': 'Wolf', 'name': 'Timber Wolf'}, 'Timber Wolf'))
+
     def test_professions_and_unbaselined_categories(self):
         db = database({'skills': {'Mining': rec(rank=5), 'Inscription': rec(rank=1)},
                        'areas': {'1|A|A||': rec(zone='A')}, 'maps': {5: rec(name='Mount Hyjal', parentMapID=1, mapType=3)},

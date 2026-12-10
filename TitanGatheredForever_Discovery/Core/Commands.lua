@@ -33,7 +33,8 @@ local function help()
     say(Text.Value('/tgfd status') .. Text.Label(': state, versions, baseline and record counts'))
     say(Text.Value('/tgfd stop') .. Text.Label(': pause recording'))
     say(Text.Value('/tgfd start') .. Text.Label(': resume recording'))
-    say(Text.Value('/tgfd scan recipes') .. Text.Label(' and ') .. Text.Value('/tgfd scan areas') .. Text.Label(': read recipes or map IDs (shows progress)'))
+    say(Text.Value('/tgfd scan recipes') .. Text.Label(' and ') .. Text.Value('/tgfd scan areas') .. Text.Label(': read recipes or map IDs (shows progress; an opened profession window is read by itself)'))
+    say(Text.Value('/tgfd timings') .. Text.Label(': how long the operations took (') .. Text.Value('/tgfd timings reset') .. Text.Label(' starts again)'))
     say(Text.Value('/tgfd audit') .. Text.Label(': check the data for private values (shows progress)'))
     say(Text.Value('/tgfd export') .. Text.Label(': check and stamp the data for hand-over, then /reload and send the saved file'))
     say(Text.Value('/tgfd archive') .. Text.Label(': clear exported data from the game, with safeguards'))
@@ -124,21 +125,13 @@ end
 
 local function selftest() startOperation(ns.SelfTest.Spec()) end
 
+-- The comparison runs only when the player asks: the Compare button of the window or /tgfd compare.
 local function compare()
     local baseline, reason = ns.Baseline.FromCore()
     if not baseline then say(ns.Text.Label(reason)); return end
     startOperation(ns.Compare.Spec(ns.db, baseline))
 end
-
--- The comparison when the window opens: once per session, without a word when it cannot start (no core, combat or
--- another operation running); /tgfd compare runs it again at any time.
-function Commands.AutoCompare()
-    if ns.results or (ns.runtime and ns.runtime.autoCompared) then return false end
-    local baseline = ns.Baseline.FromCore()
-    if not baseline then return false end
-    if ns.runtime then ns.runtime.autoCompared = true end
-    return ns.Runner.Start(ns.Compare.Spec(ns.db, baseline)) == true
-end
+Commands.Compare = compare
 
 local function scanUsage()
     local Text = ns.Text
@@ -163,13 +156,28 @@ local function scan(rest)
         say(Text.Label('Recording is paused. Resume it with ') .. Text.Value('/tgfd start') .. Text.Label(' before scanning.'))
         return
     end
-    if what == 'areas' then startOperation(ns.Scans.AreaSpec(argument)); return end
+    if what == 'areas' then startOperation(ns.Scans.AreaSpec(argument ~= '' and argument or nil)); return end
     local spec = ns.Scans.RecipeSpec()
     if not spec then
         say(Text.Label('The game lists no recipes. Open the profession window yourself first; the module never opens it.'))
         return
     end
     startOperation(spec)
+end
+
+-- The Scan maps button of the window: the same as /tgfd scan areas.
+function Commands.ScanMaps() scan('areas') end
+
+-- How long the operations took (ns.Timings); /tgfd timings reset starts the measurement again.
+local function timings(rest)
+    local Text = ns.Text
+    if rest == 'reset' then
+        ns.Timings.Reset()
+        say(Text.Label('The measured times were cleared.'))
+        return
+    end
+    say(Text.Label('Measured times (all of them are in the saved file under timings):'))
+    for _, line in ipairs(ns.Timings.Lines(10)) do say(line) end
 end
 
 local function audit() startOperation(ns.Audit.Spec(ns.db)) end
@@ -202,7 +210,7 @@ end
 
 local function show() ns.Window.Toggle() end
 
-local handlers = { audit = audit, export = export, archive = archive, scan = scan, show = show, cancel = cancel, selftest = selftest, compare = compare, help = help, status = status, accept = accept, stop = stop, start = start }
+local handlers = { timings = timings, audit = audit, export = export, archive = archive, scan = scan, show = show, cancel = cancel, selftest = selftest, compare = compare, help = help, status = status, accept = accept, stop = stop, start = start }
 
 function Commands.Handle(message)
     local Text = ns.Text

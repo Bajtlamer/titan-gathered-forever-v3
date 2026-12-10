@@ -38,7 +38,7 @@ function Stats.TooltipLines(db, runtime)
             .. Text.Label(' against ') .. Text.Value(saved.baselineVersion or 'n/a') }
         lines[#lines + 1] = { left = Text.Label('New and different come from that comparison, against the Titan Gathered Forever data and Classic: creatures with their rank (rare, elite), objects, items, vendor goods, the zones and maps of the Classic Era client, and quests with the Quests module.') }
     end
-    lines[#lines + 1] = { left = Text.Label('Left click opens the window, which compares at once. /tgfd compare refreshes the counts.') }
+    lines[#lines + 1] = { left = Text.Label('Left click opens the window; its Compare button refreshes the counts.') }
     return lines
 end
 

@@ -411,6 +411,30 @@ test('the real client adapter reads loot, merchant and trainer data in the shape
     eq(#api.Loot(), 0)
 end)
 
+test('the client adapter skips pets and units whose player flags the client keeps secret', function()
+    local secret = {}
+    _G.issecretvalue = function(value) return value == secret end
+    _G.UnitGUID = function() return 'Creature-0-1-2-3-1860-0000ABCD' end
+    _G.UnitName = function() return 'Voidwalker' end
+    _G.UnitLevel = function() return 24 end
+    _G.UnitIsPlayer = function() return false end
+    _G.UnitPlayerControlled = function() return secret end
+    _G.UnitIsUnit = function() return false end
+    _G.UnitIsOtherPlayersPet = nil
+    local ns = load()
+    local api = ns.Api.Default()
+    local info = api.Unit('mouseover')
+    eq(info.playerControlled, true); eq(ns.Privacy.Excluded(info), true)
+    _G.UnitPlayerControlled = function() return false end
+    eq(ns.Privacy.Excluded(api.Unit('mouseover')), false)
+    _G.UnitIsUnit = function(unit, other) return other == 'pet' end            -- the player's own pet
+    eq(ns.Privacy.Excluded(api.Unit('mouseover')), true)
+    _G.UnitIsUnit = function() return false end
+    _G.UnitIsOtherPlayersPet = function() return true end
+    eq(ns.Privacy.Excluded(api.Unit('mouseover')), true)
+    _G.UnitIsOtherPlayersPet, _G.issecretvalue = nil, nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
