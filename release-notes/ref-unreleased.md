@@ -1,8 +1,8 @@
 # Unreleased development updates
 
-Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-10. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.115 (not released)
+## Source 0.6.115 (not released; notes prepared in release-notes/ref-0.6.115.md)
 
 ### Added
 
@@ -21,7 +21,7 @@ Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) i
 - **Discovery: summoned creatures compared by level, 0.6.115.** Totems, wards, minions and warlock demons take the level of their summoner, so Voidwalker Minion, Imp Minion, Searing Totem II, Healing Ward and others showed as Different by level. They are no longer compared by level (7 of the 12 Different NPCs of the owner's data).
 - **Discovery: pets and units with secret player flags could be recorded, 0.6.115.** A unit whose player-controlled flag the client keeps secret now counts as player controlled and is skipped, and the player's own pet and other players' pets are skipped explicitly.
 
-## Source 0.6.114 (not released; notes prepared in release-notes/ref-0.6.114.md)
+## Source 0.6.114 (internal step, never released)
 
 ### Added
 
