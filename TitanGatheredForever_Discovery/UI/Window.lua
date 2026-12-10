@@ -51,7 +51,10 @@ local function build()
     local data, guide = CreateFrame('Frame', nil, w), CreateFrame('Frame', nil, w)
     data:SetAllPoints(w); guide:SetAllPoints(w)
     w.pages, w.page = { data = data, guide = guide }, 'data'
-    w.header = text(data, 'GameFontNormalSmall', 15, -33, 950)
+    w.header = text(data, 'GameFontNormalSmall', 15, -33, 690)
+    -- The comparison and the map scan run only when the player asks; both show the progress window.
+    w.compareButton = button(data, 'Compare', 715, -36, 120, function() ns.Commands.Compare() end)
+    w.scanButton = button(data, 'Scan maps', 845, -36, 125, function() ns.Commands.ScanMaps() end)
     w.showFilter = Nav.Dropdown(data, 15, -75, 190, function() return View.SHOWS end, function() return View.show end, function(value)
         View.show, View.offset = value, 0; Window.Refresh()
     end)
@@ -252,6 +255,7 @@ function Window.Refresh()
 end
 
 function Window.Show()
+    local began = ns.env.clock()
     if not Window.window then
         local ok, result = pcall(build)
         if not ok then
@@ -260,12 +264,13 @@ function Window.Show()
         end
         Window.window = result
     end
+    -- how many records changed since the last comparison, counted once per opening for the header
+    if ns.View and ns.View.CountChanged then pcall(ns.View.CountChanged) end
     Window.window:Show()
-    Window.SetPage('data')                  -- the window opens on the collected data
-    -- the first opening of a session compares the observations at once, so New and Different have rows
-    if ns.Commands and ns.Commands.AutoCompare then pcall(ns.Commands.AutoCompare) end
+    Window.SetPage('data')                  -- the window opens on the collected data; Compare fills New and Different
     local ok, err = pcall(Window.Refresh)
     if not ok then ns.Print(ns.Text.Label('The window could not be filled: ') .. ns.Text.Value(tostring(err))) end
+    if ns.Timings then pcall(ns.Timings.Event, 'window: open', ns.env.clock() - began) end
 end
 
 function Window.Toggle()

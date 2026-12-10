@@ -94,6 +94,7 @@ function Export.ArchiveSpec(db)
                 counts = copy(db.export.counts), checksum = total }
             for _, category in ipairs(ns.Database.CATEGORIES) do db.data[category] = {} end
             db.compare, ns.results, db.export.archived = nil, nil, true
+            db.scanned = nil                    -- the cleared recipes are read again at the next profession window
             if ns.Stats then ns.Stats.Refresh() end
             ns.Print(Text.Label('Archived: ') .. Text.Value(db.export.total) .. Text.Label(' records were cleared from the game. The file you copied holds them (checksum ')
                 .. Text.Value(total) .. Text.Label(').'))

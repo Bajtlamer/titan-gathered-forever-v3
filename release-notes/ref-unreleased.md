@@ -1,8 +1,27 @@
 # Unreleased development updates
 
-Updated 2026-12-09. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-10. Versions up to 0.6.111 are published (released 2026-12-08) in release-notes/ref-0.6.111.md (0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.114 (not released; notes prepared in release-notes/ref-0.6.114.md)
+## Source 0.6.115 (not released; notes prepared in release-notes/ref-0.6.115.md)
+
+### Added
+
+- **Discovery: every operation is timed, 0.6.115.** The saved file keeps, under timings, how long each handled game event, login step and window opening took (count, total, longest and its zone), every run of a long operation (wall time, the time really spent working, frames, the longest frame, the frame rate at the start and the lowest during the run), the last single events of 2 ms or more with their zone, and the last logins. `/tgfd timings` prints a summary, `/tgfd timings reset` starts again. These measurements decide later when and how to collect and compare.
+- **Discovery: Compare and Scan maps buttons, 0.6.115.** The window has a Compare button and a Scan maps button; both show the progress window. Until Compare is clicked, the header gives the counts of the last comparison and how many records were seen since.
+- **Discovery: recipes read when a profession window opens, 0.6.115.** Once per profession and client build, quietly (no chat lines, no progress window). `/tgfd scan recipes` still reads the open window at any time. The notice says so (notice version 4, shown once again at the next login).
+
+### Changed
+
+- **Discovery: the window no longer compares by itself when it opens, 0.6.115.** The comparison runs only from the Compare button or `/tgfd compare`.
+- **Discovery: "not seen again on the current client build" replaces "seen on another build than the target build", 0.6.115.** The old mark compared with the build of the catalogue source (70790) and so marked every record.
+
+### Fixed
+
+- **Discovery: a reputation discount counted as a price difference, 0.6.115.** Recipes in Darnassus showed as Different at exactly 10 percent below the seed price (Honored). Seed prices and training costs now allow the reputation discount (up to 20 percent lower), as the Classic price comparison already did. Offline, 6 of the 34 Different vendors of the owner's data were only this.
+- **Discovery: summoned creatures compared by level, 0.6.115.** Totems, wards, minions and warlock demons take the level of their summoner, so Voidwalker Minion, Imp Minion, Searing Totem II, Healing Ward and others showed as Different by level. They are no longer compared by level (7 of the 12 Different NPCs of the owner's data).
+- **Discovery: pets and units with secret player flags could be recorded, 0.6.115.** A unit whose player-controlled flag the client keeps secret now counts as player controlled and is skipped, and the player's own pet and other players' pets are skipped explicitly.
+
+## Source 0.6.114 (internal step, never released)
 
 ### Added
 

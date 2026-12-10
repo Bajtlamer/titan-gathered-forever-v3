@@ -109,6 +109,29 @@ test('vendor goods are compared with the seed by price and by what is offered', 
     eq(row.details[2].field, 'notOffered'); eq(row.details[2].itemID, 2697)
 end)
 
+test('a price or a training cost lowered by a reputation discount is not a difference', function()
+    local ns = load(); local baseline = baselineOf(ns)
+    -- Honored (10 %) and Exalted (20 %) discounts of the seed prices 200 and 400
+    eq(ns.Compare.Classify('vendors', 340, { goods = { [728] = { price = 180 }, [2697] = { price = 320 } }, taught = {} }, baseline).state, 'unchanged')
+    -- more than 20 % lower, or any higher price, still differs
+    eq(ns.Compare.Classify('vendors', 340, { goods = { [728] = { price = 150 }, [2697] = { price = 400 } }, taught = {} }, baseline).state, 'different')
+    local taught = { ['Handstitched Leather Pants'] = { cost = 45, skillName = 'Leatherworking', skillRank = 15 },
+        ['Handstitched Leather Belt'] = { cost = 68, skillName = 'Leatherworking', skillRank = 25 } }
+    eq(ns.Compare.Classify('vendors', 223, { goods = {}, taught = taught }, baseline).state, 'unchanged')
+    eq(ns.Compare.WithinDiscount(100, 100), true); eq(ns.Compare.WithinDiscount(80, 100), true)
+    eq(ns.Compare.WithinDiscount(79, 100), false); eq(ns.Compare.WithinDiscount(101, 100), false)
+end)
+
+test('totems, wards, minions and warlock demons are not compared by level', function()
+    local ns = load()
+    eq(ns.Compare.Summoned({ creatureType = 'Totem', name = 'Searing Totem II' }), true)
+    eq(ns.Compare.Summoned({ name = 'Healing Ward' }), true)
+    eq(ns.Compare.Summoned({ name = 'Imp Minion', family = 'Imp' }), true)
+    eq(ns.Compare.Summoned({ name = 'Voidwalker', family = 'Voidwalker' }), true)
+    eq(ns.Compare.Summoned({ name = 'Kobold Vermin', creatureType = 'Humanoid' }), false)
+    eq(ns.Compare.Summoned({ name = 'Timber Wolf', family = 'Wolf' }), false)
+end)
+
 test('a vendor window that was never read as a vendor is not compared as one', function()
     local ns = load(); local baseline = baselineOf(ns)
     eq(ns.Compare.Classify('vendors', 340, { goods = {}, taught = {} }, baseline).state, 'unchanged')
@@ -171,15 +194,16 @@ test('quests are compared with the Classic quest database: new, different giver 
     _G.TitanGatheredForeverV3.QuestSeed = nil
 end)
 
-test('a row says when it was seen on another build than the baseline and on more than one build', function()
+test('a row says when it was last seen on another build than the current client and on more than one build', function()
     local ns = load(); local baseline = baselineOf(ns)
+    baseline.clientBuild = '70790'
     local other = ns.Compare.Classify('loot', 12345, { firstBuild = '70862', lastBuild = '70862' }, baseline)
     eq(other.otherBuild, true); eq(other.severalBuilds, false)
     local same = ns.Compare.Classify('loot', 12345, { firstBuild = '70790', lastBuild = '70790' }, baseline)
     eq(same.otherBuild, false)
     local several = ns.Compare.Classify('loot', 12345, { firstBuild = '70790', lastBuild = '70862' }, baseline)
     eq(several.severalBuilds, true); eq(several.otherBuild, true)
-    baseline.build = nil
+    baseline.clientBuild = nil
     eq(ns.Compare.Classify('loot', 12345, { firstBuild = '1', lastBuild = '1' }, baseline).otherBuild, false)
 end)
 

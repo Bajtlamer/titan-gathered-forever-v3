@@ -14,11 +14,12 @@ Once accepted, the module records loot, NPCs and objects you meet, vendor and tr
 
 ## Scans and comparison
 
-These run only when you type them, show their progress and can be cancelled with /tgfd cancel. Expect a little lag while one runs, and do not start one in a fight.
+The comparison and the map scan run only when you ask for them, show their progress and can be cancelled with /tgfd cancel. They do not start in a fight.
 
-- /tgfd compare compares what was observed with the data of Titan Gathered Forever and updates the counts.
-- /tgfd scan recipes reads the recipes of a profession window that you opened yourself, also the ones you have not learned.
-- /tgfd scan areas [number] reads the map IDs of the client.
+- The Compare button of the window (or /tgfd compare) compares what was observed with Classic and the data of Titan Gathered Forever and updates the counts.
+- The recipes of a profession window you open yourself are read by themselves, once per profession and client build, also the ones you have not learned. /tgfd scan recipes reads the open window again at any time.
+- The Scan maps button (or /tgfd scan areas [number]) reads the map IDs of the client.
+- Every operation is timed: /tgfd timings shows the times, and the saved file keeps them under timings, so they come with the file you hand over.
 - /tgfd selftest shows the progress window with a harmless test.
 
 ## Handing data over

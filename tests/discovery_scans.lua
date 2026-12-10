@@ -185,6 +185,89 @@ test('a paused module does not scan', function()
     has(printed(ns), '/tgfd start'); eq(ns.Runner.Active(), false)
 end)
 
+test('opening a profession window reads its recipes quietly, once per profession and client build', function()
+    local ns = accepted()
+    C_Timer = nil
+    ns.Manager.HANDLERS.TRADE_SKILL_SHOW()
+    eq(ns.Runner.Active(), true)
+    eq(ns.Runner.Progress().quiet, true)
+    runAll(ns)
+    eq(ns.db.data.recipes[2657].name, 'Smelt Copper')
+    eq(ns.db.scanned.recipes.Mining, '70862')
+    eq(printed(ns), '')                                                  -- no chat lines for a scan nobody asked for
+    -- the same profession on the same build is not read again; a new build reads it again
+    ns.Manager.HANDLERS.TRADE_SKILL_DATA_SOURCE_CHANGED()
+    eq(ns.Runner.Active(), false)
+    ns.state.build = '70900'
+    ns.Manager.HANDLERS.TRADE_SKILL_SHOW()
+    eq(ns.Runner.Active(), true)
+    runAll(ns)
+    eq(ns.db.scanned.recipes.Mining, '70900')
+    -- the run is measured and marked as started by the module
+    local runs = ns.db.timings.runs
+    eq(runs[#runs].name, 'Recipe scan'); eq(runs[#runs].auto, true); eq(runs[#runs].result, 'finish'); eq(runs[#runs].items, 3)
+end)
+
+test('the automatic recipe read waits for combat, a running operation, an empty window and recording', function()
+    local ns = accepted({ RecipeIDs = function() return nil end })
+    eq(ns.Scans.AutoRecipes(), false)                                     -- no recipes listed
+    ns = accepted()
+    ns.env.inCombat = function() return true end
+    eq(ns.Scans.AutoRecipes(), false)
+    ns.env.inCombat = function() return false end
+    ns.Runner.Start(ns.Scans.AreaSpec(10))
+    eq(ns.Scans.AutoRecipes(), false)                                     -- another operation is running
+    runAll(ns)
+    ns.Consent.Stop(ns.db, ns.runtime)
+    eq(ns.Scans.AutoRecipes(), false)
+    eq(ns.db.scanned, nil)
+end)
+
+test('every run is measured: wall time, work time, frames, the longest frame and the frame rate', function()
+    local ns = accepted()
+    local now, fps = 0, 60
+    ns.env.clock = function() now = now + 1; return now end               -- every reading of the clock is 1 ms later
+    ns.env.framerate = function() fps = fps - 5; return fps end
+    ns.Runner.Start(ns.Scans.AreaSpec(20))
+    runAll(ns)
+    local run = ns.db.timings.runs[#ns.db.timings.runs]
+    eq(run.name, 'Map scan'); eq(run.result, 'finish'); eq(run.items, 20); eq(run.auto, nil)
+    assert(run.ticks >= 2, 'spread over several frames')
+    assert(run.wallMs >= run.workMs and run.workMs > 0, 'work is part of the wall time')
+    assert(run.maxTickMs >= ns.Runner.BUDGET_MS, 'a frame works up to the budget')
+    eq(run.fpsStart, 55); assert(run.fpsMin < run.fpsStart, 'the lowest frame rate during the run')
+    local op = ns.db.timings.operations['Map scan']
+    eq(op.count, 1); eq(op.finished, 1); eq(op.items, 20)
+    -- /tgfd timings prints the summary and reset clears it
+    ns.printed = {}
+    ns.Commands.Handle('timings')
+    has(printed(ns), 'Map scan: 1 runs')
+    ns.Commands.Handle('timings reset')
+    eq(next(ns.db.timings.operations), nil)
+end)
+
+test('every handled event and login step is measured, and a slow one is kept with the zone', function()
+    local ns = accepted()
+    local now = 0
+    ns.env.clock = function() return now end
+    ns.state.areaKey = '1453|Stormwind City|Stormwind City|Trade District|'
+    ns.Manager.HANDLERS.TEST_EVENT = function() now = now + 3 end      -- 3 ms: above SLOW_MS
+    ns.Manager.Handle('TEST_EVENT')
+    ns.Manager.HANDLERS.TEST_EVENT = function() now = now + 1 end
+    ns.Manager.Handle('TEST_EVENT')
+    local entry = ns.db.timings.events.TEST_EVENT
+    eq(entry.count, 2); eq(entry.totalMs, 4); eq(entry.maxMs, 3); eq(entry.lastMs, 1)
+    eq(entry.maxZone, ns.state.areaKey)
+    local slow = ns.db.timings.slow
+    eq(#slow, 1); eq(slow[1].event, 'TEST_EVENT'); eq(slow[1].ms, 3); eq(slow[1].build, '70862')
+    ns.Manager.Begin()
+    assert(ns.db.timings.events['login: client'], 'login steps are measured')
+    ns.Timings.Login(1.5, 12.25, 99)
+    local login = ns.db.timings.logins[#ns.db.timings.logins]
+    eq(login.loadMs, 1.5); eq(login.loginMs, 12.25); eq(login.records, 99)
+    ns.Manager.HANDLERS.TEST_EVENT = nil
+end)
+
 test('the help lists both scans', function()
     local ns = accepted()
     ns.Commands.Handle('help')

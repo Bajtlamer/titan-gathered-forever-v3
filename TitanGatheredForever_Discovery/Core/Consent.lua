@@ -5,7 +5,7 @@ local _, ns = ...
 local Consent = {}
 ns.Consent = Consent
 
-Consent.NOTICE_VERSION = 3
+Consent.NOTICE_VERSION = 4
 
 function Consent.Notice()
     local Text = ns.Text
@@ -14,7 +14,8 @@ function Consent.Notice()
         Text.Label('It records: everything you loot and where it came from, the NPCs and objects you talk to or target (IDs, names, services, vendor and trainer goods), quests, the zones and areas you enter, profession skills and the client build.'),
         Text.Label('It never records: chat, whispers, mail text, player GUIDs or names, guild names, or anything about the auction house.'),
         Text.Label('Nothing is sent anywhere. The game cannot send data, so you would hand it over yourself: ') .. Text.Value('/tgfd export') .. Text.Label(' checks and stamps the data, then you send the saved file.'),
-        Text.Label('Scans (') .. Text.Value('/tgfd scan recipes') .. Text.Label(', ') .. Text.Value('/tgfd scan areas') .. Text.Label(') run only when you type them. They show their progress, can be cancelled with ') .. Text.Value('/tgfd cancel') .. Text.Label(' and only read what the game already lists; they open no window and ask the server for nothing.'),
+        Text.Label('When you open a profession window, its recipes are read once per profession and client build. The map scan (the Scan maps button or ') .. Text.Value('/tgfd scan areas') .. Text.Label(') and the comparison (the Compare button) run only when you ask. They read only what the game already lists, open no window, ask the server for nothing and can be cancelled with ') .. Text.Value('/tgfd cancel') .. Text.Label('.'),
+        Text.Label('It also keeps how long each of its operations took, to find out what costs time.'),
         Text.Label('Recording starts by itself when the module is installed. To pause: ') .. Text.Value('/tgfd stop') .. Text.Label(', to resume: ') .. Text.Value('/tgfd start') .. Text.Label('.'),
     }
 end

@@ -20,5 +20,5 @@ end
 
 -- A unit description from the client adapter that must be skipped.
 function Privacy.Excluded(info)
-    return type(info) ~= 'table' or info.isPlayer == true or info.playerControlled == true
+    return type(info) ~= 'table' or info.isPlayer == true or info.playerControlled == true or info.isPet == true
 end

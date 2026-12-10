@@ -31,13 +31,18 @@ Manager.HANDLERS = {
     QUEST_ACCEPTED = function(...) ns.Quest.Accepted(last(...)) end,
     QUEST_TURNED_IN = function(id) ns.Quest.TurnedIn(id) end,
     SKILL_LINES_CHANGED = function() ns.Skill.Changed() end,
+    -- the recipes of a profession window the player opened, once per profession and client build
+    TRADE_SKILL_SHOW = function() ns.Scans.ProfessionOpened() end,
+    TRADE_SKILL_DATA_SOURCE_CHANGED = function() ns.Scans.ProfessionOpened() end,
 }
 
 function Manager.Handle(event, ...)
     if not ns.Consent.Collecting(ns.db, ns.runtime) then return end
     local handler = Manager.HANDLERS[event]
     if not handler then return end
-    local ok, err = pcall(handler, ...)
+    -- every handled event is measured (ns.Timings): how often it fires and how long the collector takes
+    local ok, err
+    if ns.Timings then ok, err = ns.Timings.Measure(event, handler, ...) else ok, err = pcall(handler, ...) end
     if not ok then
         ns.runtime.errors = (ns.runtime.errors or 0) + 1
         ns.runtime.lastError = tostring(err)
@@ -57,8 +62,10 @@ end
 -- Records the client and the current state once, then starts listening. Called when collection starts or resumes and at login.
 function Manager.Begin()
     if ns.api and ns.Consent.Collecting(ns.db, ns.runtime) then
-        for _, step in ipairs({ ns.Client.Record, ns.Area.Changed, ns.Skill.Changed }) do
-            local ok, err = pcall(step)
+        for _, entry in ipairs({ { 'login: client', ns.Client.Record }, { 'login: area', ns.Area.Changed },
+            { 'login: skills', ns.Skill.Changed } }) do
+            local ok, err
+            if ns.Timings then ok, err = ns.Timings.Measure(entry[1], entry[2]) else ok, err = pcall(entry[2]) end
             if not ok then
                 ns.runtime.errors = (ns.runtime.errors or 0) + 1
                 ns.runtime.lastError = tostring(err)

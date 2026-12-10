@@ -18,10 +18,18 @@ function Api.Default()
     api.Unit = function(unit)
         local guid = S.String(S.Call(UnitGUID, unit))
         if not guid then return nil end
+        -- A flag the client keeps secret counts as set, so a unit that cannot be told apart is skipped, never recorded.
+        local function flag(fn, ...)
+            local value = S.Call(fn, ...)
+            if not S.Public(value) then return true end
+            return value == true
+        end
         return { guid = guid, name = S.String(S.Call(UnitName, unit)), level = S.Number(S.Call(UnitLevel, unit)),
             classification = S.String(S.Call(UnitClassification, unit)), creatureType = S.String(S.Call(UnitCreatureType, unit)),
-            family = S.String(S.Call(UnitCreatureFamily, unit)), isPlayer = S.Call(UnitIsPlayer, unit) == true,
-            playerControlled = S.Call(UnitPlayerControlled, unit) == true }
+            family = S.String(S.Call(UnitCreatureFamily, unit)), isPlayer = flag(UnitIsPlayer, unit),
+            playerControlled = flag(UnitPlayerControlled, unit),
+            -- the player's own pet, and the pet or companion of another player
+            isPet = flag(UnitIsUnit, unit, 'pet') or (UnitIsOtherPlayersPet ~= nil and flag(UnitIsOtherPlayersPet, unit)) }
     end
 
     api.Zone = function()
