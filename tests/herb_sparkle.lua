@@ -780,6 +780,75 @@ test('the log records whether the soft target is an object and its game icon tex
     CreateFrame = nil
 end)
 
+-- The label of a skinnable corpse: name, health bar and level are hidden for a skinner, the game icon stays.
+local function corpseParts(H, p)
+    local unitFrame = widget('Frame')
+    unitFrame.SoftTargetFrame = widget('Frame')
+    unitFrame.SoftTargetFrame.Icon = p.UnitFrame.SoftTargetFrame.Icon
+    local health, level, name = widget('StatusBar'), widget('Frame'), widget('FontString')
+    unitFrame.GetChildren = function() return health, unitFrame.SoftTargetFrame, level end
+    unitFrame.GetRegions = function() return name end
+    local extra = widget('Frame')
+    p.UnitFrame = unitFrame
+    p.GetChildren = function() return unitFrame, extra end
+    return { health = health, level = level, name = name, extra = extra, unitFrame = unitFrame }
+end
+
+test('a skinnable corpse label keeps only the game icon for a skinner, and gets everything back after', function()
+    local _, H, p = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update()
+    eq(H.sparkle:IsShown(), true)
+    eq(parts.health.alpha, 0); eq(parts.level.alpha, 0); eq(parts.name.alpha, 0); eq(parts.extra.alpha, 0)
+    eq(parts.unitFrame.alpha, 1); eq(parts.unitFrame.SoftTargetFrame.alpha, 1)
+    parts.health.alpha = 1                                  -- the game refreshes the label
+    H.Update(); eq(parts.health.alpha, 0)
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'softinteract')
+    eq(parts.health.alpha, 1); eq(parts.level.alpha, 1); eq(parts.name.alpha, 1); eq(parts.extra.alpha, 1)
+    CreateFrame = nil
+end)
+
+test('moving from a corpse to another label shows the corpse label again', function()
+    local _, H, p, icon = corpseWorld({ Skinning = 20, Herbs = 5 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update(); eq(parts.health.alpha, 0)
+    icon.texture = 'Cursor Crosshair_GatherHerbs_64'; world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(H.sparkle:IsShown(), true); eq(parts.health.alpha, 1)
+    icon.texture = 'Cursor Crosshair_Skin_64'; world.names.softinteract = 'Gray Wolf'
+    H.Update(); eq(parts.health.alpha, 0)
+    local q = widget('Frame'); local other = widget('Texture'); other.texture = 'Cursor Crosshair_Skin_64'
+    q.UnitFrame = { SoftTargetFrame = { Icon = other } }
+    local otherParts = corpseParts(H, q)
+    world.plates.softinteract = q
+    H.Update()
+    eq(parts.health.alpha, 1); eq(otherParts.health.alpha, 0)
+    CreateFrame = nil
+end)
+
+test('without Skinning the corpse label is left alone', function()
+    local _, H, p = corpseWorld({ Herbs = 5 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update()
+    eq(parts.health.alpha, 1); eq(parts.name.alpha, 1)
+    CreateFrame = nil
+end)
+
+test('the log says whether the sparkle shows and the alpha of the game icon, after the update', function()
+    local ns, H, _, icon = sparkleWorld()
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    local entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.sparkle, true); eq(entry.iconAlpha, 0)
+    world.names.softinteract = 'Mailbox'
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.sparkle, false); eq(entry.iconAlpha, 1)
+    icon.GetAlpha = function() return SECRET end
+    world.names.softinteract = 'Briarthorn'
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    eq(ns.db.herbSparkleLog[#ns.db.herbSparkleLog].iconAlpha, 'secret')
+    CreateFrame = nil
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

@@ -2,6 +2,16 @@
 
 Updated 2026-12-11. Versions up to 0.6.116 are published (released 2026-12-11) in release-notes/ref-0.6.116.md (0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.117 (not released)
+
+### Changed
+
+- **Gathering sparkle: no name, health bar or level over a skinnable corpse, 0.6.117.** For a character with Skinning (and the skinning sparkle on), the label the game draws over the soft-targeted skinnable corpse keeps only the skinning icon in the sparkle; the creature's name, its empty health bar and its level are hidden while the sparkle marks it and come back when it leaves.
+
+### Under investigation
+
+- **Gathering sparkle: some icons show twice, 0.6.117.** Seen on a quest barrel with a question mark icon (other objects off, no sparkle drawn). The live log (TitanGatheredForeverDB.herbSparkleLog) now records after each change whether the sparkle shows and the alpha of the game icon, to tell whether the second icon is the game's own.
+
 ## Release 0.6.116 (released 2026-12-11; notes in release-notes/ref-0.6.116.md)
 
 ### Fixed
