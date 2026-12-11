@@ -229,7 +229,7 @@ test('prices are looked up for this realm and described with their age', functio
     eq(ns.AuctionScan.Age(200000), '2 d ago')
     time = function() return 1600 end
     assert(ns.AuctionScan.Status():find('Scanned 10 min ago: 1 items priced (1 reagents) from 50 auctions', 1, true))
-    eq(ns.AuctionScan.ShortStatus(), '|cgoldPrices |r|cgreen10 min ago|r')
+    eq(ns.AuctionScan.ShortStatus(), '|cgoldLast scan: |r|cgreen10 min ago|r|cgold.|r')
     ns.AuctionScan.Clear(); eq(ns.db.auction, nil); assert(ns.AuctionScan.Status():find('No auction prices', 1, true))
     time = nil
 end)
@@ -308,7 +308,7 @@ test('the button appears with the auction house window and starts a scan with a 
     eq((ns.AuctionScan.Details()), 'Reading auctions: 25% (50 of 200)')
     ns.AuctionScan.instance.phase = nil
     ns.AuctionScan.RefreshButton()
-    eq(bar.shown, false); eq(label.shown, true); eq(label.text, '|cgoldNo prices yet|r')
+    eq(bar.shown, false); eq(label.shown, true); eq(label.text, '|cgoldLast scan: none.|r')
     ns.AuctionScan.Initialize()
     eq(ns.AuctionScan.frame.events, 7)
     _G.AuctionHouseFrame, CreateFrame, C_Timer = nil, nil, nil

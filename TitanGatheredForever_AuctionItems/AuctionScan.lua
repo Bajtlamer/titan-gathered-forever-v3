@@ -254,9 +254,10 @@ function Scan.ShortStatus()
     if type(saved) ~= 'table' or not saved.at then
         local log = ns.db and ns.db.auctionLog
         local last = log and log[#log]
-        return Style.Label(last and last.result == 'no-answer' and 'No answer' or 'No prices yet')
+        return Style.Label('Last scan: ' .. (last and last.result == 'no-answer' and 'no answer.' or 'none.'))
     end
-    return Style.Label('Prices ') .. Style.Date(Scan.Age(math.max(0, (time and time() or saved.at) - saved.at)))
+    return Style.Label('Last scan: ') .. Style.Date(Scan.Age(math.max(0, (time and time() or saved.at) - saved.at)))
+        .. Style.Label('.')
 end
 
 function Scan.Clear()
@@ -400,7 +401,7 @@ function Scan.Attach()
     button:SetScript('OnLeave', function() GameTooltip:Hide() end)
     -- The short status is a small frame of its own, so its tooltip can give the full sentence.
     local holder = CreateFrame('Frame', nil, button)
-    holder:SetSize(110, 16)
+    holder:SetSize(160, 16)
     holder:SetPoint('RIGHT', button, 'LEFT', -6, 0)
     holder:EnableMouse(true)
     holder:SetScript('OnEnter', showDetails)

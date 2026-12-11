@@ -6,7 +6,7 @@ Updated 2026-12-11. Versions up to 0.6.116 are published (released 2026-12-11) i
 
 ### Changed
 
-- **Auction house: Scan prices sits in the bottom strip of the window, 0.6.119.** The button and its status moved from below the auction house window into its bottom strip, left of Gear upgrades on the Buy tab (left of the game's own button at the right end on other tabs, or in the corner). The status and the progress bar are short ("Prices 10 min ago", "Waiting 7 s", "Reading 15%"); the full text (auction and item counts) is in their tooltip.
+- **Auction house: Scan prices sits in the bottom strip of the window, 0.6.119.** The button and its status moved from below the auction house window into its bottom strip, left of Gear upgrades on the Buy tab (left of the game's own button at the right end on other tabs, or in the corner). The status and the progress bar are short: "Last scan: 10 min ago." when idle, and during a scan the step it is on ("Waiting 7 s", "Queued", "Sent", "Receiving", "Reading 15%"); the full text (auction and item counts) is in their tooltip.
 
 ## Source 0.6.118 (not released)
 
