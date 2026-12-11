@@ -70,7 +70,7 @@ Sparkle size, offsets and animation timing; the exact poll interval; tests in `t
 - Prior art settles the frame question: NodeIcons (https://github.com/Ironship/NodeIcons, GPLv3, supports Forever 1.60.1) turns `SoftTargetNameplateInteract` on and anchors its own icon to `C_NamePlate.GetNamePlateForUnit('softinteract')` (`plate.UnitFrame.SoftTargetFrame.Icon` when shown). It also marks one node at a time. We reuse the facts (setting names and values), not its code.
 - Owner decision after comparing with NodeIcons: keep our own feature, the sparkle look, herbs only (option 2). When NodeIcons is loaded it owns the client settings and ours leaves them alone; the sparkle still shows.
 
-Settings the feature keeps while on: `SoftTargetInteract = 3`, `SoftTargetInteractRange = 15`, `SoftTargetInteractArc = 2` (all around the player), `SoftTargetNameplateInteract = 1`, `SoftTargetIconInteract = 1`, `SoftTargetIconGameObject = 1`, `SoftTargetLowPriorityIcons = 1`. They are re-applied when the client changes them (`CVAR_UPDATE`), so a graphics preset cannot switch them off.
+Settings the feature keeps while on: `SoftTargetInteract = 3`, `SoftTargetInteractRange = 15`, `SoftTargetInteractArc = 2` (all around the player), `SoftTargetNameplateInteract = 1`, `SoftTargetIconInteract = 1`, `SoftTargetIconGameObject = 1` (`SoftTargetLowPriorityIcons = 1` until 0.6.117; dropped in 0.6.118 as the suspect of a second game icon over quest objects, the player's own value is put back). They are re-applied when the client changes them (`CVAR_UPDATE`), so a graphics preset cannot switch them off.
 
 ## Live result (2026-12-07, 0.6.101 to 0.6.106)
 

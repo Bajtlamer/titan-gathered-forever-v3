@@ -20,8 +20,10 @@ Sparkle.WANTED = {
     { 'SoftTargetNameplateInteract', '1' },     -- the label frame the sparkle hangs on
     { 'SoftTargetIconInteract', '1' },
     { 'SoftTargetIconGameObject', '1' },        -- the icon over herbs and other world objects
-    { 'SoftTargetLowPriorityIcons', '1' },
 }
+-- Settings an earlier version kept and this one no longer changes: the player's own value is put back once.
+-- SoftTargetLowPriorityIcons (until 0.6.117) is suspected of the second game icon over quest objects (live 0.6.117).
+Sparkle.RETIRED = { 'SoftTargetLowPriorityIcons' }
 local MANAGED = {}
 -- By lower-case name: CVAR_UPDATE may report the name in another case.
 for _, pair in ipairs(Sparkle.WANTED) do MANAGED[pair[1]:lower()] = pair[2] end
@@ -43,9 +45,6 @@ local ICONS = {
     Mining = { 'Cursor_Mine_64', 'Interface\\Icons\\INV_Ore_Copper_01' },
     Skinning = { 'Cursor_Skin_64', 'Interface\\Icons\\INV_Misc_Pelt_Wolf_01' },
 }
--- Other objects (chests, mailboxes, quest objects) show the game's own icon: its texture "Cursor Crosshair_X_64" is
--- the atlas "Cursor_X_64" (live: herbs). The gear stands in when it cannot be read or drawn.
-local GEAR = 'Interface\\Icons\\INV_Misc_Gear_01'
 
 -- The seed kind of a node name ('Herbs' or 'Mining'), nil for anything else.
 local function kindOf(name)
@@ -116,6 +115,19 @@ local function iconTextureOf(plate)
     return (type(texture) == 'string' or type(texture) == 'number') and texture or nil
 end
 
+-- The alpha of the game icon on a label frame (0 while its copy sits in the sparkle), for the live check of a
+-- doubled icon: the second icon is the game's own when the sparkle is off or this alpha is 0.
+local function iconAlphaOf(plate)
+    local unitFrame = plate and plate.UnitFrame
+    local target = type(unitFrame) == 'table' and unitFrame.SoftTargetFrame or nil
+    local icon = type(target) == 'table' and target.Icon or nil
+    if type(icon) ~= 'table' or not icon.GetAlpha then return nil end
+    local ok, alpha = pcall(icon.GetAlpha, icon)
+    if not ok then return 'error' end
+    if not ns.IsPublic(alpha) then return 'secret' end
+    return type(alpha) == 'number' and alpha or nil
+end
+
 -- unit: the unit of a nameplate event; nil or 'softinteract' means the soft target itself. A nameplate of another
 -- unit is logged only when it is the soft target or a herb, so enemy nameplates do not push the herbs out of the log.
 function Sparkle.Record(event, unit)
@@ -131,8 +143,8 @@ function Sparkle.Record(event, unit)
     local plate = plateOf(other and unit or SOFT)
     local entry = { at = time and time() or 0, event = event, name = name, herb = herb, plate = plate ~= nil,
         unit = other and unit or nil, soft = soft, cvars = cvars(), object = objectState(other and unit or SOFT),
-        iconTexture = iconTextureOf(plate),
-        objects = type(ns.settings) == 'table' and ns.settings.sparkleObjects == true }
+        iconTexture = iconTextureOf(plate), iconAlpha = iconAlphaOf(plate),
+        sparkle = Sparkle.sparkle ~= nil and Sparkle.sparkle:IsShown() == true }
     ns.db.herbSparkleLog = ns.db.herbSparkleLog or {}
     local list = ns.db.herbSparkleLog
     local previous = list[#list]
@@ -187,8 +199,6 @@ end
 -- character has the profession.
 function Sparkle.Marks(kind)
     if type(ns.settings) ~= 'table' then return false end
-    -- Other objects need no module or profession, and are off until switched on (sparkleObjects).
-    if kind == 'Objects' then return ns.settings.sparkleObjects == true end
     if not ICONS[kind] or not hasModule(kind) then return false end
     if ns.settings['sparkle' .. kind] == false then return false end
     return trained(kind)
@@ -197,7 +207,6 @@ end
 -- The master switch (key herbSparkle, kept from the herb sparkle) with at least one gathering module loaded.
 function Sparkle.Enabled()
     if type(ns.settings) ~= 'table' or ns.settings.herbSparkle == false then return false end
-    if ns.settings.sparkleObjects == true then return true end
     for _, kind in ipairs(Sparkle.KINDS) do if hasModule(kind) then return true end end
     return false
 end
@@ -248,6 +257,11 @@ function Sparkle.ApplySettings()
             writeCVar(name, wanted)
         end
     end
+    for _, name in ipairs(Sparkle.RETIRED) do
+        local value = saved[name]
+        saved[name] = nil
+        if type(value) == 'string' and value ~= '' then writeCVar(name, value) end
+    end
     busy = false
     if not next(saved) then ns.settings.herbSparkleSaved = nil end
 end
@@ -264,6 +278,10 @@ function Sparkle.RestoreSettings()
         local value = saved[pair[1]]
         if type(value) == 'string' and value ~= '' then writeCVar(pair[1], value) end
     end
+    for _, name in ipairs(Sparkle.RETIRED) do
+        local value = saved[name]
+        if type(value) == 'string' and value ~= '' then writeCVar(name, value) end
+    end
     busy = false
 end
 
@@ -279,16 +297,17 @@ function Sparkle.OnEvent(event, arg)
         end
         return
     end
-    -- The live check logs must never stop the sparkle.
+    if event == 'NAME_PLATE_UNIT_ADDED' and type(arg) == 'string' then plates[arg] = true end
+    local removedSoft = false
+    if event == 'NAME_PLATE_UNIT_REMOVED' then
+        removedSoft = arg == SOFT or (arg and Sparkle.IsSoftTarget(arg)) or false
+        if type(arg) == 'string' then plates[arg] = nil end
+    end
+    if removedSoft then Sparkle.Hide() else Sparkle.Update() end
+    -- Logged after the update, so the entry shows what the player sees; the live check logs must never stop the
+    -- sparkle.
     pcall(Sparkle.Record, event, arg)
     if event == 'PLAYER_SOFT_INTERACT_CHANGED' then pcall(Sparkle.RecordCorpse) end
-    if event == 'NAME_PLATE_UNIT_ADDED' and type(arg) == 'string' then plates[arg] = true end
-    if event == 'NAME_PLATE_UNIT_REMOVED' then
-        local soft = arg == SOFT or (arg and Sparkle.IsSoftTarget(arg))
-        if type(arg) == 'string' then plates[arg] = nil end
-        if soft then Sparkle.Hide(); return end
-    end
-    Sparkle.Update()
 end
 
 -- The sparkle: a gold glow that breathes and four stars that drift up and fade, one frame reused for every herb.
@@ -377,13 +396,7 @@ local function copyIcon(copy, icon, kind)
     local readAtlas, atlas = pcall(icon.GetAtlas, icon)
     local readTexture, texture = pcall(icon.GetTexture, icon)
     local image = ICONS[kind]
-    if not image then
-        local name = readTexture and ns.IsPublic(texture) and type(texture) == 'string'
-            and texture:match('^Cursor Crosshair_(.+)$') or nil
-        image = { name and ('Cursor_' .. name) or nil, GEAR }
-    end
-    local set, result = false, false
-    if image[1] then set, result = pcall(copy.SetAtlas, copy, image[1]) end
+    local set, result = pcall(copy.SetAtlas, copy, image[1])
     local copied = 'atlas'
     if not set or result == false then copy:SetTexture(image[2]); copied = 'texture' end
     local grey, value = pcall(icon.IsDesaturated, icon)
@@ -431,7 +444,38 @@ function Sparkle.RecordCorpse()
     while #list > 5 do table.remove(list, 1) end
 end
 
+-- A skinnable corpse has a label only because enemy nameplates are on: the game draws the creature's name, its empty
+-- health bar and its level there. For a character who can skin it, everything on that label but the game icon is
+-- made invisible while the sparkle marks the corpse, and shown again when the sparkle leaves it.
+local hiddenParts, hiddenPlate = {}, nil
+local function showPlateParts()
+    for part in pairs(hiddenParts) do pcall(part.SetAlpha, part, 1) end
+    hiddenParts, hiddenPlate = {}, nil
+end
+
+local function hideParts(keep, ...)
+    for i = 1, select('#', ...) do
+        local part = select(i, ...)
+        if type(part) == 'table' and part ~= keep and part.SetAlpha and pcall(part.SetAlpha, part, 0) then
+            hiddenParts[part] = true
+        end
+    end
+end
+
+-- Called on every update: the game may show a part again when it refreshes the label.
+local function hidePlateParts(plate)
+    local unitFrame = type(plate) == 'table' and plate.UnitFrame or nil
+    if type(unitFrame) ~= 'table' then return end
+    if hiddenPlate ~= plate then showPlateParts() end
+    hiddenPlate = plate
+    local keep = unitFrame.SoftTargetFrame
+    if plate.GetChildren then pcall(function() hideParts(unitFrame, plate:GetChildren()) end) end
+    if unitFrame.GetChildren then pcall(function() hideParts(keep, unitFrame:GetChildren()) end) end
+    if unitFrame.GetRegions then pcall(function() hideParts(keep, unitFrame:GetRegions()) end) end
+end
+
 function Sparkle.Hide()
+    showPlateParts()
     showGameIcon()
     if Sparkle.sparkle then Sparkle.sparkle:Hide() end
 end
@@ -451,16 +495,14 @@ function Sparkle.IconKind(icon)
     return nil
 end
 
--- The soft target is a world object, not a character (only objects count as other objects).
-local function isObject() return objectState(SOFT) == true end
-
 -- Shows the sparkle on the soft target when it is a marked gathering type with a label frame, hides it otherwise.
 function Sparkle.Update()
     if not Sparkle.Enabled() or not CreateFrame then Sparkle.Hide(); return end
     local plate = softPlate()
     local icon = iconOf(plate)
-    local kind = Sparkle.Kind(nameOf(SOFT)) or Sparkle.IconKind(icon) or (isObject() and 'Objects' or nil)
+    local kind = Sparkle.Kind(nameOf(SOFT)) or Sparkle.IconKind(icon)
     if not plate or not kind or not Sparkle.Marks(kind) then Sparkle.Hide(); return end
+    if kind == 'Skinning' then hidePlateParts(plate) else showPlateParts() end
     Sparkle.sparkle = Sparkle.sparkle or createSparkle()
     local anchor = icon and icon.IsShown and icon:IsShown() and icon or plate
     local frame = Sparkle.sparkle

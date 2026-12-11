@@ -155,7 +155,7 @@ test('apply saves originals once and sets the wanted values', function()
     world.cvars.SoftTargetIconInteract = '1'
     H.ApplySettings()
     eq(table.concat(world.set, ','), 'SoftTargetInteractRange=15,SoftTargetInteractArc=2,SoftTargetNameplateInteract=1,'
-        .. 'SoftTargetIconGameObject=1,SoftTargetLowPriorityIcons=1')
+        .. 'SoftTargetIconGameObject=1')
     local saved = ns.settings.herbSparkleSaved
     eq(saved.SoftTargetIconGameObject, '0'); eq(saved.SoftTargetInteractRange, '10')
     eq(saved.SoftTargetInteract, nil); eq(saved.SoftTargetIconInteract, nil)     -- already wanted: not saved
@@ -696,7 +696,7 @@ test('no hint with enemy nameplates on, skinning off, untrained or without the m
     end
 end)
 
--- Other objects: every world object the interact key would use, off by default, with the game's own icon.
+-- Other objects (0.6.107 to 0.6.117) are no longer marked: only herbs, ore and skinnable corpses.
 
 local function objectWorld(texture, isObject)
     local ns, H, p, icon = sparkleWorld()
@@ -707,76 +707,116 @@ local function objectWorld(texture, isObject)
     return ns, H, p, icon
 end
 
-test('other objects are off by default', function()
-    local _, H = objectWorld('Cursor Crosshair_Mail_64', true)
-    H.Update()
-    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
-    UnitIsGameObject, CreateFrame = nil, nil
-end)
-
-test('switched on, a mailbox sparkles with the game icon it shows', function()
-    local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
-    ns.settings.sparkleObjects = true
-    H.Update()
-    eq(H.sparkle:IsShown(), true); eq(H.sparkle.icon.atlas, 'Cursor_Mail_64')
-    UnitIsGameObject, CreateFrame = nil, nil
-end)
-
-test('the gear stands in when the game icon cannot be read or drawn', function()
-    local ns, H, _, icon = objectWorld(SECRET, true)
-    ns.settings.sparkleObjects = true
-    H.Update()
-    eq(H.sparkle.icon.texture, 'Interface\\Icons\\INV_Misc_Gear_01')
-    icon.texture = 'Cursor Crosshair_Unknown_64'
-    H.sparkle.icon.SetAtlas = function() return false end
-    H.sparkle.icon.texture = nil
-    H.Update()
-    eq(H.sparkle.icon.texture, 'Interface\\Icons\\INV_Misc_Gear_01')
-    UnitIsGameObject, CreateFrame = nil, nil
-end)
-
-test('characters are never other objects', function()
-    local ns, H = objectWorld('Cursor Crosshair_Speak_64', false)
+test('a mailbox or quest object never sparkles, even with the old switch saved as on', function()
+    local ns, H = objectWorld('Cursor Crosshair_QuestInteract_64', true)
     ns.settings.sparkleObjects = true
     H.Update()
     eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
-    UnitIsGameObject = nil
-    H.Update()
-    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
-    CreateFrame = nil
-end)
-
-test('a herb without Herbalism stays unmarked even with other objects on', function()
-    local ns, H = sparkleWorld()
-    UnitIsGameObject = function() return true end
-    ns.NpcSources = { Skills = function() return { Skinning = 1 } end }
-    ns.settings.sparkleObjects = true
-    H.Update()
-    eq(H.sparkle == nil or not H.sparkle:IsShown(), true)
-    UnitIsGameObject, CreateFrame = nil, nil
-end)
-
-test('other objects work without any gathering module', function()
-    local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
     ns.Catalog.modules = {}
     eq(H.Enabled(), false)
-    ns.settings.sparkleObjects = true
-    eq(H.Enabled(), true)
-    H.Update(); eq(H.sparkle:IsShown(), true)
     UnitIsGameObject, CreateFrame = nil, nil
+end)
+
+test('the old Other objects switch is dropped from the settings', function()
+    local ns = {}
+    assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+    local settings = select(2, ns.Settings.Initialize({ schema = 1, settings = { sparkleObjects = true } }))
+    eq(settings.sparkleObjects, nil)
+end)
+
+test('the low priority icons setting is no longer changed and the player value comes back once', function()
+    local ns, H = fresh()
+    world.cvars.SoftTargetLowPriorityIcons = '1'
+    ns.settings.herbSparkleSaved = { SoftTargetLowPriorityIcons = '0', SoftTargetIconGameObject = '0' }
+    H.ApplySettings()
+    eq(world.cvars.SoftTargetLowPriorityIcons, '0')
+    eq(ns.settings.herbSparkleSaved.SoftTargetLowPriorityIcons, nil)
+    eq(ns.settings.herbSparkleSaved.SoftTargetIconGameObject, '0')
+    world.cvars.SoftTargetLowPriorityIcons = '1'               -- the player's own choice later
+    H.ApplySettings()
+    eq(world.cvars.SoftTargetLowPriorityIcons, '1')
+    for _, change in ipairs(world.set) do assert(change ~= 'SoftTargetLowPriorityIcons=1', 'never set to 1') end
 end)
 
 test('the log records whether the soft target is an object and its game icon texture', function()
     local ns, H = objectWorld('Cursor Crosshair_Mail_64', true)
     H.Record('PLAYER_SOFT_INTERACT_CHANGED')
     local entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
-    eq(entry.object, true); eq(entry.iconTexture, 'Cursor Crosshair_Mail_64'); eq(entry.objects, false)
+    eq(entry.object, true); eq(entry.iconTexture, 'Cursor Crosshair_Mail_64')
     UnitIsGameObject = nil
     world.names.softinteract = 'Mailbox 2'
-    ns.settings.sparkleObjects = true
     H.Record('PLAYER_SOFT_INTERACT_CHANGED')
     entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
-    eq(entry.object, 'no API'); eq(entry.objects, true)
+    eq(entry.object, 'no API')
+    CreateFrame = nil
+end)
+
+-- The label of a skinnable corpse: name, health bar and level are hidden for a skinner, the game icon stays.
+local function corpseParts(H, p)
+    local unitFrame = widget('Frame')
+    unitFrame.SoftTargetFrame = widget('Frame')
+    unitFrame.SoftTargetFrame.Icon = p.UnitFrame.SoftTargetFrame.Icon
+    local health, level, name = widget('StatusBar'), widget('Frame'), widget('FontString')
+    unitFrame.GetChildren = function() return health, unitFrame.SoftTargetFrame, level end
+    unitFrame.GetRegions = function() return name end
+    local extra = widget('Frame')
+    p.UnitFrame = unitFrame
+    p.GetChildren = function() return unitFrame, extra end
+    return { health = health, level = level, name = name, extra = extra, unitFrame = unitFrame }
+end
+
+test('a skinnable corpse label keeps only the game icon for a skinner, and gets everything back after', function()
+    local _, H, p = corpseWorld({ Skinning = 20 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update()
+    eq(H.sparkle:IsShown(), true)
+    eq(parts.health.alpha, 0); eq(parts.level.alpha, 0); eq(parts.name.alpha, 0); eq(parts.extra.alpha, 0)
+    eq(parts.unitFrame.alpha, 1); eq(parts.unitFrame.SoftTargetFrame.alpha, 1)
+    parts.health.alpha = 1                                  -- the game refreshes the label
+    H.Update(); eq(parts.health.alpha, 0)
+    H.OnEvent('NAME_PLATE_UNIT_REMOVED', 'softinteract')
+    eq(parts.health.alpha, 1); eq(parts.level.alpha, 1); eq(parts.name.alpha, 1); eq(parts.extra.alpha, 1)
+    CreateFrame = nil
+end)
+
+test('moving from a corpse to another label shows the corpse label again', function()
+    local _, H, p, icon = corpseWorld({ Skinning = 20, Herbs = 5 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update(); eq(parts.health.alpha, 0)
+    icon.texture = 'Cursor Crosshair_GatherHerbs_64'; world.names.softinteract = 'Briarthorn'
+    H.Update(); eq(H.sparkle:IsShown(), true); eq(parts.health.alpha, 1)
+    icon.texture = 'Cursor Crosshair_Skin_64'; world.names.softinteract = 'Gray Wolf'
+    H.Update(); eq(parts.health.alpha, 0)
+    local q = widget('Frame'); local other = widget('Texture'); other.texture = 'Cursor Crosshair_Skin_64'
+    q.UnitFrame = { SoftTargetFrame = { Icon = other } }
+    local otherParts = corpseParts(H, q)
+    world.plates.softinteract = q
+    H.Update()
+    eq(parts.health.alpha, 1); eq(otherParts.health.alpha, 0)
+    CreateFrame = nil
+end)
+
+test('without Skinning the corpse label is left alone', function()
+    local _, H, p = corpseWorld({ Herbs = 5 }, 'Cursor Crosshair_Skin_64')
+    local parts = corpseParts(H, p)
+    H.Update()
+    eq(parts.health.alpha, 1); eq(parts.name.alpha, 1)
+    CreateFrame = nil
+end)
+
+test('the log says whether the sparkle shows and the alpha of the game icon, after the update', function()
+    local ns, H, _, icon = sparkleWorld()
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    local entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.sparkle, true); eq(entry.iconAlpha, 0)
+    world.names.softinteract = 'Mailbox'
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    entry = ns.db.herbSparkleLog[#ns.db.herbSparkleLog]
+    eq(entry.sparkle, false); eq(entry.iconAlpha, 1)
+    icon.GetAlpha = function() return SECRET end
+    world.names.softinteract = 'Briarthorn'
+    H.OnEvent('PLAYER_SOFT_INTERACT_CHANGED')
+    eq(ns.db.herbSparkleLog[#ns.db.herbSparkleLog].iconAlpha, 'secret')
     CreateFrame = nil
 end)
 

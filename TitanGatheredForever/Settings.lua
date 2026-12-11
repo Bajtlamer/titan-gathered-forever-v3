@@ -56,6 +56,8 @@ function ns.Settings.Initialize(saved)
     if settings.herbSparkleHeight ~= 0 and settings.herbSparkleHeight ~= 40 and settings.herbSparkleHeight ~= 80
         and settings.herbSparkleHeight ~= 120 then settings.herbSparkleHeight = 40 end
     if type(settings.herbSparkleSaved) ~= 'table' then settings.herbSparkleSaved = nil end
+    -- The Other objects switch of the sparkle was removed in 0.6.118.
+    settings.sparkleObjects = nil
     if type(settings.mapTrainers) ~= 'boolean' then settings.mapTrainers = true end
     if type(settings.mapRecipeVendors) ~= 'boolean' then settings.mapRecipeVendors = true end
     if type(settings.mapWeaponMasters) ~= 'boolean' then settings.mapWeaponMasters = true end

@@ -103,9 +103,6 @@ local function gatheringRows(rows)
                 end
             end
         end
-        rows[#rows + 1] = onWhenTrue('Other objects: chests, mailboxes, quest objects and the like', 'sparkleObjects', function()
-            ns.HerbSparkle.Toggle()
-        end)
         rows[#rows + 1] = choice('Sparkle height', function()
             local labels = { [0] = 'On the icon', [40] = 'A bit lower', [80] = 'Lower', [120] = 'Lowest' }
             local options = {}
