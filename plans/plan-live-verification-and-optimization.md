@@ -18,7 +18,7 @@ Written 2026-11-15 at the state of 0.5.53-beta (branch feat/npc-sources, pull re
 
 - One tabbed window (minimap button): Unlearned recipes, Trainers, Lifetime materials, Observed chances, Profession actions, Crafting and cooking, Crafting profit, Reagent use, PvP Board. Classic panel tabs, scroll bars, search, combo boxes, shared saved position. Reagent window (/tgf recipe, the Reagents button in the profession window header, a Reagents entry in the recipe right-click menu), export window and icon window. All windows are opaque and remember their position; the profession window and the auction house window of the client can be moved too.
 - Trainer and recipe vendor pins from a Classic seed plus live observation, tooltips with learned status, rank rows, trainers list with visited status.
-- Auction scan (button below the auction house window): prices of reagents and products of the installed professions, tooltips, reagent window columns, crafting profit list with thin-market handling.
+- Auction scan (button in the bottom strip of the auction house window since 0.6.119): prices of reagents and products of the installed professions, tooltips, reagent window columns, crafting profit list with thin-market handling.
 - Modular data: every profession addon carries the recipe book of its profession; the core works with installed and switched-on professions only.
 - Titan Command History: persistent history of commands and chat lines, arrow keys, window with tabs Commands, Conversations and Favorites, favorites, Titan plugin and minimap button, saved window position.
 
@@ -62,7 +62,7 @@ Do these in the game after a full restart (new files exist in 0.5.36, 0.5.37, 0.
 
 ### 3.5 Auction scan and prices
 
-- [ ] The Scan prices button and the progress bar appear below the auction house window; the bar shows waiting and then reading with a percentage; the chat shows the answer, every quarter of a long list and the result (0.5.37 to 0.5.41, buttons seen once).
+- [ ] The Scan prices button and the progress bar appear in the bottom strip of the auction house window, left of Gear upgrades (0.6.119), and their tooltip gives the full text; the bar shows waiting and then reading with a percentage; the chat shows the answer, every quarter of a long list and the result (0.5.37 to 0.5.41, buttons seen once).
 - [ ] Sales ledger (0.5.122, log 0.5.123): sell items, open the mailbox, then /reload; read the saved variables `sales.entries` and `mailLog` (subject text, stack size, invoice values before and after opening the mail, received money against buyout minus fee plus deposit).
 - [ ] auctionLog after a scan: requested, the throttled message events, update-ignored once, done with entries, items, distinct and seconds. Compare seconds with the 7.2 s of the second scan (287,853 auctions).
 - [ ] The saved block `auction` is smaller than the 139 KB of the full item list because only reagents and products of the installed professions are kept (0.5.53). Note the size before and after.
