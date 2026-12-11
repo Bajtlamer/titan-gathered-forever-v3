@@ -20,8 +20,10 @@ Sparkle.WANTED = {
     { 'SoftTargetNameplateInteract', '1' },     -- the label frame the sparkle hangs on
     { 'SoftTargetIconInteract', '1' },
     { 'SoftTargetIconGameObject', '1' },        -- the icon over herbs and other world objects
-    { 'SoftTargetLowPriorityIcons', '1' },
 }
+-- Settings an earlier version kept and this one no longer changes: the player's own value is put back once.
+-- SoftTargetLowPriorityIcons (until 0.6.117) is suspected of the second game icon over quest objects (live 0.6.117).
+Sparkle.RETIRED = { 'SoftTargetLowPriorityIcons' }
 local MANAGED = {}
 -- By lower-case name: CVAR_UPDATE may report the name in another case.
 for _, pair in ipairs(Sparkle.WANTED) do MANAGED[pair[1]:lower()] = pair[2] end
@@ -43,9 +45,6 @@ local ICONS = {
     Mining = { 'Cursor_Mine_64', 'Interface\\Icons\\INV_Ore_Copper_01' },
     Skinning = { 'Cursor_Skin_64', 'Interface\\Icons\\INV_Misc_Pelt_Wolf_01' },
 }
--- Other objects (chests, mailboxes, quest objects) show the game's own icon: its texture "Cursor Crosshair_X_64" is
--- the atlas "Cursor_X_64" (live: herbs). The gear stands in when it cannot be read or drawn.
-local GEAR = 'Interface\\Icons\\INV_Misc_Gear_01'
 
 -- The seed kind of a node name ('Herbs' or 'Mining'), nil for anything else.
 local function kindOf(name)
@@ -145,8 +144,7 @@ function Sparkle.Record(event, unit)
     local entry = { at = time and time() or 0, event = event, name = name, herb = herb, plate = plate ~= nil,
         unit = other and unit or nil, soft = soft, cvars = cvars(), object = objectState(other and unit or SOFT),
         iconTexture = iconTextureOf(plate), iconAlpha = iconAlphaOf(plate),
-        sparkle = Sparkle.sparkle ~= nil and Sparkle.sparkle:IsShown() == true,
-        objects = type(ns.settings) == 'table' and ns.settings.sparkleObjects == true }
+        sparkle = Sparkle.sparkle ~= nil and Sparkle.sparkle:IsShown() == true }
     ns.db.herbSparkleLog = ns.db.herbSparkleLog or {}
     local list = ns.db.herbSparkleLog
     local previous = list[#list]
@@ -201,8 +199,6 @@ end
 -- character has the profession.
 function Sparkle.Marks(kind)
     if type(ns.settings) ~= 'table' then return false end
-    -- Other objects need no module or profession, and are off until switched on (sparkleObjects).
-    if kind == 'Objects' then return ns.settings.sparkleObjects == true end
     if not ICONS[kind] or not hasModule(kind) then return false end
     if ns.settings['sparkle' .. kind] == false then return false end
     return trained(kind)
@@ -211,7 +207,6 @@ end
 -- The master switch (key herbSparkle, kept from the herb sparkle) with at least one gathering module loaded.
 function Sparkle.Enabled()
     if type(ns.settings) ~= 'table' or ns.settings.herbSparkle == false then return false end
-    if ns.settings.sparkleObjects == true then return true end
     for _, kind in ipairs(Sparkle.KINDS) do if hasModule(kind) then return true end end
     return false
 end
@@ -262,6 +257,11 @@ function Sparkle.ApplySettings()
             writeCVar(name, wanted)
         end
     end
+    for _, name in ipairs(Sparkle.RETIRED) do
+        local value = saved[name]
+        saved[name] = nil
+        if type(value) == 'string' and value ~= '' then writeCVar(name, value) end
+    end
     busy = false
     if not next(saved) then ns.settings.herbSparkleSaved = nil end
 end
@@ -277,6 +277,10 @@ function Sparkle.RestoreSettings()
     for _, pair in ipairs(Sparkle.WANTED) do
         local value = saved[pair[1]]
         if type(value) == 'string' and value ~= '' then writeCVar(pair[1], value) end
+    end
+    for _, name in ipairs(Sparkle.RETIRED) do
+        local value = saved[name]
+        if type(value) == 'string' and value ~= '' then writeCVar(name, value) end
     end
     busy = false
 end
@@ -392,13 +396,7 @@ local function copyIcon(copy, icon, kind)
     local readAtlas, atlas = pcall(icon.GetAtlas, icon)
     local readTexture, texture = pcall(icon.GetTexture, icon)
     local image = ICONS[kind]
-    if not image then
-        local name = readTexture and ns.IsPublic(texture) and type(texture) == 'string'
-            and texture:match('^Cursor Crosshair_(.+)$') or nil
-        image = { name and ('Cursor_' .. name) or nil, GEAR }
-    end
-    local set, result = false, false
-    if image[1] then set, result = pcall(copy.SetAtlas, copy, image[1]) end
+    local set, result = pcall(copy.SetAtlas, copy, image[1])
     local copied = 'atlas'
     if not set or result == false then copy:SetTexture(image[2]); copied = 'texture' end
     local grey, value = pcall(icon.IsDesaturated, icon)
@@ -497,15 +495,12 @@ function Sparkle.IconKind(icon)
     return nil
 end
 
--- The soft target is a world object, not a character (only objects count as other objects).
-local function isObject() return objectState(SOFT) == true end
-
 -- Shows the sparkle on the soft target when it is a marked gathering type with a label frame, hides it otherwise.
 function Sparkle.Update()
     if not Sparkle.Enabled() or not CreateFrame then Sparkle.Hide(); return end
     local plate = softPlate()
     local icon = iconOf(plate)
-    local kind = Sparkle.Kind(nameOf(SOFT)) or Sparkle.IconKind(icon) or (isObject() and 'Objects' or nil)
+    local kind = Sparkle.Kind(nameOf(SOFT)) or Sparkle.IconKind(icon)
     if not plate or not kind or not Sparkle.Marks(kind) then Sparkle.Hide(); return end
     if kind == 'Skinning' then hidePlateParts(plate) else showPlateParts() end
     Sparkle.sparkle = Sparkle.sparkle or createSparkle()

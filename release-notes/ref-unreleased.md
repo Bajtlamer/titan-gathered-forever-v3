@@ -2,15 +2,22 @@
 
 Updated 2026-12-11. Versions up to 0.6.116 are published (released 2026-12-11) in release-notes/ref-0.6.116.md (0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.117 (not released)
+## Source 0.6.118 (not released)
+
+### Removed
+
+- **Gathering sparkle: the Other objects switch, 0.6.118.** The sparkle marks only herbs, ore veins and skinnable corpses, each only for a character with the profession. The saved switch (sparkleObjects) is dropped.
+
+### Fixed
+
+- **Gathering sparkle: a second game icon over quest objects and other world objects, 0.6.118.** With the sparkle on, a quest barrel showed two question marks although the Other objects switch was off and no sparkle was drawn (live log 0.6.117: objects off at every change), so both icons were the game's own. The sparkle no longer turns on the client setting SoftTargetLowPriorityIcons, the main suspect, and puts the player's own value back once. To be confirmed live.
+
+## Source 0.6.117 (internal step, never released)
 
 ### Changed
 
 - **Gathering sparkle: no name, health bar or level over a skinnable corpse, 0.6.117.** For a character with Skinning (and the skinning sparkle on), the label the game draws over the soft-targeted skinnable corpse keeps only the skinning icon in the sparkle; the creature's name, its empty health bar and its level are hidden while the sparkle marks it and come back when it leaves.
-
-### Under investigation
-
-- **Gathering sparkle: some icons show twice, 0.6.117.** Seen on a quest barrel with a question mark icon (other objects off, no sparkle drawn). The live log (TitanGatheredForeverDB.herbSparkleLog) now records after each change whether the sparkle shows and the alpha of the game icon, to tell whether the second icon is the game's own.
+- **Gathering sparkle: the live log shows what the player sees, 0.6.117.** TitanGatheredForeverDB.herbSparkleLog records, after each change, whether the sparkle shows and the alpha of the game icon.
 
 ## Release 0.6.116 (released 2026-12-11; notes in release-notes/ref-0.6.116.md)
 
