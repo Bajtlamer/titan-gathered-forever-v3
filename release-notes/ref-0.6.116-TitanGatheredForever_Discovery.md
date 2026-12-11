@@ -2,6 +2,8 @@
 
 Update from 0.6.111.
 
+Discovery gets its own minimap button, compares only when you ask and times every operation. It also fixes eight bugs: recipes compared with too little, poisons shown as new, the Spirit Healer recorded as Unknown, reputation discounts and summoned creatures reported as differences, pets that could be recorded, every record marked as seen on another build, and the button distance. Each fix is described under Fixed below.
+
 ## Added
 
 - **Its own minimap button.** Discovery has a button with its icon on the minimap edge, next to the Titan Gathered Forever button and at the same distance as the other minimap buttons. Left click opens the Discovery window, right click the Titan Gathered Forever menu, dragging moves it. Without Titan Panel the window no longer needs the `/tgfd` command. It is on by default: right-click menu, Display, Show the Discovery minimap button, or the General page of Esc, Options, AddOns, Titan Gathered Forever.
