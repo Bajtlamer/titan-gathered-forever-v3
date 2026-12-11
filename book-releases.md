@@ -44,7 +44,7 @@ Increment and synchronize the patch prerelease version for every completed runti
 
 1. Work from the repository root. Keep runtime changes limited to the TGF v3 addon folders.
 2. Update `VERSION` in `tools/generate_catalog.py` and the version in `TitanGatheredForever/TitanGatheredForever.toc` together. Run `python3 tools/generate_catalog.py` to update profession manifests and generated data.
-3. Add `release-notes/ref-<version>.md`. Describe implemented changes, meaningful validation and known limitations. Update README when scope or supported behavior changes.
+3. Add `release-notes/ref-<version>.md`. Describe implemented changes, meaningful validation and known limitations. Every fixed bug goes under `## Fixed` with a bold name, and the introduction (the first paragraphs, which the GitHub release, the website's Latest release block and the release notes page show first) says what the version fixes, with the number of fixes; a module's own notes (`ref-<version>-<folder>.md`) follow the same rule. tests/test_release_notes.py enforces this from 0.6.116 on. Update README when scope or supported behavior changes.
 4. Run `python3 tools/check.py` and the relevant in-game checks in `book-wow-forever-validation.md`.
 5. Run `python3 tools/package.py`. It builds the collection, individual addon downloads and a clean `dist/releases/<version>/` upload directory. Rebuilding replaces that generated version directory.
 

@@ -4,6 +4,8 @@ Update from 0.6.111. This text is the changelog for the release page.
 
 This version gives the Discovery module its own minimap button, and Discovery now compares only when you ask and keeps how long each of its operations takes.
 
+It also fixes eight Discovery bugs: recipes the catalogue knows showed as new and changed reagents went unnoticed, poisons showed as new, the Spirit Healer was recorded as Unknown, reputation discounts and summoned creatures were reported as differences, pets could be recorded, every record was marked as seen on another build, and the new minimap button sat at the wrong distance. Each fix is described under Fixed below.
+
 ## Added
 
 - **Discovery minimap button.** With the Discovery module installed, a second button with the Discovery icon sits on the minimap edge next to the main one, at the same distance as the other minimap buttons. Left click opens the Discovery window, right click the Titan Gathered Forever menu, and dragging moves it around the minimap; its position is saved apart from the main button. Pointing at it shows the Discovery state and counts.
