@@ -10,7 +10,7 @@ Updated 2026-12-11. Versions up to 0.6.116 are published (released 2026-12-11) i
 
 ### Fixed
 
-- **Gathering sparkle: a second game icon over quest objects and other world objects, 0.6.118.** With the sparkle on, a quest barrel showed two question marks although the Other objects switch was off and no sparkle was drawn (live log 0.6.117: objects off at every change), so both icons were the game's own. The sparkle no longer turns on the client setting SoftTargetLowPriorityIcons, the main suspect, and puts the player's own value back once. To be confirmed live.
+- **Gathering sparkle: a second game icon over quest objects and other world objects, 0.6.118.** With the sparkle on, a quest barrel showed two question marks although the Other objects switch was off and no sparkle was drawn (live log 0.6.117: objects off at every change), so both icons were the game's own. The sparkle no longer turns on the client setting SoftTargetLowPriorityIcons, the main suspect, and puts the player's own value back once. Confirmed live on 2026-12-11: one icon over a Food Crate, and a skinnable corpse showed only the sparkle.
 
 ## Source 0.6.117 (internal step, never released)
 
