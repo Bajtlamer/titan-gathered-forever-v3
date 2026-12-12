@@ -45,6 +45,7 @@ commands = [
     [runtime, 'tests/daily.lua'],
     [runtime, 'tests/trends.lua'],
     [runtime, 'tests/trends_view.lua'],
+    [runtime, 'tests/instances.lua'],
     [runtime, 'tests/vendor_sales.lua'],
     [runtime, 'tests/map.lua'],
     [runtime, 'tests/flight_paths.lua'],
