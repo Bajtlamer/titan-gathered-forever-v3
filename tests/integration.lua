@@ -247,7 +247,7 @@ test('quest turn-ins on an empty realm key record the reward and exclude it from
     s:Start()
     assert(ns.eventFrame.events.QUEST_TURNED_IN)
     for _, event in ipairs({ 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'PARTY_KILL', 'PLAYER_XP_UPDATE', 'NAME_PLATE_UNIT_ADDED',
-        'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY' }) do
+        'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'CHAT_MSG_COMBAT_XP_GAIN' }) do
         assert(ns.eventFrame.events[event], event)
     end
     local daily = ns.Daily
@@ -258,6 +258,11 @@ test('quest turn-ins on an empty realm key record the reward and exclude it from
     s:Event('CHAT_MSG_MONEY', 'Your share of the loot is 5 Copper.')
     eq(heard[1], 'loot You receive loot: x.'); eq(heard[2], 'money Your share of the loot is 5 Copper.')
     ns.Daily = daily
+    local message = ns.Kills.ExperienceMessage
+    ns.Kills.ExperienceMessage = function(text) heard[#heard + 1] = 'xp ' .. text end
+    s:Event('CHAT_MSG_COMBAT_XP_GAIN', 'Hamhock dies, you gain 120 experience.')
+    eq(heard[3], 'xp Hamhock dies, you gain 120 experience.')
+    ns.Kills.ExperienceMessage = message
     s:Event('MERCHANT_SHOW')
     count, balance = 1, 125
     s:Event('MERCHANT_UPDATE')

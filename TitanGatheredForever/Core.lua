@@ -329,7 +329,7 @@ local function start()
                             'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED',
                             'MERCHANT_SHOW', 'MERCHANT_UPDATE', 'MERCHANT_CLOSED', 'PLAYER_MONEY',
                             'QUEST_TURNED_IN', 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'QUEST_DATA_LOAD_RESULT', 'QUEST_LOG_UPDATE',
-                            'PARTY_KILL', 'PLAYER_XP_UPDATE', 'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
+                            'PARTY_KILL', 'PLAYER_XP_UPDATE', 'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'CHAT_MSG_COMBAT_XP_GAIN', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
                             'NAME_PLATE_UNIT_ADDED', 'PLAYER_LEVEL_UP', 'UPDATE_FACTION', 'QUEST_DETAIL',
                             'QUEST_COMPLETE', 'GOSSIP_SHOW', 'QUEST_GREETING', 'QUEST_PROGRESS' }) do frame:RegisterEvent(event) end
     ns.Kills.ReadExperience()
@@ -499,6 +499,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
     end
     if event == 'QUEST_DATA_LOAD_RESULT' then if ns.QuestsView then ns.QuestsView.DataLoaded() end; return end
     if event == 'PARTY_KILL' then ns.Kills.PartyKill(...); return end
+    if event == 'CHAT_MSG_COMBAT_XP_GAIN' then ns.Kills.ExperienceMessage((...)); return end
     if event == 'CHAT_MSG_LOOT' then if ns.Daily then ns.Daily.LootMessage((...)) end; return end
     if event == 'CHAT_MSG_MONEY' then if ns.Daily then ns.Daily.MoneyMessage((...)) end; return end
     if event == 'PLAYER_XP_UPDATE' then ns.Kills.ReadExperience(); return end

@@ -83,10 +83,80 @@ test('a creature seen before its death keeps its name; hidden kills are counted 
     units.nameplate3 = nil
     ns.Kills.PartyKill('Player-1-AAA', creature(6, 'x'))
     eq(own(ns, 6).name, 'Kobold Vermin'); eq(own(ns, 6).classification, 'elite')
-    ns.Kills.PartyKill(SECRET, creature(6, 'y'))
+    ns.Kills.PartyKill(SECRET, creature(6, 'y'))                     -- the creature is known, the killer is not
     ns.Kills.PartyKill('Player-1-AAA', SECRET)
-    eq(ns.db.kills.Realm['Player-1-AAA'].restricted, 2)
-    eq(own(ns, 6).kills, 1)
+    eq(ns.db.kills.Realm['Player-1-AAA'].restricted, 1)
+    eq(own(ns, 6).kills, 1); eq(own(ns, 6).hidden, 1)
+end)
+
+_G.COMBATLOG_XPGAIN_FIRSTPERSON = '%s dies, you gain %d experience.'
+
+test('a hidden kill counts in the day and its experience is kill experience', function()
+    local ns = newNs()
+    local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
+    ns.Journal.Start()
+    ns.Kills.ReadExperience()
+    ns.Kills.PartyKill(SECRET, SECRET)
+    clock = clock + 0.3; units.player.xp = 160; ns.Kills.ReadExperience()
+    eq(#spy.Calls('Count'), 1); eq(spy.Calls('Count')[1][2], 'kills')
+    eq(spy.Sum('Experience', 'kill'), 60); eq(spy.Sum('Experience', 'other'), 0)
+    eq(ns.db.kills.Realm['Player-1-AAA'].restricted, 1)
+end)
+
+test('the experience message names a hidden kill: one known creature of that name, or the name alone', function()
+    local ns = newNs()
+    local data = function() return ns.db.kills.Realm['Player-1-AAA'] end
+    ns.Kills.PartyKill('Player-1-AAA', creature(1717, 'a'))           -- Hamhock, killed once where he could be read
+    own(ns, 1717).name = 'Hamhock'
+    clock = clock + 10
+    ns.Kills.PartyKill(SECRET, SECRET)
+    clock = clock + 0.2
+    ns.Kills.ExperienceMessage('Hamhock dies, you gain 120 experience. (+24 group bonus)')
+    eq(own(ns, 1717).hidden, 1); eq(own(ns, 1717).xp, 120); eq(own(ns, 1717).xpKills, 1)
+    eq(data().restricted, 0)
+    -- a name nobody knows: listed by the name alone
+    clock = clock + 10
+    ns.Kills.ExperienceMessage('Defias Prisoner dies, you gain 80 experience.')   -- the message before the kill event
+    clock = clock + 0.1
+    ns.Kills.PartyKill(SECRET, SECRET)
+    eq(data().named['Defias Prisoner'].hidden, 1); eq(data().named['Defias Prisoner'].xp, 80)
+    local rows = ns.Kills.Rows(ns.db.kills, 'Realm')
+    local prisoner
+    for _, row in ipairs(rows) do if row.name == 'Defias Prisoner' then prisoner = row end end
+    assert(prisoner and prisoner.npcID == nil and prisoner.hidden == 1 and prisoner.total == 1, 'a row by name')
+    -- two creatures of one name: not guessed
+    units.target = { guid = creature(501, 'a'), name = 'Defias Convict', level = 24 }; ns.Kills.Remember('target')
+    units.target = { guid = creature(502, 'a'), name = 'Defias Convict', level = 25 }; ns.Kills.Remember('target')
+    units.target = nil
+    clock = clock + 10
+    ns.Kills.PartyKill(SECRET, SECRET)
+    ns.Kills.ExperienceMessage('Defias Convict dies, you gain 90 experience.')
+    eq(data().named['Defias Convict'].hidden, 1); eq(data().npcs[501], nil)
+    -- a readable kill: the message changes nothing, there is no hidden kill to name
+    clock = clock + 10
+    ns.Kills.PartyKill('Player-1-AAA', creature(1717, 'b'))
+    ns.Kills.ExperienceMessage('Hamhock dies, you gain 120 experience.')
+    eq(own(ns, 1717).kills, 2); eq(own(ns, 1717).hidden, 1)
+    -- a message long after the kill does not name it
+    clock = clock + 10
+    ns.Kills.PartyKill(SECRET, SECRET)
+    clock = clock + 5
+    ns.Kills.ExperienceMessage('Hamhock dies, you gain 120 experience.')
+    eq(own(ns, 1717).hidden, 1); eq(data().restricted, 1)
+    ns.Kills.ExperienceMessage('secret'); ns.Kills.ExperienceMessage(SECRET)
+end)
+
+test('inside an instance the creatures seen are counted as readable or hidden, for the live check', function()
+    local ns = newNs()
+    _G.IsInInstance = function() return true, 'party' end
+    units.target = { guid = creature(1717, 'a'), name = 'Hamhock' }; ns.Kills.Remember('target')
+    units.target = { guid = SECRET, name = 'Hamhock' }; ns.Kills.Remember('target')
+    local probe = ns.db.kills.Realm['Player-1-AAA'].instanceUnits
+    eq(probe.readable, 1); eq(probe.hidden, 1)
+    _G.IsInInstance = function() return false, 'none' end
+    units.target = { guid = creature(1717, 'b'), name = 'Hamhock' }; ns.Kills.Remember('target')
+    eq(probe.readable, 1)
+    units.target = nil
 end)
 
 test('experience is given to a kill only when one kill meets one gain', function()

@@ -75,7 +75,7 @@ function View.Cells(row)
         nameCell(row),
         level and Style.Value(level) or List.Unknown(),
         typeCell(row),
-        count(row.kills), count(row.group),
+        count(row.kills), count(row.group + (row.hidden or 0)),
         perKill and Style.Value(perKill) or List.Unknown(),
         perLoot and Style.Value(ns.Economy.Coin(perLoot)) or List.Unknown(),
         zoneCell(row.mapID),
@@ -88,7 +88,7 @@ function View.SortValue(row, column)
     if column == 2 then return row.minLevel and (row.minLevel * 1000 + row.maxLevel) or nil end
     if column == 3 then return lower(typeLabel(row)) end
     if column == 4 then return row.kills end
-    if column == 5 then return row.group end
+    if column == 5 then return row.group + (row.hidden or 0) end
     if column == 6 then return View.PerKill(row) end
     if column == 7 then return View.PerLoot(row) end
     if column == 8 then return lower(List.Zone(row.mapID)) end
@@ -97,7 +97,7 @@ end
 function View.Tie(a, b)
     local nameA, nameB = string.lower(View.Name(a)), string.lower(View.Name(b))
     if nameA ~= nameB then return nameA < nameB end
-    if a.npcID ~= b.npcID then return a.npcID < b.npcID end
+    if a.npcID ~= b.npcID then return (a.npcID or 0) < (b.npcID or 0) end
     return (a.itemID or 0) < (b.itemID or 0)
 end
 
@@ -118,11 +118,13 @@ end
 
 function View.Tooltip(tip, row)
     tip:AddLine(Style.Value(View.Name(row)))
-    line(tip, 'Creature ID', Style.Value(row.npcID))
+    if row.npcID then line(tip, 'Creature ID', Style.Value(row.npcID))
+    else line(tip, 'Creature ID', Style.Label('not known, named by the experience message')) end
     if typeLabel(row) then line(tip, 'Type', Style.Value(typeLabel(row))) end
     if View.Level(row) then line(tip, 'Level seen', Style.Value(View.Level(row))) end
     line(tip, 'Your killing blows', Style.Value(row.kills))
     line(tip, 'Group killing blows', Style.Value(row.group))
+    if (row.hidden or 0) > 0 then line(tip, 'Killer hidden by the game', Style.Value(row.hidden)) end
     if row.xpKills > 0 then
         line(tip, 'Experience per kill', Style.Value(View.PerKill(row)))
         line(tip, 'Experience measured', Style.Value(row.xp) .. Style.Label(' over ') .. Style.Value(row.xpKills)
@@ -156,9 +158,16 @@ end
 
 function View.Footer(_, rows, restricted)
     local mine, group = 0, 0
-    for _, row in ipairs(rows) do mine, group = mine + row.kills, group + row.group end
+    local hidden = 0
+    for _, row in ipairs(rows) do
+        mine, group, hidden = mine + row.kills, group + row.group, hidden + (row.hidden or 0)
+    end
     local text = Style.Label('Listed: ') .. Style.Value(mine) .. Style.Label(' killing blows by you, ')
-        .. Style.Value(group) .. Style.Label(' by your group.')
+        .. Style.Value(group) .. Style.Label(' by your group')
+    if hidden > 0 then
+        text = text .. Style.Label(', ') .. Style.Value(hidden) .. Style.Label(' with the killer hidden (in the group kills)')
+    end
+    text = text .. Style.Label('.')
     if restricted and restricted > 0 then
         text = text .. Style.Label(' Kills the game kept hidden and that could not be identified: ') .. Style.Value(restricted)
             .. Style.Label('.')
@@ -271,7 +280,8 @@ View.typeFilter = { width = 175, options = function() return typeChoices end, mo
 View.modes = {
     { value = 'creatures', label = 'Creatures',
         note = 'Creatures killed since version 0.5.165, from the killing blows the game reports. Your kills include your pet; '
-            .. 'group kills are those of party and raid members. Experience per kill is measured only when exactly one kill '
+            .. 'group kills are those of party and raid members, and inside instances also the kills whose killer the game '
+            .. 'hides (named by the experience message, a creature without a known ID by its name alone). Experience per kill is measured only when exactly one kill '
             .. 'was followed by one gain. Money per loot is the average coin of a looted corpse. Escape in the search box clears it.',
         columns = { { 'Creature', 0, 200, 'text' }, { 'Level', 205, 50, 'number' }, { 'Type', 260, 75, 'text' },
             { 'Your kills', 340, 65, 'number' }, { 'Group kills', 410, 65, 'number' }, { 'XP per kill', 480, 65, 'number' },
@@ -280,7 +290,7 @@ View.modes = {
         rows = View.Rows, cells = View.Cells, sortValue = View.SortValue, tie = View.Tie,
         search = function(row)
             return string.lower(View.Name(row) .. ' ' .. (typeLabel(row) or '') .. ' ' .. (List.Zone(row.mapID) or '')
-                .. ' ' .. row.npcID)
+                .. ' ' .. (row.npcID or ''))
         end,
         tooltip = View.Tooltip, footer = View.Footer, what = 'creatures',
         empty = 'No kills recorded yet. Kills are counted from now on.',
