@@ -98,6 +98,7 @@ test('the tooltip shows the version, the installed modules with their state, Tit
         { 'TitanGatheredForever_AuctionItems', 'Titan Gathered Forever: Auction house', true },
         { 'TitanGatheredForever_Cooking', 'Titan Gathered Forever: Cooking', false },
         { 'TitanGatheredForever_Quests', 'Titan Gathered Forever: Quests', true },
+        { 'TitanGatheredForever_Instances', 'Titan Gathered Forever: Instances', true },
         { 'TitanGatheredForever_Discovery', 'Titan Gathered Forever: Discovery', true },
         { 'Bagnon', 'Bagnon', true },
     }
@@ -107,7 +108,7 @@ test('the tooltip shows the version, the installed modules with their state, Tit
         IsAddOnLoaded = function(name) for _, a in ipairs(addons) do if a[1] == name then return a[3] end end end,
         GetAddOnMetadata = function(name) return name == 'TitanGatheredForever_Discovery' and '0.1.6' or '0.5.192' end,
     }
-    ns.settings.categories = { Auction = false, Mining = false }   -- hiding a group in the material list
+    ns.settings.categories = { Auction = false, Mining = false, Instances = false }   -- hiding a group in the material list
     ns.MinimapButton.Attach()
     local button = ns.MinimapButton.button
     button.scripts.OnEnter(button)
@@ -121,10 +122,12 @@ test('the tooltip shows the version, the installed modules with their state, Tit
     assert(text:find('[mining]<ffffffff>Gathered Forever: Mining</> | <gray>Switched off</>', 1, true), text)
     assert(text:find('[Interface\\Icons\\INV_Misc_Spyglass_02]<ffffffff>Gathered Forever: Discovery</> | <gray>Active</>', 1, true), text)
     assert(text:find('[Interface\\Icons\\INV_Scroll_03]<ffffffff>Gathered Forever: Quests</> | <gray>Active</>', 1, true), text)   -- a scroll for Quests
+    -- Instances has no material group: a stray switch never shows it Switched off; a dungeon gate skull for its icon
+    assert(text:find('[Interface\\Icons\\INV_Misc_Bone_HumanSkull_01]<ffffffff>Gathered Forever: Instances</> | <gray>Active</>', 1, true), text)
     assert(not text:find('another version', 1, true), 'all modules match the core')
     assert(not text:find('Bagnon', 1, true))
     local modules = ns.MinimapButton.Modules()
-    eq(#modules, 5); eq(modules[5].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
+    eq(#modules, 6); eq(modules[6].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
     assert(text:find('Titan Panel</> | <gray>Not installed</>', 1, true), text)
     assert(text:find('Left click', 1, true) and text:find('Right click', 1, true) and text:find('Drag', 1, true))
     button.scripts.OnLeave(button); eq(lines.shown, false)
@@ -148,6 +151,7 @@ test('the modules of the collection that are not installed are listed last as No
         { folder = 'TitanGatheredForever_Herbalism', id = 'Herbs', label = 'Herbalism' },
         { folder = 'TitanGatheredForever_Mining', id = 'Mining', label = 'Mining' },
         { folder = 'TitanGatheredForever_Tailoring', id = 'Tailoring', label = 'Tailoring' },
+        { folder = 'TitanGatheredForever_Instances', id = 'Instances', label = 'Instances' },
         { folder = 'TitanGatheredForever_Discovery', id = 'Discovery', label = 'Discovery', standalone = true },
     }
     ns.settings.categories = { Herbs = false }       -- the settings key of the Herbalism folder is Herbs
@@ -155,12 +159,13 @@ test('the modules of the collection that are not installed are listed last as No
     local modules = ns.MinimapButton.Modules()
     local order = {}
     for _, row in ipairs(modules) do order[#order + 1] = row.label .. '=' .. row.state end
-    eq(table.concat(order, ','), 'Gathered Forever: Herbalism=off,Gathered Forever: Mining=active,Gathered Forever: Auction house=missing,Gathered Forever: Tailoring=missing,Gathered Forever: Discovery=missing')
+    eq(table.concat(order, ','), 'Gathered Forever: Herbalism=off,Gathered Forever: Mining=active,Gathered Forever: Auction house=missing,Gathered Forever: Instances=missing,Gathered Forever: Tailoring=missing,Gathered Forever: Discovery=missing')
     ns.MinimapButton.Attach()
     local button = ns.MinimapButton.button
     button.scripts.OnEnter(button)
     local text = table.concat(lines, '\n')
     assert(text:find('[tailoring]<gray>Gathered Forever: Tailoring</> | <red>Not installed</>', 1, true), text)
+    assert(text:find('[Interface\\Icons\\INV_Misc_Bone_HumanSkull_01]<gray>Gathered Forever: Instances</> | <red>Not installed</>', 1, true), text)
     assert(text:find('[herbs]<ffffffff>Gathered Forever: Herbalism</> | <gray>Switched off</>', 1, true), text)
     -- a module of another version than the core is shown in orange, with a line saying to update it
     assert(text:find('[mining]<ffffffff>Gathered Forever: Mining</><orange> v0.5.193</> | <green>Active</>', 1, true)

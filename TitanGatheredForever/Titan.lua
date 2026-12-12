@@ -181,6 +181,7 @@ function Titan.MapMenu(owner, world)
         switch(root, 'Show quests in progress', 'mapQuestGivers')
         switch(root, 'Show rare creatures', 'mapRareCreatures')
         switch(root, 'Show opened chests', 'mapChests')
+        if ns.InstancePins then switch(root, 'Show dungeon and raid entrances', 'mapInstances') end
         local professions = root:CreateButton('Trainer and vendor professions')
         professions:SetScrollMode(300)
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
@@ -366,6 +367,11 @@ function Titan.Menu(owner)
         npcs:CreateCheckbox('Show opened chests', function() return ns.settings.mapChests ~= false end, function()
             ns.settings.mapChests = ns.settings.mapChests == false; redrawNpcs()
         end)
+        if ns.InstancePins then
+            npcs:CreateCheckbox('Show dungeon and raid entrances', function() return ns.settings.mapInstances ~= false end, function()
+                ns.settings.mapInstances = ns.settings.mapInstances == false; redrawNpcs()
+            end)
+        end
         local npcProfessions = npcs:CreateButton('Profession filter')
         npcProfessions:SetScrollMode(300)
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
@@ -441,6 +447,7 @@ function Titan.Menu(owner)
         if ns.QuestsView then reports:CreateButton('Quests', function() ns.Nav.Open('quests') end) end
         reports:CreateButton('Journal', function() ns.Nav.Open('journal') end)
         reports:CreateButton('Trends', function() ns.TrendsView.Show() end)
+        if ns.InstancesView then reports:CreateButton('Instances', function() ns.InstancesView.Show() end) end
         reports:CreateButton('Reagent use estimates', function() ns.ProfessionStats.OpenView('materials') end)
         reports:CreateButton('Export statistics',function()ns.ExportView.Show()end)
         reports:CreateButton('Plan selected recipe reagents',function()

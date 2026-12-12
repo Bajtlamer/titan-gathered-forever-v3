@@ -159,6 +159,17 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 - The Quests tab shows status, turn-ins, experience, money and time to turn in. Map pins show quests in progress and their turn-in NPCs.
 - Turn-in NPCs are weighed from several sources and shown with a confidence level. [Details](ref-feature-details.md#kills-quests-and-the-journal).
 
+### Instances (optional module)
+
+- Every dungeon and raid run from entering to leaving (back within 30 minutes is the same run): bosses killed with the time into the run, wipes, deaths, experience, money, your loot, the items offered for a roll and the rolls you won.
+- The Instances window (History and sources > Instances, or `/tgf instances`) lists the runs, newest first, with filters for character and instance; hover a run for the details.
+- Boss totals come from the client's own boss list, split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses. A total marked * is not yet confirmed by a full clear.
+- Pins at dungeon and raid entrances on the world map show the runs, the last run, the fastest full clear and the loot. Entrances of Forever's own instances appear after you have entered them once.
+
+### Trends
+
+- The Trends window (History and sources > Trends, or `/tgf trends`) draws the daily records: gold, experience, time played or gathered materials, per character or for all characters, from 7 days to the lifetime.
+
 ### Journal and history
 
 - **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation** and **Chests** views, kept per character.

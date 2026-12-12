@@ -1029,6 +1029,13 @@ test('debug mode logs important events and the log can be cleared from the menu'
     clear(); eq(#ns.db.debugLog, 0); assert(s.message:find('Debug log cleared', 1, true))
 end)
 
+test('without the Instances module /tgf instances says where the runs are', function()
+    local s, ns = fixture(); s:Start()
+    eq(ns.InstancesView, nil)
+    SlashCmdList.TITANGATHEREDFOREVERV3('instances')
+    assert(tostring(s.messages[#s.messages]):find('Instances module', 1, true), tostring(s.messages[#s.messages]))
+end)
+
 test('explicit status works with debug disabled while normal commands stay quiet', function()
     local s, ns = fixture(); s:Start()
     SlashCmdList.TITANGATHEREDFOREVERV3('refresh'); s:Flush(); eq(#s.messages, 0)

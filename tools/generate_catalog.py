@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 PROFESSIONS = {'Alchemy', 'Blacksmithing', 'Cooking', 'Enchanting', 'Engineering',
                'First Aid', 'Fishing', 'Herbalism', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'}
 MODULE_IDS = {'First Aid': 'FirstAid', 'Herbalism': 'Herbs'}
-VERSION = '0.6.121'
+VERSION = '0.6.122'
 MINING_ORES = {2770, 2771, 2772, 2775, 2776, 3858, 7911, 10620, 11370, 18562}
 SCARCE_MINERALS = {249391, 249425, 249426}
 SCARCE_HERBS = {249274, 249399, 249424}
@@ -392,6 +392,9 @@ def build_modules(dataset, curated, memberships):
     # The Quests module carries code and the quest database, no catalogue items.
     modules['Quests'] = {'id': 'Quests', 'label': 'Quests', 'kind': 'quests', 'folder': 'TitanGatheredForever_Quests',
                          'items': {}}
+    # The Instances module carries code and the instance seed, no catalogue items.
+    modules['Instances'] = {'id': 'Instances', 'label': 'Instances', 'kind': 'instances',
+                            'folder': 'TitanGatheredForever_Instances', 'items': {}}
     for module in modules.values():
         if module['id'] == 'Mining':
             module['gatheringResources'] = {i: 0 if i in MINING_ORES else 1
@@ -437,6 +440,14 @@ MODULE_EXTRAS = {
         'notes': 'Optional quest module for Titan Gathered Forever: the Quests tab, the quest tracker, the quest database, '
                  'turn-in places weighed from several sources and the quest map pins.',
         'files': ['QuestSeed.lua', 'QuestEvidence.lua', 'QuestsView.lua', 'QuestTracker.lua'],
+    },
+    # Since 0.6.122 the dungeon and raid runs: the recorder, the Instances window and the entrance pins. Its data stays
+    # in the core SavedVariables; the core runs without it.
+    'Instances': {
+        'title': 'Instances',
+        'notes': 'Optional instance module for Titan Gathered Forever: every dungeon and raid run with its bosses, time, '
+                 'loot and rolls, the Instances window and the entrance pins on the world map.',
+        'files': ['InstanceSeed.lua', 'Instances.lua', 'InstancesView.lua', 'InstancePins.lua'],
     },
 }
 
