@@ -2,7 +2,7 @@
 -- spy.Count('Income') counts the calls of one function.
 return function()
     local spy, calls = {}, {}
-    for _, name in ipairs({ 'Login', 'Money', 'Income', 'Spend', 'Experience', 'Count', 'Level', 'Played', 'Items' }) do
+    for _, name in ipairs({ 'Login', 'Money', 'Income', 'Spend', 'Experience', 'ExperienceBonus', 'Count', 'Level', 'Played', 'Items' }) do
         spy[name] = function(...) calls[#calls + 1] = { name, ... } end
     end
     function spy.Sum(name, kind)

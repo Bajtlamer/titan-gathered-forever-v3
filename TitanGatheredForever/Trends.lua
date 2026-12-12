@@ -87,6 +87,9 @@ local function addDay(bucket, day, single)
         addTo(bucket, 'xp', source, amount)
         add(bucket, 'experience', amount)
     end
+    for _, kind in ipairs({ 'group', 'rested' }) do
+        addTo(bucket, 'xpBonus', kind, type(day.xpBonus) == 'table' and day.xpBonus[kind])
+    end
     if number(day.levelFirst) and number(day.levelLast) then
         add(bucket, 'levels', day.levelLast - day.levelFirst)
         if single then

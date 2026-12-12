@@ -100,6 +100,11 @@ function View.Tooltip(tip, bucket, metric, unit)
         local xp = bucket.xp or {}
         for _, source in ipairs({ { 'kill', 'Kills' }, { 'quest', 'Quests' }, { 'other', 'Other' } }) do
             if xp[source[1]] then line(tip, source[2], Style.Value(xp[source[1]])) end
+            if source[1] == 'kill' then
+                local bonus = bucket.xpBonus or {}
+                if bonus.group then line(tip, '   of it group bonus', Style.Value(bonus.group)) end
+                if bonus.rested then line(tip, '   of it rested bonus', Style.Value(bonus.rested)) end
+            end
         end
         line(tip, 'Experience', Style.Value(bucket.experience or 0))
         if bucket.levelFirst and bucket.levelLast then

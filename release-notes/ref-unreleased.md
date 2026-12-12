@@ -2,6 +2,20 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.131
+
+### Fixed
+
+- **The group bonus is kill experience, 0.6.131.** In a group the game adds the experience of a kill in two steps: the base, then the group (or rested) bonus. The second step found no kill waiting and was counted as other; in a Stockade run that was 965 of 4604 experience. A gain right after a kill now counts as kill experience, and the creature gets both parts as one kill. Two gains that both arrive just before the kill event are kept too, instead of the first one becoming other.
+
+### Added
+
+- **Group and rested bonus apart, 0.6.131.** The experience message ("Hamhock dies, you gain 120 experience. (+30 group bonus)") gives the bonus; the day keeps it apart (part of the kill experience) and the Trends experience tooltip shows "of it group bonus" and "of it rested bonus". A kill named by the message gets its whole experience, bonus included.
+
+### Removed
+
+- **The creature identity check inside instances, 0.6.129.** It answered its question: in the Stockade all 1413 creatures seen had a hidden identity, so inside instances a kill is named by the experience message only.
+
 ## Source 0.6.129
 
 ### Fixed

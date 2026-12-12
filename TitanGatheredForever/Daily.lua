@@ -2,7 +2,7 @@ local _, ns = ...
 -- The daily recorder: one record per character per calendar day (the computer's local date), for the trends.
 --   daily[realm][character] = { lastMoney, lastAt, lastLevel, days = { ['2026-12-12'] = day } }
 --   day = { moneyFirst, moneyLast, gained, spent, offline, income = { loot, quest, vendor, auction },
---           spend = { repair }, xp = { kill, quest, other }, levelFirst, levelLast, played, kills (own and group), quests, deaths,
+--           spend = { repair }, xp = { kill, quest, other }, xpBonus = { group, rested } (part of xp.kill), levelFirst, levelLast, played, kills (own and group), quests, deaths,
 --           items = { [itemID] = quantity } }
 -- Every day is kept, for the lifetime trends (a day is a few hundred bytes); only malformed keys are removed.
 -- gained and spent are the balance changes seen while logged in; offline is the difference found at login against
@@ -123,6 +123,14 @@ function Daily.Experience(source, amount, at)
     if not XP[source] or not integer(amount) or amount == 0 then return end
     local day = dayOf(at)
     if day then addTo(day, 'xp', source, amount) end
+end
+
+-- The group or rested bonus inside the kill experience (already counted in xp.kill), kept apart for the tooltip.
+local BONUS = { group = true, rested = true }
+function Daily.ExperienceBonus(kind, amount, at)
+    if not BONUS[kind] or not integer(amount) or amount == 0 then return end
+    local day = dayOf(at)
+    if day then addTo(day, 'xpBonus', kind, amount) end
 end
 
 function Daily.Count(key, at)
