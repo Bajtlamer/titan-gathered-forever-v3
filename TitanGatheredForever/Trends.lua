@@ -3,7 +3,7 @@ local _, ns = ...
 -- grouped into one bucket per day, per week (periods over 120 days) or per month (over 730 days), oldest first.
 -- A day without a record is a gap (recorded = false), never a zero. The balance of a bucket is the last balance known
 -- by its end: for all characters the sum of each character's last known balance, so a character not played that day
--- still counts. Other income is what was gained beyond the named sources, never below 0.
+-- still counts. Other income is what was gained beyond the named sources, per day and never below 0.
 local Trends = {}
 ns.Trends = Trends
 
@@ -72,7 +72,15 @@ end
 local function addDay(bucket, day, single)
     bucket.recorded = true
     for _, field in ipairs(SUMS) do add(bucket, field, day[field]) end
-    for _, source in ipairs(INCOME) do addTo(bucket, 'income', source, type(day.income) == 'table' and day.income[source]) end
+    local named = 0
+    for _, source in ipairs(INCOME) do
+        local amount = type(day.income) == 'table' and day.income[source]
+        addTo(bucket, 'income', source, amount)
+        if number(amount) then named = named + amount end
+    end
+    -- Other income per day: a day whose named income exceeds its gain (auction money dated by the mail read) must not
+    -- cancel the other income of another day in the same week or month.
+    if number(day.gained) and day.gained - named > 0 then addTo(bucket, 'income', 'other', day.gained - named) end
     add(bucket, 'repair', type(day.spend) == 'table' and day.spend.repair)
     for _, source in ipairs(XP) do
         local amount = type(day.xp) == 'table' and day.xp[source]
@@ -140,14 +148,7 @@ function Trends.Buckets(store, realm, character, period, now)
         end
         current.balance = balance
     end
-    for _, bucket in ipairs(list) do
-        bucket.group = nil
-        if bucket.gained then
-            local named = 0
-            for _, source in ipairs(INCOME) do named = named + (bucket.income and bucket.income[source] or 0) end
-            if bucket.gained - named > 0 then addTo(bucket, 'income', 'other', bucket.gained - named) end
-        end
-    end
+    for _, bucket in ipairs(list) do bucket.group = nil end
     return { unit = unit, list = list }
 end
 

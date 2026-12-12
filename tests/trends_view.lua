@@ -6,11 +6,12 @@ end
 local function frame(parent)
     local f = { parent = parent, shown = true, scripts = {} }
     for _, method in ipairs({ 'SetClampedToScreen', 'SetFrameLevel', 'SetSize', 'EnableMouse', 'SetJustifyH',
-        'SetWordWrap', 'SetColorTexture', 'SetStartPoint', 'SetEndPoint', 'SetThickness', 'SetWidth', 'SetHeight',
+        'SetWordWrap', 'SetColorTexture', 'SetStartPoint', 'SetEndPoint', 'SetThickness', 'SetHeight',
         'SetMovable', 'RegisterForDrag', 'SetToplevel', 'SetDrawLayer', 'SetJustifyV', 'SetAllPoints' }) do
         f[method] = function() end
     end
     function f:SetText(value) self.text = value end
+    function f:SetWidth(value) self.width = value end
     function f:GetText() return self.text end
     function f:SetShown(shown)
         shown = shown and true or false
@@ -172,6 +173,21 @@ w.drops[3].set('all')
 eq(#shownBars(), 0)
 assert(View.chart.note.shown and View.chart.note.text:find('No daily records', 1, true), 'empty note')
 assert(not View.rows[1].shown, 'no rows')
+
+-- a day where only money changed while logged out still has a bar with a tooltip, and the hover covers the slot
+ns.db.daily = { Forever = { ['Player-A'] = { days = { [key(11)] = { offline = -300, moneyFirst = 700, moneyLast = 700 } } } } }
+w.drops[1].set('Player-A'); w.drops[2].set('gold'); w.drops[3].set(30)
+eq(#shownBars(), 1, 'offline day')
+shownBars()[1].hover.scripts.OnEnter(shownBars()[1].hover)
+assert(table.concat(tooltip.lines, '\n'):find('-300c', 1, true), 'offline in the tooltip')
+eq(shownBars()[1].hoverWidth, View.PLOT.width / 30, 'hover as wide as the slot')
+
+-- the scale labels stay inside the chart and have room for a large balance in coins
+for _, label in ipairs({ View.axis.right.top, View.axis.right.bottom }) do
+    assert(label.anchor[4] + label.width <= 935, 'right label inside the chart')
+    assert(label.width >= 105, 'right label wide enough')
+end
+assert(View.axis.top.width >= 90, 'left label wide enough')
 
 -- toggling hides the window
 View.Toggle()

@@ -9,7 +9,7 @@ ns.TrendsView = View
 local Style = ns.Style
 local CHART_WIDTH, CHART_HEIGHT, CHART_X, CHART_Y = 935, 236, 15, -98
 -- The plot area inside the chart: scale labels on the left, the balance scale on the right, dates below.
-View.PLOT = { left = 80, top = 14, width = 770, height = 196 }
+View.PLOT = { left = 100, top = 14, width = 718, height = 196 }
 local ROWS, ROW_HEIGHT, TABLE_Y = 8, 22, -382
 local COLUMNS = {
     { 'Date', 0, 90 }, { 'Gained', 90, 120 }, { 'Spent', 210, 115 }, { 'Balance', 325, 130 }, { 'Experience', 455, 90 },
@@ -59,7 +59,7 @@ end
 
 local function money(copper)
     if type(copper) ~= 'number' then return ns.ListWindow.Unknown() end
-    if copper < 0 then return Style.Value('-') .. Style.Value(ns.Economy.Coin(-copper)) end
+    if copper < 0 then return Style.Value('-' .. ns.Economy.Coin(-copper)) end
     return Style.Value(ns.Economy.Coin(copper))
 end
 local function count(value) return type(value) == 'number' and Style.Value(value) or '' end
@@ -174,6 +174,8 @@ end
 -- A bar has data in the chosen metric.
 local function drawn(bucket, metric)
     if not bucket.recorded then return false end
+    -- Money that only changed while logged out has no bar part, but the day still gets its hover and tooltip.
+    if metric == 'gold' and type(bucket.offline) == 'number' and bucket.offline ~= 0 then return true end
     for _, spec in ipairs(PARTS[metric]) do
         if part(bucket, metric, spec[1]) > 0 then return true end
     end
@@ -206,8 +208,10 @@ local function drawChart(list, metric)
             local x = plot.left + (index - 1) * slot + (slot - width) / 2
             entry.geometry = { x = x, y = plot.top, w = width, h = plot.height }
             entry.hover:ClearAllPoints()
-            entry.hover:SetPoint('TOPLEFT', View.chart, 'TOPLEFT', x, -plot.top)
-            entry.hover:SetSize(math.max(1, width), plot.height)
+            -- The hover covers the whole slot, so the tooltip does not flicker in the gaps between thin bars.
+            entry.hoverWidth = slot
+            entry.hover:SetPoint('TOPLEFT', View.chart, 'TOPLEFT', plot.left + (index - 1) * slot, -plot.top)
+            entry.hover:SetSize(math.max(1, slot), plot.height)
             entry.hover:Show()
             local bottom = zero
             for i, segment in ipairs(entry.segments) do
@@ -373,8 +377,8 @@ local function create()
     View.zero:SetColorTexture(0.55, 0.36, 0.17, 0.8)
     View.axis = {
         top = text(chart, 6, -plot.top + 2, plot.left - 10), bottom = text(chart, 6, -(plot.top + plot.height) + 10, plot.left - 10),
-        right = { top = text(chart, plot.left + plot.width + 8, -plot.top + 2, 80),
-            bottom = text(chart, plot.left + plot.width + 8, -(plot.top + plot.height) + 10, 80) },
+        right = { top = text(chart, plot.left + plot.width + 6, -plot.top + 2, CHART_WIDTH - plot.left - plot.width - 8),
+            bottom = text(chart, plot.left + plot.width + 6, -(plot.top + plot.height) + 10, CHART_WIDTH - plot.left - plot.width - 8) },
     }
     chart.note = chart:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
     chart.note:SetPoint('CENTER', chart, 'CENTER', 0, 0)

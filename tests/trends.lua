@@ -44,6 +44,16 @@ do
     eq(bucket.income.other, nil, 'clamped'); eq(bucket.income.auction, 300)
 end
 
+-- other income is clamped per day, so one day's surplus of named income does not hide another day's other income
+do
+    local store = { Forever = { A = { days = {
+        [key(2026, 12, 7)] = { gained = 100 },
+        [key(2026, 12, 8)] = { income = { auction = 100 } },
+    } } } }
+    local result = Trends.Buckets(store, 'Forever', 'A', 365, NOW)
+    eq(result.list[#result.list].income.other, 100, 'other per day in a week')
+end
+
 -- all characters: sums, and a balance carried from before the period for a character not played in it
 do
     local store = { Forever = {
