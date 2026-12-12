@@ -140,4 +140,17 @@ do
     eq(today().levelLast, 28, 'levelLast')
 end
 
+-- midnight_level: a day that begins mid-session starts with the level carried over
+do
+    clock = at(12, 23, 30)
+    local Daily = fresh()
+    Daily.Level(20)
+    clock = at(13, 1, 0)
+    Daily.Experience('kill', 10)
+    local day = Daily.Days('Forever', 'Player-A')[key(clock)]
+    eq(day.levelFirst, 20, 'levelFirst carried'); eq(day.levelLast, 20, 'levelLast carried')
+    Daily.Level(21)
+    eq(day.levelFirst, 20, 'levelFirst kept'); eq(day.levelLast, 21, 'levelLast')
+end
+
 print('daily: all checks passed')

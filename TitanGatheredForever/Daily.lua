@@ -1,6 +1,6 @@
 local _, ns = ...
 -- The daily recorder: one record per character per calendar day (the computer's local date), for the trends.
---   daily[realm][character] = { lastMoney, lastAt, days = { ['2026-12-12'] = day } }
+--   daily[realm][character] = { lastMoney, lastAt, lastLevel, days = { ['2026-12-12'] = day } }
 --   day = { moneyFirst, moneyLast, gained, spent, offline, income = { loot, quest, vendor, auction },
 --           spend = { repair }, xp = { kill, quest, other }, levelFirst, levelLast, played, kills, quests, deaths,
 --           items = { [itemID] = quantity } }
@@ -43,7 +43,12 @@ local function dayOf(at)
     if not entry then return end
     local key = keyOf(at or now())
     local day = entry.days[key]
-    if type(day) ~= 'table' then day = {}; entry.days[key] = day end
+    if type(day) ~= 'table' then
+        -- A day that begins during a session starts at the level the character already had.
+        day = {}
+        entry.days[key] = day
+        if integer(entry.lastLevel) and entry.lastLevel > 0 then day.levelFirst, day.levelLast = entry.lastLevel, entry.lastLevel end
+    end
     return day, entry
 end
 
@@ -127,10 +132,10 @@ end
 
 function Daily.Level(level, at)
     if not integer(level) or level == 0 then return end
-    local day = dayOf(at)
+    local day, entry = dayOf(at)
     if not day then return end
     if not integer(day.levelFirst) then day.levelFirst = level end
-    day.levelLast = level
+    day.levelLast, entry.lastLevel = level, level
 end
 
 -- Time played that ended at endAt, split at each local midnight it crossed.

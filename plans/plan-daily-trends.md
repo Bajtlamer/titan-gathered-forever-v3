@@ -41,7 +41,7 @@ Store, in the core SavedVariables:
 
 ```
 daily[realm][character] = {
-  lastMoney, lastAt,                  -- the last balance read, for the offline difference at the next login
+  lastMoney, lastAt, lastLevel,       -- the last balance and level read: the offline difference at login, the level a new day starts with
   days = { ['2026-12-12'] = {
     moneyFirst, moneyLast,            -- first and last balance read that day
     gained, spent,                    -- sums of the positive and negative balance changes while logged in
