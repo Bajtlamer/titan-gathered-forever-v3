@@ -513,7 +513,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
             if event == 'MERCHANT_SHOW' then pcall(ns.SellMarks.MerchantShown)
             elseif event == 'MERCHANT_CLOSED' then pcall(ns.SellMarks.MerchantClosed) end
         end
-        if event == 'PLAYER_MONEY' then return end
+        if event == 'PLAYER_MONEY' then
+            if ns.Daily and GetMoney then pcall(ns.Daily.Money, GetMoney()) end
+            return
+        end
     end
     if event=='TRADE_SKILL_DATA_SOURCE_CHANGING'or event=='TRADE_SKILL_CLOSE'or event=='PLAYER_LEAVING_WORLD'then ns.Crafting.Select(nil)end
     if event=='CHAT_MSG_COMBAT_HONOR_GAIN'then
@@ -597,7 +600,9 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'PLAYER_ENTERING_WORLD' or event == 'PLAYER_LEAVING_WORLD' then
         ns.gathering:Cancel(); ns.observations:Cancel(true); ns.actions:Pause(); ns.production:Pause()
         ns.Kills.xp, ns.Kills.waiting, ns.Kills.gain = nil, {}, nil
-        if event == 'PLAYER_ENTERING_WORLD' then ns.Kills.ReadExperience(); ns.Journal.Start()
+        if event == 'PLAYER_ENTERING_WORLD' then
+            ns.Kills.ReadExperience(); ns.Journal.Start()
+            if ns.Daily and GetMoney then pcall(ns.Daily.Login, GetMoney()) end
         else ns.Journal.Stop() end
     end
     if event == 'BANKFRAME_OPENED' then

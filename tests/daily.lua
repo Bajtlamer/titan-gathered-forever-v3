@@ -123,4 +123,21 @@ do
     eq(days[old], nil, 'old day'); eq(days[kept].kills, 1, 'kept day')
 end
 
+-- journal_feeds_daily: experience, counts, time played and the level come from the levels journal
+do
+    clock = NOON
+    local Daily = fresh()
+    assert(loadfile('TitanGatheredForever/Journal.lua'))('TitanGatheredForever', ns)
+    level, gameTime = 27, 1000
+    ns.Journal.Start()
+    ns.Journal.Experience(100, 'quest', 27)
+    ns.Journal.Count('deaths')
+    gameTime = 1060
+    ns.Journal.Flush()
+    local day = today()
+    eq(day.xp.quest, 100, 'xp'); eq(day.deaths, 1, 'deaths'); eq(day.played, 60, 'played'); eq(day.levelFirst, 27, 'level')
+    level = 28; ns.Journal.LevelUp(28)
+    eq(today().levelLast, 28, 'levelLast')
+end
+
 print('daily: all checks passed')

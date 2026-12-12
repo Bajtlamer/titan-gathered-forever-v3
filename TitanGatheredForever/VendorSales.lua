@@ -226,6 +226,7 @@ local function record(session, kind, items)
             entry.repair = repair
         end
         repair.copper, repair.count, repair.lastAt = repair.copper + items[1].copper, repair.count + 1, at
+        if ns.Daily then ns.Daily.Spend('repair', items[1].copper) end
         if ns.EconomyView then ns.EconomyView.Refresh() end
         return
     end
@@ -239,6 +240,11 @@ local function record(session, kind, items)
         end
         row.units, row.copper, row.stacks, row.lastAt =
             row.units + item.quantity, row.copper + item.copper, row.stacks + 1, at
+    end
+    if kind == 'sale' and ns.Daily then
+        local copper = 0
+        for _, item in ipairs(items) do copper = copper + item.copper end
+        ns.Daily.Income('vendor', copper)
     end
     if ns.EconomyView then ns.EconomyView.Refresh() end
 end

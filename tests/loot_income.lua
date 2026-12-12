@@ -22,6 +22,7 @@ _G.GetLootSourceInfo = function(index) return unpack(slots[index].sources) end
 local overCorpse = true
 _G.UnitGUID = function(unit) return overCorpse and unit == 'mouseover' and 'Creature-A' or nil end
 _G.UnitIsDead = function(unit) return unit == 'mouseover' and corpse end
+local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
 assert(loadfile('TitanGatheredForever/LootIncome.lua'))('TitanGatheredForever', ns)
 local Income = ns.LootIncome
 Income.Initialize()
@@ -131,4 +132,8 @@ Income.ExcludeWalletChanges()
 settle()
 eq(total(), 45)
 assert(not Income.WalletBusy())
+-- The daily record gets exactly the matched pickups, on both realms of this test.
+local elsewhere, elsewherePickups = Income.Total(ns.db.lootIncome, 'Elsewhere')
+local _, pickups = total()
+eq(spy.Sum('Income', 'loot'), 45 + elsewhere); eq(#spy.Calls('Income'), pickups + elsewherePickups)
 print('PASS mob loot income attribution and aggregation')

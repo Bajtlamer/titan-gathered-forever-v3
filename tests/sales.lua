@@ -68,6 +68,14 @@ test('a sold mail with money is recorded once with what is known', function()
     eq(f.ledger:Scan(), 0); eq(#f.ns.db.sales.entries, 1)
 end)
 
+test('a recorded sale goes to the daily record once, by what was received', function()
+    local f = fixture()
+    local spy = dofile('tests/daily_stub.lua')(); f.ns.Daily = spy
+    f.mails[1] = sold('Linen Cloth (20)', 3800, 30)
+    f.ledger:Scan(); f.ledger:Scan()
+    eq(spy.Sum('Income', 'auction'), 3800); eq(#spy.Calls('Income'), 1)
+end)
+
 test('an item the client does not know keeps an unknown id', function()
     local f = fixture()
     f.mails[1] = sold('Mystery', 100, 30)

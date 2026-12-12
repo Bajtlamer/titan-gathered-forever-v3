@@ -282,6 +282,7 @@ function Sales:Consider(index, now, claimed)
         buyer = wanted.buyer, bid = wanted.bid, buyout = wanted.buyout, deposit = wanted.deposit, fee = wanted.fee }
     entries[#entries + 1] = entry
     claimed[entry] = true
+    if ns.Daily and type(received) == 'number' then ns.Daily.Income('auction', received) end
     Sales.NoteBest(self.store, entry)
     while #entries > Sales.MAX do table.remove(entries, 1) end
     self:Log({ result = 'recorded', subject = header.subject, sender = header.sender, money = received,

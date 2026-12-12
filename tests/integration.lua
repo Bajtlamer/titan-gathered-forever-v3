@@ -1458,10 +1458,13 @@ test('mining marker selection preserves known scarce resources and ordinary mate
         ns.Sources.Record({id=id,kind=kind,source='1731',mapID=1,x=x,y=.5,at=100,
             complete=true,instanceType='none',items={[item]=2}})
     end
+    local spy=dofile('tests/daily_stub.lua')();ns.Daily=spy
     record('stone-only','Mining',2835,.1);eq(#ns.gathering:List(1),0)
     record('known-scarce','Mining',249391,.3);eq(ns.gathering:List(1)[1].itemID,249391)
     record('ordinary-stone','Loot',2835,.8);eq(#ns.gathering:List(1),2)
     eq(ns.history:Total(UnitGUID('player'),2835),4)
+    -- The daily record counts gathered items only: the two Mining records, not the corpse loot.
+    local items=spy.Calls('Items');eq(#items,2);eq(items[1][2][2835],2);eq(items[2][2][249391],2)
 end)
 
 test('single inventory source suppresses totals and panel counts have no spaced slashes',function()
