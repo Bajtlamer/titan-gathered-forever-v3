@@ -2,6 +2,16 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.125 (Gear upgrades and Scan prices fixes)
+
+### Added
+
+- **Gear upgrades: the weapon type choice for the ranged slot too, 0.6.125.** The same list as for the main and off hand: like the worn one, any learned type, or one of the learned bows, crossbows, guns, thrown weapons and wands (wands with the Wands skill or for a mage, priest or warlock), and the relic of the class (librams for paladins, idols for druids, totems for shamans).
+
+### Fixed
+
+- **Auction house: Scan prices covered the price in the listings of one item, 0.6.125.** In the listings of an item or a commodity the game shows the price and the Buyout button in the bottom strip, and the Scan prices button with its status sat over the price. The button and its status now hide there and come back on the Buy list and the other tabs; a running scan goes on.
+
 ## Source 0.6.123 (Gear upgrades fix)
 
 ### Added

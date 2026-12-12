@@ -296,6 +296,19 @@ test('the button appears with the auction house window and starts a scan with a 
     ns.AuctionScan.RefreshButton()
     eq(button.point[2], cancel)
     window.AuctionsFrame, ns.EquipAssistant = nil, nil
+    -- the listings of one item have the game's price and Buyout in the strip: the button and its status step away
+    AuctionHouseFrameDisplayMode = { Buy = 1, ItemBuy = 3, CommoditiesBuy = 4 }
+    window.GetDisplayMode = function() return window.mode end
+    window.mode = AuctionHouseFrameDisplayMode.ItemBuy
+    ns.AuctionScan.RefreshButton()
+    eq(button.shown, false, 'hidden over the item listings')
+    window.mode = AuctionHouseFrameDisplayMode.CommoditiesBuy
+    ns.AuctionScan.RefreshButton()
+    eq(button.shown, false, 'hidden over the commodity listings')
+    window.mode = AuctionHouseFrameDisplayMode.Buy
+    ns.AuctionScan.RefreshButton()
+    eq(button.shown, true, 'back on the Buy list')
+    window.GetDisplayMode, AuctionHouseFrameDisplayMode = nil, nil
     ns.AuctionScan.instance = ns.AuctionScan.New({ Open = function() return false end, Now = function() return 1 end,
         LastRequest = function() end, SetLastRequest = function() end, Log = function() end })
     button.scripts.OnClick(); eq(ns.printed[1], 'Open the auction house first.')

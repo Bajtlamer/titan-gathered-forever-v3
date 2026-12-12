@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.125 (2026-12-12, branch fix/gear-upgrade-slots): the weapon type choice also for the ranged slot; Scan prices hides over the listings of one item (it covered the game's price). Live check pending.
+
 Source 0.6.123 (2026-12-12, branch fix/gear-upgrade-slots): Gear upgrades lists every slot (an empty Head, Neck or Trinket slot was missing) and gets a weapon type choice for the main and off hand among the learned types. Live check pending.
 
 Release 0.6.119 (2026-12-12; tag v0.6.119): gathering sparkle without the name, health bar and level over a skinnable corpse, the Other objects switch removed (only herbs, ore and skinnable corpses), the client setting SoftTargetLowPriorityIcons no longer changed (it made a second game icon over quest objects; live check: one icon), Scan prices in the bottom strip of the auction house with a short status ("Last scan: 7 min ago.", "Obtaining data... 7 s", "Reading 15%"). Instance statistics: a temporary probe (TGF_InstanceProbe, not in the repository) showed that ENCOUNTER_START/END, money, loot messages, duration and kill counts are readable; rolls and the boss total per instance are still to be checked in a group run.

@@ -396,8 +396,9 @@ function Gear.Empty()
     return { empty = true, stats = stats, bonus = {}, other = {} }
 end
 
--- The weapon types the main and off hand can search, by the skill that allows them (WeaponMasters ids; shield is the
--- Shield skill). hands: 16 main hand, 17 off hand ('dual' only with dual wield). Held in the off hand needs no skill.
+-- The weapon types the main hand, off hand and ranged slot can search, by the skill that allows them (WeaponMasters ids;
+-- shield is the Shield skill, wand the Wands skill). hands: 16 main hand, 17 off hand ('dual' only with dual wield), 18
+-- ranged. Held in the off hand needs no skill; a relic only the class that uses it.
 Gear.WEAPON_TYPES = {
     { id = 'axe1', label = 'One-handed axes', class = 'Weapon', subclass = 'Axe1H', hands = { [16] = true, [17] = 'dual' } },
     { id = 'axe2', label = 'Two-handed axes', class = 'Weapon', subclass = 'Axe2H', hands = { [16] = true } },
@@ -411,6 +412,14 @@ Gear.WEAPON_TYPES = {
     { id = 'polearm', label = 'Polearms', class = 'Weapon', subclass = 'Polearm', hands = { [16] = true } },
     { id = 'shield', label = 'Shields', class = 'Armor', subclass = 'Shield', hands = { [17] = true } },
     { id = 'held', label = 'Held in off hand', class = 'Armor', subclass = 'Generic', hands = { [17] = true }, always = true },
+    { id = 'bow', label = 'Bows', class = 'Weapon', subclass = 'Bows', hands = { [18] = true } },
+    { id = 'crossbow', label = 'Crossbows', class = 'Weapon', subclass = 'Crossbow', hands = { [18] = true } },
+    { id = 'gun', label = 'Guns', class = 'Weapon', subclass = 'Guns', hands = { [18] = true } },
+    { id = 'thrown', label = 'Thrown', class = 'Weapon', subclass = 'Thrown', hands = { [18] = true } },
+    { id = 'wand', label = 'Wands', class = 'Weapon', subclass = 'Wand', hands = { [18] = true } },
+    { id = 'libram', label = 'Librams', class = 'Armor', subclass = 'Libram', hands = { [18] = true }, onlyClass = 'PALADIN' },
+    { id = 'idol', label = 'Idols', class = 'Armor', subclass = 'Idol', hands = { [18] = true }, onlyClass = 'DRUID' },
+    { id = 'totem', label = 'Totems', class = 'Armor', subclass = 'Totem', hands = { [18] = true }, onlyClass = 'SHAMAN' },
 }
 
 local function kindOf(entry)
@@ -425,10 +434,11 @@ end
 -- cannot tell (then every type of the slot is offered; the game's usable filter still hides the rest).
 function Gear.WeaponChoices(slot, known, character)
     local list = {}
-    if slot ~= 16 and slot ~= 17 then return list end
+    if slot ~= 16 and slot ~= 17 and slot ~= 18 then return list end
     for _, entry in ipairs(Gear.WEAPON_TYPES) do
         local hand = entry.hands[slot]
-        local learned = entry.always or not known or known[entry.id]
+        local learned = entry.always or (not entry.onlyClass and (not known or known[entry.id]))
+            or (entry.onlyClass and character and character.class == entry.onlyClass)
         if hand and learned and (hand ~= 'dual' or (character and character.dualWield)) and kindOf(entry) then
             list[#list + 1] = { value = entry.id, label = entry.label, kind = kindOf(entry) }
         end
@@ -438,13 +448,10 @@ end
 
 -- The weapon types a search of the slot takes, as a set of 'classID:subclassID', from the choice: a type id, 'any'
 -- (every type offered) or 'match' (the worn one; every type when the hand is empty). A type no longer offered counts as
--- 'match'. nil means no restriction (an empty ranged slot, an armor slot).
+-- 'match'. nil means no restriction (an armor slot, or a weapon slot without any type to offer).
 function Gear.WantedKinds(slot, choice, current, known, character)
     local worn = type(current) == 'table' and current.kind or nil
-    if slot ~= 16 and slot ~= 17 then
-        if slot == 18 and worn then return { [worn] = true } end
-        return
-    end
+    if slot ~= 16 and slot ~= 17 and slot ~= 18 then return end
     local choices, kinds = Gear.WeaponChoices(slot, known, character), {}
     for _, entry in ipairs(choices) do
         if entry.value == choice then kinds[entry.kind] = true; return kinds end
@@ -477,6 +484,9 @@ function Client.KnownWeapons()
     local spell = (C_SpellBook and C_SpellBook.IsSpellKnown) or IsPlayerSpell or IsSpellKnown
     local shieldOK, shield = call(spell, 9116)
     result.shield = shieldOK and shield == true
+    local wandOK, wand = call(spell, 5009)
+    local classOK, _, class = call(UnitClass, 'player')
+    result.wand = (wandOK and wand == true) or (classOK and CASTERS[class] == true) or false
     return result
 end
 

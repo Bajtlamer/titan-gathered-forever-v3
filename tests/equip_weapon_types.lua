@@ -4,9 +4,9 @@ local ns = { IsPublic = function(value) return value ~= 'secret' end }
 Enum = {
     InventoryType = { IndexHoldableType = 23 },
     ItemClass = { Armor = 4, Weapon = 2 },
-    ItemArmorSubclass = { Generic = 0, Cloth = 1, Leather = 2, Mail = 3, Plate = 4, Shield = 6 },
-    ItemWeaponSubclass = { Axe1H = 0, Axe2H = 1, Mace1H = 4, Mace2H = 5, Polearm = 6, Sword1H = 7, Sword2H = 8,
-        Staff = 10, Unarmed = 13, Generic = 14, Dagger = 15, Thrown = 16 },
+    ItemArmorSubclass = { Generic = 0, Cloth = 1, Leather = 2, Mail = 3, Plate = 4, Shield = 6, Libram = 7, Idol = 8, Totem = 9 },
+    ItemWeaponSubclass = { Axe1H = 0, Axe2H = 1, Bows = 2, Guns = 3, Mace1H = 4, Mace2H = 5, Polearm = 6, Sword1H = 7,
+        Sword2H = 8, Staff = 10, Unarmed = 13, Generic = 14, Dagger = 15, Thrown = 16, Crossbow = 18, Wand = 19 },
     AuctionHouseFilter = { UsableOnly = 2 }, AuctionHouseSortOrder = { Price = 0 },
 }
 assert(loadfile('TitanGatheredForever_EquipAssistant/Gear.lua'))('TitanGatheredForever_EquipAssistant', ns)
@@ -50,7 +50,36 @@ end)
 test('the off hand offers one-handed types only with dual wield, shields when learned, held items always', function()
     assert(values(gear.WeaponChoices(17, known, rogue)) == 'axe1,mace1,sword1,dagger,fist,held')
     assert(values(gear.WeaponChoices(17, { sword1 = true, shield = true }, { dualWield = false })) == 'shield,held')
-    assert(#gear.WeaponChoices(18, known, rogue) == 0, 'the ranged slot keeps the worn type')
+end)
+
+test('the ranged slot offers the learned bows, crossbows, guns, thrown and wands, and the class relic', function()
+    assert(values(gear.WeaponChoices(18, known, rogue)) == 'gun,thrown', values(gear.WeaponChoices(18, known, rogue)))
+    assert(values(gear.WeaponChoices(18, { staff = true, wand = true }, { class = 'MAGE' })) == 'wand')
+    assert(values(gear.WeaponChoices(18, {}, { class = 'PALADIN' })) == 'libram')
+    assert(values(gear.WeaponChoices(18, {}, { class = 'DRUID' })) == 'idol')
+    assert(values(gear.WeaponChoices(18, { bow = true }, { class = 'SHAMAN' })) == 'bow,totem')
+    local thrown = item('INVTYPE_THROWN', 2, '2:16')
+    assert(gear.WantedKinds(18, 'match', thrown, known, rogue)['2:16'], 'like the worn one')
+    local kinds = gear.WantedKinds(18, 'gun', thrown, known, rogue)
+    assert(kinds['2:3'] and not kinds['2:16'], 'guns')
+    kinds = gear.WantedKinds(18, 'any', thrown, known, rogue)
+    assert(kinds['2:3'] and kinds['2:16'] and not kinds['2:2'], 'every learned ranged type')
+    kinds = gear.WantedKinds(18, 'match', gear.Empty(), known, rogue)
+    assert(kinds['2:3'] and kinds['2:16'], 'an empty ranged slot: every learned type')
+    local query = live.Query(18, nil, { ['2:3'] = true })
+    assert(#query.itemClassFilters == 1 and query.itemClassFilters[1].subClassID == 3)
+end)
+
+test('wands count as learned with the Wands spell or for a caster class', function()
+    ns.WeaponMasters = { KnownSkills = function() return { staff = true } end }
+    IsSpellKnown = function(id) return id == 5009 end
+    assert(gear.Client.KnownWeapons().wand == true, 'the Wands spell')
+    IsSpellKnown = function() return false end
+    UnitClass = function() return 'Priest', 'PRIEST' end
+    assert(gear.Client.KnownWeapons().wand == true, 'a priest always has wands')
+    UnitClass = function() return 'Rogue', 'ROGUE' end
+    assert(gear.Client.KnownWeapons().wand == false)
+    ns.WeaponMasters, IsSpellKnown, UnitClass = nil, nil, nil
 end)
 
 test('the chosen type decides which weapons are searched and compared', function()
