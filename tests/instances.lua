@@ -87,6 +87,13 @@ do
     I.Handle('PLAYER_DEAD'); eq(run.deaths, 1)
     I.Handle('PARTY_KILL', 'secret', 'secret'); I.Handle('PARTY_KILL', 'Player-1', 'Creature-0-1-2-3-1717-1')
     eq(run.kills, 2, 'every kill inside, hidden or not')
+    ns.Kills = { ParseExperience = function(text)
+        if text == 'bonus' then return { name = 'Hamhock', base = 52, group = 13, rested = 20 } end
+    end }
+    I.Handle('CHAT_MSG_COMBAT_XP_GAIN', 'bonus'); I.Handle('CHAT_MSG_COMBAT_XP_GAIN', 'You gain 50 experience.')
+    eq(run.groupBonus, 13, 'group bonus'); eq(run.restedBonus, 20, 'rested bonus')
+    ns.Kills = nil; I.Handle('CHAT_MSG_COMBAT_XP_GAIN', 'bonus')         -- without the core parser: nothing
+    eq(run.groupBonus, 13)
     I.Handle('ENCOUNTER_END', 9999, 'Unknown Boss', 1, 5, 1)
     eq(run.bosses[2].unknown, true, 'a boss not in the table is marked')
     -- a loading screen inside the same instance keeps the run

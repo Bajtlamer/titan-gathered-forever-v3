@@ -107,6 +107,8 @@ function View.Tooltip(tip, row)
     if run.wipes then line(tip, 'Wipes', Style.Value(run.wipes)) end
     if run.deaths then line(tip, 'Deaths', Style.Value(run.deaths)) end
     if run.xp then line(tip, 'Experience', Style.Value(run.xp)) end
+    if run.groupBonus then line(tip, '   Group bonus', Style.Value(run.groupBonus)) end
+    if run.restedBonus then line(tip, '   Rested bonus', Style.Value(run.restedBonus)) end
     if run.gained then line(tip, 'Money gained', money(run.gained)) end
     if run.spent then line(tip, 'Money spent', money(run.spent)) end
     local items = {}

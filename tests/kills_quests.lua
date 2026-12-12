@@ -90,6 +90,55 @@ test('a creature seen before its death keeps its name; hidden kills are counted 
 end)
 
 _G.COMBATLOG_XPGAIN_FIRSTPERSON = '%s dies, you gain %d experience.'
+_G.COMBATLOG_XPGAIN_FIRSTPERSON_GROUP = '%s dies, you gain %d experience. (+%d group bonus)'
+_G.COMBATLOG_XPGAIN_EXHAUSTION1 = '%s dies, you gain %d experience. (%s exp %s bonus)'
+_G.COMBATLOG_XPGAIN_EXHAUSTION1_GROUP = '%s dies, you gain %d experience. (%s exp %s bonus, +%d group bonus)'
+
+test('the bonus that arrives as a second gain right after a kill is kill experience', function()
+    local ns = newNs()
+    local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
+    ns.Journal.Start()
+    ns.Kills.ReadExperience()
+    ns.Kills.PartyKill(SECRET, SECRET)
+    clock = clock + 0.2; units.player.xp = 160; ns.Kills.ReadExperience()      -- the base
+    clock = clock + 0.1; units.player.xp = 175; ns.Kills.ReadExperience()      -- the group bonus
+    eq(spy.Sum('Experience', 'kill'), 75); eq(spy.Sum('Experience', 'other'), 0)
+    -- a readable kill: the creature gets both gains as one kill
+    clock = clock + 10
+    ns.Kills.PartyKill('Player-1-AAA', creature(40, 'a'))
+    clock = clock + 0.2; units.player.xp = 215; ns.Kills.ReadExperience()
+    clock = clock + 0.1; units.player.xp = 225; ns.Kills.ReadExperience()
+    eq(own(ns, 40).xp, 50); eq(own(ns, 40).xpKills, 1)
+    -- both gains before the kill event
+    clock = clock + 10; units.player.xp = 265; ns.Kills.ReadExperience()
+    clock = clock + 0.1; units.player.xp = 275; ns.Kills.ReadExperience()
+    clock = clock + 0.1; ns.Kills.PartyKill('Player-1-AAA', creature(40, 'b'))
+    eq(own(ns, 40).xp, 100); eq(own(ns, 40).xpKills, 2)
+    eq(spy.Sum('Experience', 'kill'), 175); eq(spy.Sum('Experience', 'other'), 0)
+    -- a gain well after the kill is not the kill's
+    clock = clock + 10; units.player.xp = 300; ns.Kills.ReadExperience()
+    for _, fn in ipairs(timers) do fn() end
+    eq(spy.Sum('Experience', 'other'), 25)
+end)
+
+test('the experience message gives the group and rested bonus: in the day and in the named kill', function()
+    local ns = newNs()
+    local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
+    local data = function() return ns.db.kills.Realm['Player-1-AAA'] end
+    ns.Kills.PartyKill(SECRET, SECRET)
+    ns.Kills.ExperienceMessage('Defias Prisoner dies, you gain 52 experience. (+13 group bonus)')
+    eq(data().named['Defias Prisoner'].xp, 65)
+    clock = clock + 10
+    ns.Kills.PartyKill(SECRET, SECRET)
+    ns.Kills.ExperienceMessage('Defias Inmate dies, you gain 40 experience. (+40 exp Rested bonus, +10 group bonus)')
+    eq(data().named['Defias Inmate'].xp, 90)
+    clock = clock + 10
+    ns.Kills.ExperienceMessage('Defias Captive dies, you gain 30 experience. (+30 exp Rested bonus)')   -- a readable kill
+    eq(spy.Sum('ExperienceBonus', 'group'), 23); eq(spy.Sum('ExperienceBonus', 'rested'), 70)
+    local parsed = ns.Kills.ParseExperience('Hamhock dies, you gain 120 experience.')
+    eq(parsed.name, 'Hamhock'); eq(parsed.base, 120); eq(parsed.group, nil); eq(parsed.rested, nil)
+    eq(ns.Kills.ParseExperience('You gain 50 experience.'), nil)
+end)
 
 test('a hidden kill counts in the day and its experience is kill experience', function()
     local ns = newNs()
@@ -112,7 +161,7 @@ test('the experience message names a hidden kill: one known creature of that nam
     ns.Kills.PartyKill(SECRET, SECRET)
     clock = clock + 0.2
     ns.Kills.ExperienceMessage('Hamhock dies, you gain 120 experience. (+24 group bonus)')
-    eq(own(ns, 1717).hidden, 1); eq(own(ns, 1717).xp, 120); eq(own(ns, 1717).xpKills, 1)
+    eq(own(ns, 1717).hidden, 1); eq(own(ns, 1717).xp, 144); eq(own(ns, 1717).xpKills, 1)   -- with the group bonus
     eq(data().restricted, 0)
     -- a name nobody knows: listed by the name alone
     clock = clock + 10
@@ -144,19 +193,6 @@ test('the experience message names a hidden kill: one known creature of that nam
     ns.Kills.ExperienceMessage('Hamhock dies, you gain 120 experience.')
     eq(own(ns, 1717).hidden, 1); eq(data().restricted, 1)
     ns.Kills.ExperienceMessage('secret'); ns.Kills.ExperienceMessage(SECRET)
-end)
-
-test('inside an instance the creatures seen are counted as readable or hidden, for the live check', function()
-    local ns = newNs()
-    _G.IsInInstance = function() return true, 'party' end
-    units.target = { guid = creature(1717, 'a'), name = 'Hamhock' }; ns.Kills.Remember('target')
-    units.target = { guid = SECRET, name = 'Hamhock' }; ns.Kills.Remember('target')
-    local probe = ns.db.kills.Realm['Player-1-AAA'].instanceUnits
-    eq(probe.readable, 1); eq(probe.hidden, 1)
-    _G.IsInInstance = function() return false, 'none' end
-    units.target = { guid = creature(1717, 'b'), name = 'Hamhock' }; ns.Kills.Remember('target')
-    eq(probe.readable, 1)
-    units.target = nil
 end)
 
 test('experience is given to a kill only when one kill meets one gain', function()

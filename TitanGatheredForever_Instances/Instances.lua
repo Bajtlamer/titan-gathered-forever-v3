@@ -6,7 +6,7 @@ local ns = TitanGatheredForever or select(2, ...)
 --   instances = { runs = { run, ... }, current = { ['realm/character'] = index }, entrances = { [map] = spot },
 --                 cleared = { ['map:wing'] = true } }
 --   run = { realm, character, map, name, kind ('party' or 'raid'), difficulty, size, startAt, endAt, inside (seconds),
---           enteredAt (while inside), lastAt, bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, gained, spent,
+--           enteredAt (while inside), lastAt, bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, groupBonus, restedBonus, gained, spent,
 --           items = { [itemID] = quantity }, offered, wins = { { itemID, quantity, kind (1 need, 2 greed), roll } } }
 -- Only what was seen is stored: a missing field is zero events or unknown. A boss the seed does not list is kept and
 -- marked unknown, so a live run corrects the table; a total is confirmed once a run has killed every boss it counts.
@@ -307,6 +307,16 @@ end
 function handlers.PARTY_KILL()
     local run = inside()
     if run then add(run, 'kills', 1); run.lastAt = now() end
+end
+
+-- "Hamhock dies, you gain 52 experience. (+13 group bonus)": the run keeps its group and rested bonus (the core reads
+-- the message; the experience itself comes from the bar, PLAYER_XP_UPDATE).
+function handlers.CHAT_MSG_COMBAT_XP_GAIN(text)
+    local run = inside()
+    local parsed = run and ns.Kills and ns.Kills.ParseExperience and ns.Kills.ParseExperience(text)
+    if not parsed then return end
+    if integer(parsed.group) and parsed.group > 0 then add(run, 'groupBonus', parsed.group) end
+    if integer(parsed.rested) and parsed.rested > 0 then add(run, 'restedBonus', parsed.rested) end
 end
 
 function handlers.PLAYER_DEAD()

@@ -17,7 +17,7 @@ local NOW = at(2026, 12, 12)
 do
     local store = { Forever = { A = { days = {
         [key(2026, 12, 10)] = { gained = 500, spent = 100, moneyFirst = 1000, moneyLast = 1400, played = 600,
-            income = { loot = 200, quest = 100 }, spend = { repair = 40 }, xp = { kill = 300, quest = 200 },
+            income = { loot = 200, quest = 100 }, spend = { repair = 40 }, xp = { kill = 300, quest = 200 }, xpBonus = { group = 40 },
             levelFirst = 20, levelLast = 21, kills = 5, items = { [2447] = 3, [765] = 2 } },
         [key(2026, 12, 12)] = { gained = 50, moneyLast = 1450, played = 60 },
         [key(2026, 11, 1)] = { gained = 9999 },
@@ -29,7 +29,7 @@ do
     eq(gap.recorded, false, 'gap'); eq(gap.gained, nil, 'gap has no gained')
     eq(rich.recorded, true, 'recorded'); eq(rich.gained, 500); eq(rich.spent, 100); eq(rich.balance, 1400, 'balance')
     eq(rich.income.loot, 200); eq(rich.income.other, 200, 'other = gained - named'); eq(rich.repair, 40)
-    eq(rich.experience, 500, 'experience'); eq(rich.xp.kill, 300); eq(rich.levels, 1, 'levels gained')
+    eq(rich.experience, 500, 'experience'); eq(rich.xp.kill, 300); eq(rich.xpBonus.group, 40, 'group bonus'); eq(rich.levels, 1, 'levels gained')
     eq(rich.levelFirst, 20); eq(rich.levelLast, 21); eq(rich.kills, 5); eq(rich.gathered, 5); eq(rich.items[2447], 3)
     eq(gap.balance, 1400, 'a gap day keeps the balance'); eq(today.balance, 1450)
     eq(first.balance, nil, 'no balance known before the first record')

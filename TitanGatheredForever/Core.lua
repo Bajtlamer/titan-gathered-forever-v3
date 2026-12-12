@@ -610,7 +610,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
     elseif event == 'LOOT_CLOSED' then ns.observations:LootClosed(); return end
     if event == 'PLAYER_ENTERING_WORLD' or event == 'PLAYER_LEAVING_WORLD' then
         ns.gathering:Cancel(); ns.observations:Cancel(true); ns.actions:Pause(); ns.production:Pause()
-        ns.Kills.xp, ns.Kills.waiting, ns.Kills.gain = nil, {}, nil
+        ns.Kills.Reset()
         if event == 'PLAYER_ENTERING_WORLD' then
             ns.Kills.ReadExperience(); ns.Journal.Start()
             if ns.Daily and GetMoney then pcall(ns.Daily.Login, GetMoney()) end

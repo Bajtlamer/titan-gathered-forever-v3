@@ -4,6 +4,10 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.132 (2026-12-12, branch feature/instances): 0.6.130 plus the 0.6.131 experience fix; a run keeps its group and rested bonus (run.groupBonus, run.restedBonus from CHAT_MSG_COMBAT_XP_GAIN through Kills.ParseExperience). Installed locally.
+
+Source 0.6.131 (2026-12-12): the second Stockade run (22:58, 75 kills, all named) showed the run's 4604 experience as 3639 kill and 965 other; the 75 experience messages add up to exactly 3639, so the base and the group bonus reach the bar as two gains and the bonus found no kill waiting. A gain within 1.5 s after a kill is now kill experience (Kills.Gained, lastKill), gains before the kill are kept as a list, and Kills.ParseExperience reads the group and rested bonus (COMBATLOG_XPGAIN_* formats) into the day (xpBonus) and the named kill. The unit identity probe was removed: 0 readable of 1413 inside the Stockade. Automated checks pass; live check pending.
+
 Source 0.6.130 (2026-12-12, branch feature/instances): 0.6.128 plus the 0.6.129 kill fixes; a run counts its kills (run.kills from PARTY_KILL inside the instance), shown in the Instances window. Installed locally.
 
 Source 0.6.129 (2026-12-12): kills inside instances. The Stockade run of 2026-12-12 showed that inside instances PARTY_KILL gives secret GUIDs (no creature entry since the run started; restricted 542 for the character), so the day lacked the kills and the run's 6071 experience went to other. Every hidden kill now counts for the day (Kills.PartyKill) and pairs with the next experience gain as kill experience; CHAT_MSG_COMBAT_XP_GAIN (readable inside instances, seen in the earlier probe) names it (Kills.ExperienceMessage) as the one known creature of that name or by name alone (kills.named). A probe counts readable and hidden unit GUIDs inside instances (kills.instanceUnits). Automated checks pass; live check pending.

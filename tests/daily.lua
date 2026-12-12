@@ -181,4 +181,13 @@ do
     eq(today().income.loot, 10205 + 46, 'the group share only; a solo pickup is counted by LootIncome')
 end
 
+-- experience_bonus: the group and rested part of the kill experience, kept apart for the tooltip
+do
+    clock = NOON
+    local Daily = fresh()
+    Daily.ExperienceBonus('group', 13); Daily.ExperienceBonus('group', 10); Daily.ExperienceBonus('rested', 40)
+    Daily.ExperienceBonus('unknown', 5); Daily.ExperienceBonus('group', -1)
+    eq(today().xpBonus.group, 23, 'group'); eq(today().xpBonus.rested, 40, 'rested'); eq(today().xpBonus.unknown, nil)
+end
+
 print('daily: all checks passed')
