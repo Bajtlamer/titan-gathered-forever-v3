@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.138 (2026-12-13, branch feature/instances): owner input on why players leave and return (wipes, quests outside, a disbanded group and a Hearthstone home). The 30-minute continuation stays; the group falling apart (IsInGroup true to false, GROUP_ROSTER_UPDATE) marks the run disbanded, and a disbanded run is never continued. Installed locally.
+
 Source 0.6.137 (2026-12-13, branch feature/instances): 0.6.135 plus the 0.6.136 Trends date fix. Installed locally.
 
 Source 0.6.136 (2026-12-13): owner screenshots of the Trends and Instances windows with real data. Trends date labels are centred under the slot of their bar (they had fixed places). The Deadmines run shows 1h 12m inside because the character went back in at 20:16, within 30 minutes of leaving, which continues the same run by design. Automated checks pass.

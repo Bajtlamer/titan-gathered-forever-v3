@@ -6,7 +6,8 @@ local ns = TitanGatheredForever or select(2, ...)
 --   instances = { runs = { run, ... }, current = { ['realm/character'] = index }, entrances = { [map] = spot },
 --                 cleared = { ['map:wing'] = true } }
 --   run = { realm, character, map, name, kind ('party' or 'raid'), difficulty, size, startAt, endAt, inside (seconds),
---           enteredAt (while inside), lastAt, bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, groupBonus, restedBonus, gained, spent,
+--           enteredAt (while inside), lastAt, reset, disbanded (the group fell apart: no continuation),
+--           bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, groupBonus, restedBonus, gained, spent,
 --           items = { [itemID] = quantity }, offered, wins = { { itemID, quantity, kind (1 need, 2 greed), roll } } }
 -- Only what was seen is stored: a missing field is zero events or unknown. A boss the seed does not list is kept and
 -- marked unknown, so a live run corrects the table; a total is confirmed once a run has killed every boss it counts.
@@ -200,7 +201,7 @@ local function enter(map, name, kind, difficulty)
     end
     learn(db, map, at)
     pending = nil
-    if run and run.map == map and run.difficulty == difficulty and not run.reset and integer(run.endAt)
+    if run and run.map == map and run.difficulty == difficulty and not run.reset and not run.disbanded and integer(run.endAt)
         and at - run.endAt <= CONTINUE then
         run.enteredAt, run.lastAt = at, at
     else
@@ -245,10 +246,19 @@ local function itemOf(text) return tonumber(type(text) == 'string' and text:matc
 
 -- Events --------------------------------------------------------------------------------------------------------------
 
+-- In a group or not. The group falling apart (disbanded, or the player left or was removed) ends the run for good:
+-- the next entry, even within 30 minutes, is a new copy of the instance with every creature alive again. A player
+-- leaving a group that stays together, or a solo player, changes nothing.
+local function grouped()
+    local ok, value = pcall(function() return IsInGroup and IsInGroup() end)
+    if ok and public(value) and type(value) == 'boolean' then return value end
+end
+
 local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
     if not Instances.started then Instances.started = true; recover() end
+    if Instances.grouped == nil then Instances.grouped = grouped() end
     local map, name, kind, difficulty = place()
     if map then enter(map, name, kind, difficulty)
     else leave(inside(), now()) end
@@ -273,6 +283,12 @@ function handlers.PLAYER_LOGOUT() leave(inside(), now()) end
 function handlers.GROUP_ROSTER_UPDATE()
     local run = inside()
     if run then groupSize(run) end
+    local now = grouped()
+    if Instances.grouped == true and now == false then
+        local last = current()
+        if last then last.disbanded = true end
+    end
+    if now ~= nil then Instances.grouped = now end
 end
 
 function handlers.ENCOUNTER_END(id, name, _, _, success)

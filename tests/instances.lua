@@ -121,6 +121,34 @@ do
     eq(#runs(), 3, 'after 30 minutes')
 end
 
+-- the group falls apart: the next entry is a new copy of the instance, so a new run, even within 30 minutes; someone
+-- leaving a group that stays together, or a solo player, changes nothing
+do
+    local I = load()
+    _G.IsInGroup = function() return members > 1 end
+    members = 5
+    at('Stormwind Stockade', 'party', 34); clock = 2500000
+    I.Handle('PLAYER_ENTERING_WORLD')
+    members = 4; I.Handle('GROUP_ROSTER_UPDATE')                     -- one player leaves, the group stays
+    clock = clock + 300; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 1, 'the group stayed together')
+    clock = clock + 300; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    members = 1; I.Handle('GROUP_ROSTER_UPDATE')                     -- disbanded, home by Hearthstone
+    clock = clock + 300; members = 5; I.Handle('GROUP_ROSTER_UPDATE') -- a new group
+    at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 2, 'a new group, a new run')
+    members = 1; I.Handle('GROUP_ROSTER_UPDATE')                     -- disbanded while inside: this run ends with it
+    clock = clock + 200; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 3, 'disbanded inside')
+    -- solo: never in a group, back within 30 minutes is the same run
+    clock = clock + 100; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 3, 'solo')
+    _G.IsInGroup = nil; members = 1
+end
+
 -- a logout inside and a login hours later: the old run ends at the logout, a new run starts
 do
     local I = load()

@@ -2,6 +2,12 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.138
+
+### Changed
+
+- **A group that falls apart ends the run, 0.6.138.** Leaving a dungeon and coming back within 30 minutes still continues the run (a wipe, a corpse run, a quest turned in outside). When the group disbands, or you leave it or are removed, the run ends for good: the next entry is a new copy of the dungeon with everything alive again, so it is a new run even within 30 minutes. A player leaving a group that stays together, and solo play, change nothing.
+
 ## Source 0.6.137
 
 - **Instances branch with the 0.6.136 Trends fix, 0.6.137.** The dates under the Trends chart centred under their bars (Source 0.6.136 below) merged into the Instances candidate.
