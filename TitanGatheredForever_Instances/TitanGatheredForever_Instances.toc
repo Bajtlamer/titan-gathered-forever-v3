@@ -11,3 +11,4 @@ Data.lua
 InstanceSeed.lua
 Instances.lua
 InstancesView.lua
+InstancePins.lua

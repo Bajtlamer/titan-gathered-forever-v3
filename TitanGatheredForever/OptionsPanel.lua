@@ -327,6 +327,9 @@ Options.PAGES = {
             onUnlessOff('Show opened chests', 'mapChests', redrawPins),
             header('Trainer and vendor professions'),
         }
+        if ns.InstancePins then
+            table.insert(rows, #rows, onUnlessOff('Show dungeon and raid entrances', 'mapInstances', redrawPins))
+        end
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
             rows[#rows + 1] = tableSwitch(ns.NpcSources.Label(kind) .. ' pins', 'mapNpcProfessions', kind, redrawPins)
         end

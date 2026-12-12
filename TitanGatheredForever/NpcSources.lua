@@ -68,7 +68,8 @@ function Npc.Enabled()
     local settings = ns.settings or {}
     return settings.mapTrainers ~= false or settings.mapRecipeVendors ~= false or settings.mapRepairVendors ~= false
         or (ns.WeaponMasters ~= nil and settings.mapWeaponMasters ~= false)
-        or (ns.JournalPins ~= nil and ns.JournalPins.Enabled()) or Npc.HasHighlight()
+        or (ns.JournalPins ~= nil and ns.JournalPins.Enabled()) or (ns.InstancePins ~= nil and ns.InstancePins.Enabled())
+        or Npc.HasHighlight()
 end
 
 function Npc.Coin(copper)
@@ -232,6 +233,10 @@ function Npc.List(mapID)
     end
     if ns.JournalPins then
         for _, node in ipairs(ns.JournalPins.List(mapID)) do result[#result + 1] = node end
+    end
+    -- Dungeon and raid entrances come with the Instances module (TitanGatheredForever_Instances, since 0.6.122).
+    if ns.InstancePins then
+        for _, node in ipairs(ns.InstancePins.List(mapID)) do result[#result + 1] = node end
     end
     return result
 end
@@ -468,6 +473,7 @@ end
 
 function Npc.FillTooltip(tooltip, node)
     if node.kind == 'WeaponMaster' and ns.WeaponMasters then return ns.WeaponMasters.FillTooltip(tooltip, node) end
+    if (node.kind == 'Dungeon' or node.kind == 'Raid') and ns.InstancePins then return ns.InstancePins.FillTooltip(tooltip, node) end
     if ns.JournalPins and (ns.JournalPins.IsQuestKind(node.kind) or node.kind == 'RareCreature' or node.kind == 'Chest') then return ns.JournalPins.FillTooltip(tooltip, node) end
     local record = Npc.Record(node.npcID)
     if not record then return end
