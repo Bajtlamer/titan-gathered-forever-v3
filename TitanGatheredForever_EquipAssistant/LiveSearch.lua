@@ -58,10 +58,26 @@ function Live.Query(slot, wantedArmor, wantedKind)
     end
     local weapons = ((slot == 16 or slot == 17) and meleeSubclasses) or (slot == 18 and rangedSubclasses)
     for _, subclass in ipairs(weapons or {}) do add(enums.ItemClass.Weapon, enums.ItemWeaponSubclass, subclass) end
-    -- A weapon slot asks only for the kind worn there (a dagger, a shield), which the comparison requires anyway.
-    local classID, subClassID = tostring(wantedKind or ''):match('^(%d+):(%d+)$')
-    if classID and (slot == 16 or slot == 17 or slot == 18) then
-        filters = { { classID = tonumber(classID), subClassID = tonumber(subClassID) } }
+    -- A weapon slot asks only for the kinds the comparison takes (the worn dagger, or the types picked in the panel);
+    -- a held off-hand item by its inventory type, so necklaces and rings of the same class stay out.
+    local kinds = type(wantedKind) == 'table' and wantedKind or (wantedKind and { [wantedKind] = true }) or nil
+    if kinds and (slot == 16 or slot == 17 or slot == 18) then
+        local list = {}
+        for kind in pairs(kinds) do list[#list + 1] = kind end
+        table.sort(list)
+        local chosen = {}
+        for _, kind in ipairs(list) do
+            local classID, subClassID = tostring(kind):match('^(%d+):(%d+)$')
+            classID, subClassID = tonumber(classID), tonumber(subClassID)
+            if classID then
+                local filter = { classID = classID, subClassID = subClassID }
+                if classID == enums.ItemClass.Armor and enums.ItemArmorSubclass and subClassID == enums.ItemArmorSubclass.Generic then
+                    filter.inventoryType = enums.InventoryType.IndexHoldableType
+                end
+                chosen[#chosen + 1] = filter
+            end
+        end
+        if #chosen > 0 then filters = chosen end
     end
     if #filters == 0 then return end
     return {
@@ -211,7 +227,7 @@ local function complete(job)
     changed(Live.snapshot)
     if Live.autoContinue then
         C_Timer.After(0.25, function()
-            if Live.autoContinue == job then Live.More(job.slot, job.stat, job.snapshot.armorChoice, job.ahead) end
+            if Live.autoContinue == job then Live.More(job.slot, job.stat, job.snapshot.armorChoice, job.ahead, job.kinds) end
         end)
     end
 end
@@ -413,14 +429,15 @@ end
 
 -- ahead (0 to 5, from the options) also lists items for that many levels above the character. The game's usable-only
 -- filter hides those, so it is dropped and the panel reads the tooltip instead, skipping the level line.
-function Live.Start(slot, stat, armorChoice, ahead)
+-- kinds (Gear.WantedKinds): the weapon types to ask for in the main or off hand; without it the worn type.
+function Live.Start(slot, stat, armorChoice, ahead, kinds)
     ahead = math.max(0, math.min(5, tonumber(ahead) or 0))
     if Live.active then return end
     local equipped = Gear.Client.Equipped()
-    if equipped[slot] == nil then Live.Cancel('Equip an item in this slot to look for an upgrade.'); return end
+    if equipped[slot] == nil then equipped[slot] = Gear.Empty() end
     if equipped[slot] == false then Live.Cancel('The equipped item is still loading. Try again shortly.'); return end
     local wantedArmor = Gear.ArmorType(slot, armorChoice, equipped[slot])
-    local wantedKind = armorChoice == 'match' and equipped[slot].kind or nil
+    local wantedKind = kinds or (armorChoice == 'match' and equipped[slot].kind or nil)
     local query = Live.Query(slot, wantedArmor, wantedKind)
     local ah = C_AuctionHouse
     if not (query and ah and ah.SendBrowseQuery and ah.GetBrowseResults and ah.HasFullBrowseResults
@@ -439,10 +456,12 @@ function Live.Start(slot, stat, armorChoice, ahead)
     if ahead > 0 then query.filters = {} end
     local snapshot = Gear.NewSnapshot()
     snapshot.slot, snapshot.source, snapshot.armorChoice, snapshot.wantedArmor = slot, 'live', armorChoice, wantedArmor
+    snapshot.kindsKey = Gear.KindsKey(kinds)
     snapshot.maxLevel = query.maxLevel
     snapshot.nativeUsable = query.filters[1] ~= nil
     snapshot.diagnostics = { browse = 0, groups = 0, checked = 0, listings = 0, variants = 0, timeouts = 0 }
     local job = { slot = slot, stat = stat, token = token, ahead = ahead, equipped = equipped, wantedArmor = wantedArmor,
+        kinds = kinds, kindsKey = Gear.KindsKey(kinds),
         query = query, snapshot = snapshot, browseRows = {}, keys = {}, index = 0, pages = 1, request = 0, consecutiveTimeouts = 0,
         direct = 0, details = 0, checks = 0, detailLimit = MAX_KEYS }
     Live.active, Live.message, Live.continuation, Live.autoContinue = job, nil, nil, nil
@@ -450,19 +469,19 @@ function Live.Start(slot, stat, armorChoice, ahead)
     send(job, 'browse', ah.SendBrowseQuery, query)
 end
 
-function Live.CanContinue(slot, stat, armorChoice, ahead)
+function Live.CanContinue(slot, stat, armorChoice, ahead, kindsKey)
     local job = Live.continuation
-    return not Live.active and job and job.slot == slot and job.stat == stat
+    return not Live.active and job and job.slot == slot and job.stat == stat and job.kindsKey == kindsKey
         and job.snapshot.armorChoice == armorChoice and job.ahead == math.max(0, math.min(5, tonumber(ahead) or 0))
 end
 
-function Live.More(slot, stat, armorChoice, ahead)
-    if not Live.CanContinue(slot, stat, armorChoice, ahead) then return end
+function Live.More(slot, stat, armorChoice, ahead, kinds)
+    if not Live.CanContinue(slot, stat, armorChoice, ahead, Gear.KindsKey(kinds)) then return end
     local job = Live.continuation
     local equipped = Gear.Client.Equipped()
     local character = Gear.Client.Character(equipped)
     if character.level + job.ahead ~= job.query.maxLevel or Gear.ArmorType(slot, armorChoice, equipped[slot]) ~= job.wantedArmor then
-        Live.Start(slot, stat, armorChoice, job.ahead)
+        Live.Start(slot, stat, armorChoice, job.ahead, kinds)
         return
     end
     -- Publish a replacement snapshot only when this batch completes, leaving the shown rows stable.
