@@ -58,6 +58,14 @@ local thanes
 for _, node in ipairs(nodes) do if node.map == 3065 then thanes = node end end
 assert(thanes, 'learned entrance on the continent'); eq(thanes.x, 0.4 + 0.31 * 0.2); eq(thanes.y, 0.5 + 0.42 * 0.2)
 
+-- the pins of a map are kept until an entrance is learned or the switch changes (the minimap asks 5 times a second)
+local before = #converted
+Pins.List(1453); Pins.List(1453)
+eq(#converted, before, 'cached')
+ns.Instances.EntranceChanged()
+Pins.List(1453)
+assert(#converted > before, 'computed again after a learned entrance')
+
 -- the switch hides them, and the pins come only from the module
 ns.settings.mapInstances = false
 eq(#Pins.List(1453), 0, 'switched off'); eq(Pins.Enabled(), false)
@@ -74,7 +82,7 @@ function tip:AddDoubleLine(left, right) self.lines[#self.lines + 1] = left .. ' 
 Pins.FillTooltip(tip, Pins.List(1453)[1])
 local text = table.concat(tip.lines, '\n')
 has(text, 'Stormwind Stockade'); has(text, 'Dungeon'); has(text, '5', 'bosses')
-has(text, 'Runs'); has(text, '2', 'all runs'); has(text, 'This character'); has(text, '21m', 'fastest clear')
+has(text, 'Runs'); has(text, '2', 'all runs'); has(text, 'this character'); has(text, '21m', 'fastest clear')
 has(text, 'Item 2589'); has(text, os.date('%Y-%m-%d', start), 'the last run')
 tip.lines = {}
 Pins.FillTooltip(tip, thanes)

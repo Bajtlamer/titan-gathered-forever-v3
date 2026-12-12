@@ -93,11 +93,11 @@ function View.Tooltip(tip, row)
     for _, boss in ipairs(run.bosses) do
         local label = Style.Value(boss.name or ('Encounter ' .. tostring(boss.id)))
         if boss.unknown then label = label .. Style.Label(' (not in the boss list)') end
-        tip:AddDoubleLine('   ' .. label, Style.Date(elapsed((boss.at or 0) - (run.startAt or 0))))
+        tip:AddDoubleLine('   ' .. label, Style.Value(elapsed((boss.at or 0) - (run.startAt or 0))))
         if Style.Small then Style.Small(tip) end
     end
     if total.remaining and #total.remaining > 0 then
-        tip:AddLine(Style.Label('Not killed: ') .. Style.Text(Style.gray, table.concat(total.remaining, ', ')))
+        tip:AddLine(Style.Label('Not killed: ') .. Style.Value(table.concat(total.remaining, ', ')))
     end
     if total.total and not ns.Instances.Confirmed(run.map, total.wing) then
         tip:AddLine(Style.Label('* The total comes from the client\'s boss list and is not yet confirmed by a full clear.'))
@@ -112,7 +112,7 @@ function View.Tooltip(tip, row)
     table.sort(items, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
     if #items > 0 then tip:AddLine(Style.Label('Loot')) end
     for index, item in ipairs(items) do
-        if index > 15 then tip:AddLine(Style.Label('   and ' .. (#items - 15) .. ' more')); break end
+        if index > 15 then tip:AddLine(Style.Label('   and ') .. Style.Value(#items - 15) .. Style.Label(' more')); break end
         tip:AddDoubleLine('   ' .. Style.ItemLabel(item[1]), Style.Value(item[2]))
         if Style.Small then Style.Small(tip) end
     end

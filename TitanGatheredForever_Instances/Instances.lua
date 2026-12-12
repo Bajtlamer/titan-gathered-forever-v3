@@ -13,7 +13,7 @@ local ns = TitanGatheredForever or select(2, ...)
 local Instances = {}
 ns.Instances = Instances
 
-local CONTINUE, PENDING, NEAR = 1800, 60, 0.01
+local CONTINUE, PENDING, NEAR, DUPLICATE = 1800, 60, 0.01, 60
 
 local function public(value) return ns.IsPublic == nil or ns.IsPublic(value) end
 local function integer(value)
@@ -173,7 +173,20 @@ local function learn(db, map, at)
         known.seen = (integer(known.seen) and known.seen or 1) + 1
     elseif type(known) ~= 'table' or not integer(known.seen) or known.seen < 2 then
         db.entrances[map] = { mapID = spot.mapID, x = spot.x, y = spot.y, at = at, seen = 1 }
+        Instances.EntranceChanged()
     end
+end
+
+-- The entrance pins keep their places per map until an entrance changes.
+Instances.version = 0
+function Instances.EntranceChanged() Instances.version = Instances.version + 1 end
+
+local function newRun(db, realm, character, map, name, kind, difficulty, at)
+    local run = { realm = realm, character = character, map = map, name = name, kind = kind, difficulty = difficulty,
+                  startAt = at, enteredAt = at, lastAt = at, bosses = {} }
+    db.runs[#db.runs + 1] = run
+    db.current[realm .. '/' .. character] = #db.runs
+    return run
 end
 
 local function enter(map, name, kind, difficulty)
@@ -187,13 +200,11 @@ local function enter(map, name, kind, difficulty)
     end
     learn(db, map, at)
     pending = nil
-    if run and run.map == map and run.difficulty == difficulty and integer(run.endAt) and at - run.endAt <= CONTINUE then
+    if run and run.map == map and run.difficulty == difficulty and not run.reset and integer(run.endAt)
+        and at - run.endAt <= CONTINUE then
         run.enteredAt, run.lastAt = at, at
     else
-        run = { realm = realm, character = character, map = map, name = name, kind = kind, difficulty = difficulty,
-                startAt = at, enteredAt = at, lastAt = at, bosses = {} }
-        db.runs[#db.runs + 1] = run
-        db.current[realm .. '/' .. character] = #db.runs
+        run = newRun(db, realm, character, map, name, kind, difficulty, at)
     end
     groupSize(run)
     measure()
@@ -270,7 +281,20 @@ function handlers.ENCOUNTER_END(id, name, _, _, success)
     local at = now()
     run.lastAt = at
     if success ~= 1 then add(run, 'wipes', 1); return end
-    for _, boss in ipairs(run.bosses) do if boss.id == id then return end end
+    -- A boss this run already killed: the same event again within a minute is the same kill; later, the boss is alive
+    -- again because the instance was reset, so this is a new run.
+    for _, boss in ipairs(run.bosses) do
+        if boss.id == id then
+            if not integer(boss.at) or at - boss.at < DUPLICATE then return end
+            leave(run, at)
+            local realm, character = who()
+            if not realm then return end
+            local db = store()
+            run = newRun(db, realm, character, run.map, run.name, run.kind, run.difficulty, at)
+            groupSize(run)
+            break
+        end
+    end
     local seed, listed = seedOf(run.map), false
     for _, row in ipairs(seed and seed.b or {}) do if row[1] == id then listed = true end end
     run.bosses[#run.bosses + 1] = { id = id, name = public(name) and type(name) == 'string' and name or nil, at = at,
@@ -302,7 +326,9 @@ function handlers.PLAYER_XP_UPDATE()
     local lastXP, lastMax, lastLevel = snapshot.xp, snapshot.xpMax, snapshot.level
     snapshot.xp, snapshot.xpMax, snapshot.level = xp, xpMax, level
     if not (integer(lastXP) and integer(lastMax) and integer(lastLevel)) then return end
-    local gained = level > lastLevel and (lastMax - lastXP) + xp or xp - lastXP
+    -- The bar rolled over (a level-up): the rest of the old bar plus the new XP. The client may reset the bar before it
+    -- raises the level, so the rollover is told by the XP going down, not by the level.
+    local gained = xp < lastXP and (lastMax - lastXP) + xp or xp - lastXP
     add(run, 'xp', gained)
     run.lastAt = now()
 end
@@ -322,6 +348,14 @@ function handlers.CHAT_MSG_LOOT(text)
             return
         end
     end
+end
+
+-- "Stormwind Stockade has been reset.": the next entry is a new run, even within 30 minutes.
+function handlers.CHAT_MSG_SYSTEM(text)
+    if not public(text) or type(text) ~= 'string' then return end
+    local found = pattern(_G.INSTANCE_RESET_SUCCESS)
+    local run = current()
+    if found and run and not integer(run.enteredAt) and text:match(found) then run.reset = true end
 end
 
 function handlers.START_LOOT_ROLL()

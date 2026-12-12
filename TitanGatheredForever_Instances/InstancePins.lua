@@ -39,9 +39,14 @@ local function placeLearned(spot, mapID)
     end
 end
 
+-- The minimap asks five times a second: the pins of a map are kept until an entrance is learned or the switch changes.
+local cache = {}
 function Pins.List(mapID)
     local result = {}
     if not Pins.Enabled() or type(mapID) ~= 'number' then return result end
+    local key = ns.Instances and ns.Instances.version or 0
+    local kept = cache[mapID]
+    if kept and kept.key == key then return kept.nodes end
     local spots = learned()
     for map, seed in pairs(instances()) do
         local x, y
@@ -55,6 +60,7 @@ function Pins.List(mapID)
         end
     end
     table.sort(result, function(a, b) return a.map < b.map end)
+    cache[mapID] = { key = key, nodes = result }
     return result
 end
 
@@ -84,7 +90,7 @@ function Pins.FillTooltip(tip, node)
     if summary.runs == 0 then
         tip:AddLine(Style.Label('No run yet.'))
     else
-        line('Runs', Style.Value(summary.runs) .. Style.Label(', This character ') .. Style.Value(summary.mine))
+        line('Runs', Style.Value(summary.runs) .. Style.Label(', this character ') .. Style.Value(summary.mine))
         local last = summary.last
         local total = ns.Instances.Total(last)
         line('Last run', Style.Date(date('%Y-%m-%d', last.startAt or 0)) .. Style.Label(', ')
@@ -101,7 +107,7 @@ function Pins.FillTooltip(tip, node)
         for index = 1, math.min(6, #items) do
             tip:AddDoubleLine('   ' .. Style.ItemLabel(items[index][1]), Style.Value(items[index][2])); small(tip)
         end
-        if #items > 6 then tip:AddLine(Style.Label('   and ' .. (#items - 6) .. ' more')) end
+        if #items > 6 then tip:AddLine(Style.Label('   and ') .. Style.Value(#items - 6) .. Style.Label(' more')) end
     end
     if Style.Note then
         Style.Note(tip, Style.Label(seed.e and 'Entrance from the Classic database.'

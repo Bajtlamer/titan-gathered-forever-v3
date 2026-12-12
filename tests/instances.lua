@@ -12,6 +12,7 @@ _G.LOOT_ITEM_SELF = 'You receive loot: %s.'
 _G.LOOT_ITEM_SELF_MULTIPLE = 'You receive loot: %sx%d.'
 _G.LOOT_ITEM_PUSHED_SELF = 'You receive item: %s.'
 _G.LOOT_ITEM_PUSHED_SELF_MULTIPLE = 'You receive item: %sx%d.'
+_G.INSTANCE_RESET_SUCCESS = '%s has been reset.'
 local instance = { 'Eastern Kingdoms', 'none', 0, '', 0, 0, false, 0 }
 _G.GetInstanceInfo = function() return unpack(instance) end
 local money, xp, xpMax, level, members = 5000, 100, 1000, 20, 1
@@ -121,6 +122,33 @@ do
     I = load(saved)
     I.Handle('PLAYER_ENTERING_WORLD')
     eq(#runs(), 2, 'new run after hours'); eq(runs()[1].inside, 120); eq(runs()[1].endAt, 3000120)
+end
+
+-- an instance reset: a boss killed again starts a new run, and so does entering after the reset message
+do
+    local I = load()
+    at('Stormwind Stockade', 'party', 34); clock = 3500000
+    I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 100; I.Handle('ENCOUNTER_END', 2756, 'Targorr the Dread', 1, 5, 1)
+    clock = clock + 100; I.Handle('ENCOUNTER_END', 2756, 'Targorr the Dread', 1, 5, 1)
+    eq(#runs(), 2, 'a boss killed again is a new run'); eq(#runs()[2].bosses, 1); eq(runs()[1].inside, 200)
+    eq(runs()[2].startAt, clock)
+    clock = clock + 60; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    I.Handle('CHAT_MSG_SYSTEM', 'Stormwind Stockade has been reset.')
+    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 3, 'a reset ends the run')
+end
+
+-- experience: the bar resets before the level is raised, and the gain is counted once
+do
+    local I = load()
+    level, xp, xpMax = 30, 900, 1000
+    at('Stormwind Stockade', 'party', 34); clock = 3600000
+    I.Handle('PLAYER_ENTERING_WORLD')
+    xp = 50; I.Handle('PLAYER_XP_UPDATE')                 -- the bar rolled over, the level is still the old one
+    level, xpMax = 31, 1100; I.Handle('PLAYER_XP_UPDATE') -- the level follows, no new experience
+    eq(runs()[1].xp, 150, 'one level-up counted once')
+    level = 20
 end
 
 -- a crash (no logout): the run is closed at its last known event
