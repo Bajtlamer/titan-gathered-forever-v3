@@ -447,7 +447,7 @@ MODULE_EXTRAS = {
         'title': 'Instances',
         'notes': 'Optional instance module for Titan Gathered Forever: every dungeon and raid run with its bosses, time, '
                  'loot and rolls, the Instances window and the entrance pins on the world map.',
-        'files': ['InstanceSeed.lua', 'Instances.lua'],
+        'files': ['InstanceSeed.lua', 'Instances.lua', 'InstancesView.lua'],
     },
 }
 

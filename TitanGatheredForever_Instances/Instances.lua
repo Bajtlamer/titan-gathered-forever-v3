@@ -86,7 +86,8 @@ local function wingOf(seed, id)
     end
 end
 
--- The total of a run: killed of total (optional bosses apart), the wing, cleared, unknown kills. total is nil when it
+-- The total of a run: killed of total (optional bosses apart), the wing, cleared, unknown kills and the names of
+-- the counted bosses still alive (remaining). total is nil when it
 -- cannot be told yet (a wing instance before its first kill) or the instance is not in the seed.
 function Instances.Total(run)
     local result = { killed = 0, optional = 0, unknown = 0 }
@@ -118,9 +119,15 @@ function Instances.Total(run)
             result.total = result.total + 1
         end
     end
+    local killed = {}
     for _, boss in ipairs(run.bosses or {}) do
+        killed[boss.id] = true
         if counted[boss.id] then result.killed = result.killed + 1
         elseif optional[boss.id] and (not scope or scope[boss.id]) then result.optional = result.optional + 1 end
+    end
+    result.remaining = {}
+    for _, row in ipairs(rowsOf(seed, run.difficulty)) do
+        if counted[row[1]] and not killed[row[1]] then result.remaining[#result.remaining + 1] = row[3] end
     end
     result.cleared = result.total > 0 and result.killed >= result.total
     return result
