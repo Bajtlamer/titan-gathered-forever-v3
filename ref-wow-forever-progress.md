@@ -4,6 +4,10 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.137 (2026-12-13, branch feature/instances): 0.6.135 plus the 0.6.136 Trends date fix. Installed locally.
+
+Source 0.6.136 (2026-12-13): owner screenshots of the Trends and Instances windows with real data. Trends date labels are centred under the slot of their bar (they had fixed places). The Deadmines run shows 1h 12m inside because the character went back in at 20:16, within 30 minutes of leaving, which continues the same run by design. Automated checks pass.
+
 Source 0.6.135 (2026-12-13, branch feature/instances): live check of 0.6.134: the client has the Dungeon atlas (the blue swirl shows at the Deadmines entrance), but the swirl fills only the middle of its image and looked tiny; atlas icons are now drawn at 1.8 times the pin size, centred (PinStyle.ATLAS_SCALE). Installed locally.
 
 Source 0.6.134 (2026-12-12, branch feature/instances): entrance pins draw the client atlases Dungeon and Raid (PinStyle.Atlas, PinStyle.SetIcon, used by Map and Minimap; texture coordinates reset when a pin goes back to a texture); the old icons stay as the fallback. Live check pending: the atlas names are those of the current Classic clients and are not yet confirmed in 1.60.1. Installed locally.
