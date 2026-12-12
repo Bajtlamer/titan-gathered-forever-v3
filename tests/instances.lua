@@ -121,32 +121,62 @@ do
     eq(#runs(), 3, 'after 30 minutes')
 end
 
--- the group falls apart: the next entry is a new copy of the instance, so a new run, even within 30 minutes; someone
--- leaving a group that stays together, or a solo player, changes nothing
+-- players come and go, the group may even fall apart: the copy of the dungeon can stay (it stays with the leader), so
+-- a group change never splits a run; only a boss of this run dying again proves a new copy. The new run then starts at
+-- the last entry, and what happened since that entry moves with it.
 do
     local I = load()
     _G.IsInGroup = function() return members > 1 end
     members = 5
     at('Stormwind Stockade', 'party', 34); clock = 2500000
+    local first = clock
     I.Handle('PLAYER_ENTERING_WORLD')
-    members = 4; I.Handle('GROUP_ROSTER_UPDATE')                     -- one player leaves, the group stays
-    clock = clock + 300; outside(); I.Handle('PLAYER_ENTERING_WORLD')
-    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
-    eq(#runs(), 1, 'the group stayed together')
-    clock = clock + 300; outside(); I.Handle('PLAYER_ENTERING_WORLD')
-    members = 1; I.Handle('GROUP_ROSTER_UPDATE')                     -- disbanded, home by Hearthstone
-    clock = clock + 300; members = 5; I.Handle('GROUP_ROSTER_UPDATE') -- a new group
+    I.Handle('PARTY_KILL', 'secret', 'secret'); I.Handle('PARTY_KILL', 'secret', 'secret')
+    clock = clock + 100; I.Handle('ENCOUNTER_END', 2756, 'Targorr the Dread', 1, 5, 1)
+    I.Handle('CHAT_MSG_LOOT', 'You receive loot: ' .. link(2589, 'Linen Cloth') .. 'x2.')
+    members = 4; I.Handle('GROUP_ROSTER_UPDATE'); members = 5; I.Handle('GROUP_ROSTER_UPDATE')   -- one leaves, one joins
+    clock = clock + 200; outside(); I.Handle('PLAYER_ENTERING_WORLD')                           -- out after 300 s
+    members = 1; I.Handle('GROUP_ROSTER_UPDATE')                                                -- disbanded
+    clock = clock + 300; members = 5; I.Handle('GROUP_ROSTER_UPDATE')
+    local back = clock
     at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
-    eq(#runs(), 2, 'a new group, a new run')
-    members = 1; I.Handle('GROUP_ROSTER_UPDATE')                     -- disbanded while inside: this run ends with it
-    clock = clock + 200; outside(); I.Handle('PLAYER_ENTERING_WORLD')
-    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
-    eq(#runs(), 3, 'disbanded inside')
-    -- solo: never in a group, back within 30 minutes is the same run
+    eq(#runs(), 1, 'a group change alone does not split the run')
+    I.Handle('PARTY_KILL', 'secret', 'secret'); I.Handle('PARTY_KILL', 'secret', 'secret'); I.Handle('PARTY_KILL', 'secret', 'secret')
+    I.Handle('CHAT_MSG_LOOT', 'You receive loot: ' .. link(4306, 'Silk Cloth') .. '.')
+    money = money + 500; I.Handle('PLAYER_MONEY')
+    clock = clock + 400; I.Handle('ENCOUNTER_END', 2756, 'Targorr the Dread', 1, 5, 1)             -- alive again
+    eq(#runs(), 2, 'a new copy')
+    local old, new = runs()[1], runs()[2]
+    eq(old.startAt, first); eq(old.endAt, first + 300); eq(old.inside, 300, 'the first visit only')
+    eq(old.kills, 2); eq(old.items[2589], 2); eq(old.items[4306], nil); eq(old.gained, nil); eq(#old.bosses, 1)
+    eq(new.startAt, back, 'from the last entry'); eq(new.enteredAt, back, 'still inside')
+    eq(new.kills, 3); eq(new.items[4306], 1); eq(new.items[2589], nil); eq(new.gained, 500)
+    eq(#new.bosses, 1); eq(new.bosses[1].at, clock)
     clock = clock + 100; outside(); I.Handle('PLAYER_ENTERING_WORLD')
-    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
-    eq(#runs(), 3, 'solo')
+    eq(new.inside, 500)
+    -- solo, never in a group: back within 30 minutes is the same run
     _G.IsInGroup = nil; members = 1
+    clock = clock + 60; at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 2, 'back in')
+end
+
+-- the copy probe: every entry records what the client tells about the instance and its lock, to find an ID of the copy
+do
+    local I = load()
+    _G.GetNumSavedInstances = function() return 1 end
+    _G.GetSavedInstanceInfo = function(i) return 'Stormwind Stockade', 123456789, 3600, 1, true, false, 0, false, 5 end
+    _G.GetInstanceLockTimeRemaining = function() return 0, false, 0, 0 end
+    _G.UnitGUID = function(unit) return unit == 'player' and 'Player-6946-ABC' or nil end
+    at('Stormwind Stockade', 'party', 34); clock = 2700000
+    I.Handle('PLAYER_ENTERING_WORLD')
+    local probe = ns.db.instances.probe
+    eq(#probe, 1); eq(probe[1].at, clock); eq(probe[1].map, 34)
+    assert(probe[1].info:find('Stormwind Stockade', 1, true), probe[1].info)
+    assert(probe[1].saved[1]:find('123456789', 1, true), 'the lock ID')
+    assert(probe[1].lock:find('0', 1, true)); assert(probe[1].units.player == 'Player-6946-ABC')
+    for _ = 1, 40 do clock = clock + 10; outside(); I.Handle('PLAYER_ENTERING_WORLD'); at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD') end
+    eq(#ns.db.instances.probe, 30, 'the last 30 entries')
+    _G.GetNumSavedInstances, _G.GetSavedInstanceInfo, _G.GetInstanceLockTimeRemaining, _G.UnitGUID = nil, nil, nil, nil
 end
 
 -- a logout inside and a login hours later: the old run ends at the logout, a new run starts

@@ -6,7 +6,7 @@ local ns = TitanGatheredForever or select(2, ...)
 --   instances = { runs = { run, ... }, current = { ['realm/character'] = index }, entrances = { [map] = spot },
 --                 cleared = { ['map:wing'] = true } }
 --   run = { realm, character, map, name, kind ('party' or 'raid'), difficulty, size, startAt, endAt, inside (seconds),
---           enteredAt (while inside), lastAt, reset, disbanded (the group fell apart: no continuation),
+--           enteredAt (while inside), lastAt, reset, back (the counters at the last re-entry, see split),
 --           bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, groupBonus, restedBonus, gained, spent,
 --           items = { [itemID] = quantity }, offered, wins = { { itemID, quantity, kind (1 need, 2 greed), roll } } }
 -- Only what was seen is stored: a missing field is zero events or unknown. A boss the seed does not list is kept and
@@ -190,6 +190,82 @@ local function newRun(db, realm, character, map, name, kind, difficulty, at)
     return run
 end
 
+-- Back within 30 minutes is the same run: players leave after a wipe, for a quest outside, and come and go in the
+-- group while the copy of the dungeon stays (it stays with the leader even when the group falls apart). The proof of a
+-- new copy is a boss of this run dying again; the new run then starts at the last entry, so the counters are kept at
+-- each re-entry and what came after it moves to the new run.
+local COUNTERS = { 'kills', 'wipes', 'deaths', 'xp', 'groupBonus', 'restedBonus', 'gained', 'spent', 'offered' }
+local function snapshotOf(run, at)
+    local back = { at = at, bosses = #run.bosses, wins = type(run.wins) == 'table' and #run.wins or 0, items = {} }
+    for _, field in ipairs(COUNTERS) do back[field] = integer(run[field]) and run[field] or 0 end
+    for itemID, quantity in pairs(type(run.items) == 'table' and run.items or {}) do back.items[itemID] = quantity end
+    return back
+end
+
+-- Moves what happened since the last entry from run to a new run that starts at that entry.
+local function split(db, run, realm, character)
+    local back = run.back
+    local fresh = newRun(db, realm, character, run.map, run.name, run.kind, run.difficulty, back.at)
+    fresh.size = run.size
+    for _, field in ipairs(COUNTERS) do
+        local moved = (integer(run[field]) and run[field] or 0) - back[field]
+        if moved > 0 then fresh[field] = moved end
+        run[field] = back[field] > 0 and back[field] or nil
+    end
+    for itemID, quantity in pairs(type(run.items) == 'table' and run.items or {}) do
+        local moved = quantity - (back.items[itemID] or 0)
+        if moved > 0 then
+            if type(fresh.items) ~= 'table' then fresh.items = {} end
+            fresh.items[itemID] = moved
+            run.items[itemID] = back.items[itemID]
+        end
+    end
+    if type(run.wins) == 'table' then
+        while #run.wins > back.wins do
+            if type(fresh.wins) ~= 'table' then fresh.wins = {} end
+            table.insert(fresh.wins, 1, table.remove(run.wins))
+        end
+        if #run.wins == 0 then run.wins = nil end
+    end
+    while #run.bosses > back.bosses do table.insert(fresh.bosses, 1, table.remove(run.bosses)) end
+    -- The old run ends where it ended before this entry; its time inside loses nothing it had then.
+    run.enteredAt, run.back, run.lastAt = nil, nil, run.endAt
+    fresh.enteredAt, fresh.lastAt = back.at, back.at
+    return fresh
+end
+
+-- Live check: what the client tells about the copy of the instance at each entry (its info, the saved locks, the lock
+-- time, the identities of the player, the pet and the party), to find an ID that tells a new copy from the same one.
+-- Kept in instances.probe, the last 30 entries; read from the saved file, not shown.
+local PROBE_KEEP = 30
+local function values(fn, ...)
+    if type(fn) ~= 'function' then return 'missing' end
+    local function pack(...) return { n = select('#', ...), ... } end
+    local result = pack(pcall(fn, ...))
+    if not result[1] then return 'error' end
+    local parts = {}
+    for index = 2, math.max(2, result.n) do
+        local value = result[index]
+        parts[#parts + 1] = public(value) and tostring(value) or 'secret'
+    end
+    return table.concat(parts, ', ')
+end
+local function probe(db, map, at)
+    local entry = { at = at, map = map, info = values(GetInstanceInfo), lock = values(GetInstanceLockTimeRemaining),
+        saved = {}, units = {} }
+    local ok, count = pcall(function() return GetNumSavedInstances and GetNumSavedInstances() end)
+    if ok and public(count) and integer(count) then
+        for index = 1, math.min(count, 20) do entry.saved[#entry.saved + 1] = values(GetSavedInstanceInfo, index) end
+    end
+    for _, unit in ipairs({ 'player', 'pet', 'party1', 'party2', 'party3', 'party4' }) do
+        local okGuid, guid = pcall(function() return UnitGUID and UnitGUID(unit) end)
+        if okGuid and guid ~= nil then entry.units[unit] = public(guid) and tostring(guid) or 'secret' end
+    end
+    if type(db.probe) ~= 'table' then db.probe = {} end
+    db.probe[#db.probe + 1] = entry
+    while #db.probe > PROBE_KEEP do table.remove(db.probe, 1) end
+end
+
 local function enter(map, name, kind, difficulty)
     local db, realm, character = store(), who()
     if not (db and realm) then return end
@@ -201,9 +277,11 @@ local function enter(map, name, kind, difficulty)
     end
     learn(db, map, at)
     pending = nil
-    if run and run.map == map and run.difficulty == difficulty and not run.reset and not run.disbanded and integer(run.endAt)
+    pcall(probe, db, map, at)
+    if run and run.map == map and run.difficulty == difficulty and not run.reset and integer(run.endAt)
         and at - run.endAt <= CONTINUE then
         run.enteredAt, run.lastAt = at, at
+        run.back = snapshotOf(run, at)
     else
         run = newRun(db, realm, character, map, name, kind, difficulty, at)
     end
@@ -246,19 +324,10 @@ local function itemOf(text) return tonumber(type(text) == 'string' and text:matc
 
 -- Events --------------------------------------------------------------------------------------------------------------
 
--- In a group or not. The group falling apart (disbanded, or the player left or was removed) ends the run for good:
--- the next entry, even within 30 minutes, is a new copy of the instance with every creature alive again. A player
--- leaving a group that stays together, or a solo player, changes nothing.
-local function grouped()
-    local ok, value = pcall(function() return IsInGroup and IsInGroup() end)
-    if ok and public(value) and type(value) == 'boolean' then return value end
-end
-
 local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
     if not Instances.started then Instances.started = true; recover() end
-    if Instances.grouped == nil then Instances.grouped = grouped() end
     local map, name, kind, difficulty = place()
     if map then enter(map, name, kind, difficulty)
     else leave(inside(), now()) end
@@ -283,12 +352,6 @@ function handlers.PLAYER_LOGOUT() leave(inside(), now()) end
 function handlers.GROUP_ROSTER_UPDATE()
     local run = inside()
     if run then groupSize(run) end
-    local now = grouped()
-    if Instances.grouped == true and now == false then
-        local last = current()
-        if last then last.disbanded = true end
-    end
-    if now ~= nil then Instances.grouped = now end
 end
 
 function handlers.ENCOUNTER_END(id, name, _, _, success)
@@ -302,11 +365,15 @@ function handlers.ENCOUNTER_END(id, name, _, _, success)
     for _, boss in ipairs(run.bosses) do
         if boss.id == id then
             if not integer(boss.at) or at - boss.at < DUPLICATE then return end
-            leave(run, at)
             local realm, character = who()
             if not realm then return end
             local db = store()
-            run = newRun(db, realm, character, run.map, run.name, run.kind, run.difficulty, at)
+            if type(run.back) == 'table' and integer(run.back.at) and run.back.at > boss.at then
+                run = split(db, run, realm, character)
+            else
+                leave(run, at)
+                run = newRun(db, realm, character, run.map, run.name, run.kind, run.difficulty, at)
+            end
             groupSize(run)
             break
         end

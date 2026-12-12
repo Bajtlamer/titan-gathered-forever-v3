@@ -164,7 +164,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 ### Instances (optional module)
 
-- Every dungeon and raid run from entering to leaving (back within 30 minutes in the same group is the same run; after the group fell apart or a reset, the next entry is a new run): bosses killed with the time into the run, kills of the whole group, wipes, deaths, experience, money, your loot, the items offered for a roll and the rolls you won.
+- Every dungeon and raid run from entering to leaving (back within 30 minutes is the same run, whoever comes and goes in the group; when a boss of the run dies again, the dungeon is a new copy and a new run starts from the last entry, and a reset starts one too): bosses killed with the time into the run, kills of the whole group, wipes, deaths, experience, money, your loot, the items offered for a roll and the rolls you won.
 - The Instances window (History and sources > Instances, or `/tgf instances`) lists the runs, newest first, with filters for character and instance; hover a run for the details.
 - Boss totals come from the client's own boss list, split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses. A total marked * is not yet confirmed by a full clear.
 - Pins at dungeon and raid entrances on the world map (with the game's own blue and orange portal icons) show the runs, the last run, the fastest full clear, the blue and better loot (mostly from bosses) and whether you have visited the entrance. Entrances of Forever's own instances appear after you have entered them once.

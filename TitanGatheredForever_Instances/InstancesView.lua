@@ -174,8 +174,8 @@ View.character, View.map = false, false
 View.view = List.Create({
     id = 'instances', frameName = 'TitanGatheredForeverInstancesWindow', title = 'Titan Gathered Forever Instances',
     standalone = true, filters = { characterFilter, instanceFilter },
-    note = 'Every dungeon and raid run since version 0.6.122, from entering to leaving (back within 30 minutes in the same '
-        .. 'group is the same run). Bosses: killed of the total from the client\'s boss list; a total with * is not yet confirmed by a full '
+    note = 'Every dungeon and raid run since version 0.6.122, from entering to leaving (back within 30 minutes is the same run; a '
+        .. 'boss of the run dying again starts a new one). Bosses: killed of the total from the client\'s boss list; a total with * is not yet confirmed by a full '
         .. 'clear, and optional (summoned or rare) bosses are not counted. Kills are those of the whole group since 0.6.130. '
         .. 'Hover a run for bosses, loot and rolls.',
     columns = { { 'Date', 0, 110, 'number' }, { 'Instance', 115, 180, 'text' }, { 'Size', 300, 35, 'number' },

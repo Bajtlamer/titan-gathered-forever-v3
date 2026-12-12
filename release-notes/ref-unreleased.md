@@ -2,6 +2,16 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.139
+
+### Changed
+
+- **A run is split by the dungeon, not by the group, 0.6.139.** The rule of 0.6.138 (a group that falls apart ends the run) is withdrawn: the copy of a dungeon stays with the group leader even when the group falls apart, players come and go while it keeps its state, and a player may enter and finish alone. Back within 30 minutes is again the same run, whatever happened in the group. The proof of a new copy is a boss of the run dying again; the new run now starts at the last entry into the dungeon, not at that boss, and the kills, loot, money, experience, rolls and time since that entry move to it.
+
+### Added
+
+- **A live check for an ID of the dungeon copy, 0.6.139.** Each entry into an instance records what the client tells about it (its info, the saved locks, the lock time, the identities of the player, the pet and the party; the last 30 entries in the saved data). It is to find an ID that tells a new copy of a dungeon from the same one or a reset one; until then a boss dying again is the proof.
+
 ## Source 0.6.138
 
 ### Changed

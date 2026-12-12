@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.139 (2026-12-13, branch feature/instances): owner input: players enter and finish alone, and come and go while the copy keeps its state (it stays with the leader). The 0.6.138 group rule is withdrawn. Each re-entry keeps the run's counters (run.back); a boss of the run killed again after a re-entry splits the run at that re-entry and moves the counters, items, wins and bosses since then to the new run. Owner request: monitor an ID of the copy; GetInstanceInfo gives the map only and creature GUIDs (which carry the copy) are hidden inside, so a probe (instances.probe, last 30 entries) records GetInstanceInfo, GetSavedInstanceInfo, GetInstanceLockTimeRemaining and the player, pet and party GUIDs at each entry. Installed locally.
+
 Source 0.6.138 (2026-12-13, branch feature/instances): owner input on why players leave and return (wipes, quests outside, a disbanded group and a Hearthstone home). The 30-minute continuation stays; the group falling apart (IsInGroup true to false, GROUP_ROSTER_UPDATE) marks the run disbanded, and a disbanded run is never continued. Installed locally.
 
 Source 0.6.137 (2026-12-13, branch feature/instances): 0.6.135 plus the 0.6.136 Trends date fix. Installed locally.
