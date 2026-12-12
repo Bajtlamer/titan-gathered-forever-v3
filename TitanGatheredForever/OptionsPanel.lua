@@ -287,6 +287,7 @@ Options.PAGES = {
             button('Main window', opener(function() ns.Nav.Open(ns.Nav.last or 'materials') end)),
             button('Profession statistics', opener(function() ns.ProfessionStats.Open() end)),
             button('Journal', opener(function() ns.Nav.Open('journal') end)),
+            button('Trends', opener(function() ns.TrendsView.Show() end)),
             button('Export statistics', opener(function() ns.ExportView.Show() end)),
         }
     end },

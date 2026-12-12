@@ -59,7 +59,7 @@ daily[realm][character] = {
 - The day key is `date('%Y-%m-%d')` when the fact is recorded. Time played is split at midnight by wall clock.
 - Only fields that were recorded are present. A missing field means unknown or zero events, never invented.
 - Secret or unreadable values are skipped, as everywhere else.
-- Days older than 400 days are removed at login.
+- Days older than 400 days are removed at login. (Superseded by step 2: every day is kept for the lifetime trends.)
 - Hooks: Journal.Experience, Journal.Count, Journal.Flush and Journal.LevelUp; the PLAYER_MONEY branch in Core; LootIncome (a matched corpse coin pickup); QuestIncome (turn-in money); VendorSales (sale and repair); Sales (a new auction sale in the ledger, guarded because the Auction house module is optional); Sources.Record for kinds other than Loot.
 - Version: patch bump.
 

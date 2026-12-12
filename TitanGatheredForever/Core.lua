@@ -355,7 +355,7 @@ local function start()
         ns.Print('NPC world axes swapped: ' .. tostring(ns.settings.npcAxisSwap))
         ns.NpcNearest()
     end
-    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal.'
+    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends.'
     function ns.ShowStatus(toChat)
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
@@ -443,6 +443,7 @@ local function start()
         if command == 'history' or command == 'chances' or command == 'pvp' then ns.Reports.Show(command); return end
         if command == 'quests' and not ns.QuestsView then ns.Print('The Quests tab comes with the Quests module (TitanGatheredForever_Quests); enable it in the AddOns list.'); return end
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
+        if command == 'trends' then ns.TrendsView.Show(); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
             return

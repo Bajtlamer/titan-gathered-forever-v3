@@ -72,6 +72,7 @@ ProfitBrowser.lua
 ListWindow.lua
 KillsView.lua
 JournalView.lua
+TrendsView.lua
 MaterialsView.lua
 JournalPins.lua
 MinimapButton.lua
