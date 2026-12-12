@@ -3,7 +3,7 @@ local Gear = ns.EquipAssistant
 local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 
 -- Gear upgrades: a small panel docked to the right of the Auction House. The player picks a slot (an empty one compares
--- with nothing) and, for the main or off hand, a weapon type among the learned ones, and presses Find upgrades; the live search reads that slot (LiveSearch.lua) and the panel lists every
+-- with nothing) and, for the main hand, off hand or ranged slot, a weapon type among the learned ones, and presses Find upgrades; the live search reads that slot (LiveSearch.lua) and the panel lists every
 -- item the character can wear now that is better (Gear.SearchStat: primary stat, DPS on weapons, or the stat chosen in
 -- Options), cheapest first. The level and class come from the character (Options can add levels ahead and a highest
 -- buyout), the armor or weapon type from the worn item, and the header says so in a line.
@@ -73,16 +73,18 @@ local function ahead()
     return math.max(0, math.min(MAX_AHEAD, tonumber(prefs().ahead) or 0))
 end
 
--- The weapon type of the main and off hand: 'match' (the worn one, the default), 'any' (every learned type) or a type
--- id of Gear.WEAPON_TYPES. Saved per character and hand (weapon16, weapon17).
+local WEAPON_SLOT = { [16] = true, [17] = true, [18] = true }
+
+-- The weapon type of the main hand, off hand and ranged slot: 'match' (the worn one, the default), 'any' (every learned
+-- type) or a type id of Gear.WEAPON_TYPES. Saved per character and slot (weapon16, weapon17, weapon18).
 local function weaponChoice(slot)
-    if slot ~= 16 and slot ~= 17 then return 'match' end
+    if not WEAPON_SLOT[slot] then return 'match' end
     return prefs()['weapon' .. slot] or 'match'
 end
 
--- The types the selected slot searches (Gear.WantedKinds), nil outside the main and off hand.
+-- The types the selected slot searches (Gear.WantedKinds), nil outside the weapon slots.
 local function wantedKinds(slot)
-    if slot ~= 16 and slot ~= 17 then return end
+    if not WEAPON_SLOT[slot] then return end
     return Gear.WantedKinds(slot, weaponChoice(slot), wornIn(slot), Client.KnownWeapons(), Client.Character(worn()))
 end
 
@@ -291,7 +293,7 @@ function Gear.Refresh()
     if panel.criteria then panel.criteria:SetText(criteria()) end
     if panel.weapon and panel.weapon.SetShown then
         local slot = selectedSlot()
-        panel.weapon:SetShown(slot == 16 or slot == 17)
+        panel.weapon:SetShown(WEAPON_SLOT[slot] == true)
         if panel.weapon.Sync then panel.weapon.Sync() end
     end
     local snapshot = currentSnapshot()
@@ -560,7 +562,7 @@ local function build(auction)
         if panel.slot.Sync then panel.slot.Sync() end
         Gear.Refresh()
     end)
-    -- The weapon type of the main and off hand, among the learned ones; hidden for the other slots.
+    -- The weapon type of the main hand, off hand and ranged slot, among the learned ones; hidden for the other slots.
     panel.weapon = ns.Nav.Dropdown(panel, 130, -94, 112, weaponChoices, function() return weaponChoice(selectedSlot()) end,
         function(value)
             if Live and (Live.active or Live.autoContinue) then Live.Cancel() end

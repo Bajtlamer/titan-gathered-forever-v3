@@ -484,6 +484,21 @@ gear.Live.snapshot = weaponSnapshot
 gear.LiveChanged(weaponSnapshot); drain()
 assert(plain(panel.status:GetText()):find('Press Find upgrades', 1, true), plain(panel.status:GetText()))
 panel.weapon.set('match')
+-- Ranged too: the learned bows, crossbows, guns, thrown weapons and wands.
+Enum.ItemWeaponSubclass.Guns, Enum.ItemWeaponSubclass.Thrown = 3, 16
+ns.WeaponMasters = { KnownSkills = function() return { dagger = true, gun = true, thrown = true } end }
+local knife = item('INVTYPE_THROWN', 1, 0); knife.kind, knife.subType = '2:16', 'Thrown'
+gear.Client.Equipped = function() return { [1] = helmet, [18] = knife }, {} end
+panel.slot.set(18)
+assert(panel.weapon:IsShown(), 'a weapon choice for the ranged slot')
+weaponLabels = {}
+for _, option in ipairs(panel.weapon.options()) do weaponLabels[#weaponLabels + 1] = plain(option.label) end
+assert(table.concat(weaponLabels, ', ') == 'Like the worn one (Thrown), Any learned type, Guns, Thrown', table.concat(weaponLabels, ', '))
+panel.weapon.set('gun')
+assert(ns.settings.equipAssistantPrefs[ns.characterID].weapon18 == 'gun')
+panel.find:OnClick()
+assert(started.slot == 18 and started.kinds['2:3'] and not started.kinds['2:16'], 'guns only')
+panel.weapon.set('match')
 gear.Client.Equipped = function() return { [1] = helmet }, {} end
 panel.slot.set(1)
 gear.Live.snapshot = nil

@@ -152,7 +152,8 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 - The **Gear upgrades** button in the Buy tab (or `/tgf gear`) finds items you can wear now that beat your worn item, cheapest first.
 - Every slot can be searched. In an empty slot (marked "(empty)"), any item that adds the stat is an upgrade.
-- For the main and off hand you pick the weapon type: like the worn one (the default), any learned type, or one of the types the character has learned (shields and held-in-off-hand items for the off hand).
+- For the main hand, off hand and ranged slot you pick the weapon type: like the worn one (the default), any learned type, or one of the types the character has learned (shields and held-in-off-hand items for the off hand; bows, crossbows, guns, thrown, wands and the class relic for ranged).
+- Scan prices and its status hide while the listings of one item are open, where the game shows the price and Buyout in the same strip.
 - Armour, neck, rings, trinkets and back are compared by your class's primary stat. Weapons are compared by DPS, including attack power.
 
 ### Quests (optional module)
