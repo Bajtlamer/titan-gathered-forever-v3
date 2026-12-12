@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.127 (2026-12-12): daily records fixed after the first dungeon run: the coin share of a group counts as loot income (Daily.MoneyMessage), kills of the group count in the day (Kills.PartyKill), and the day's items come from the loot messages (Daily.LootMessage) instead of the gathering records; Trends labels them Looted. Automated checks pass; live check pending.
+
 Source 0.6.121 (2026-12-12): the Trends window (TitanGatheredForever/Trends.lua for the buckets, TrendsView.lua for the chart and table; History and sources > Trends, /tgf trends); daily records are no longer pruned by age. Automated checks pass; live check pending (needs a few played days).
 
 Source 0.6.120 (2026-12-12): the daily recorder (TitanGatheredForever/Daily.lua, saved key daily[realm][character]) keeps one record per character per day for the planned Trends window, fed by the levels journal, loot money, quest money, vendor sales and repairs, auction sales and gathering; see plans/plan-daily-trends.md. Automated checks pass; live check pending (compare a day's moneyLast, xp and played with the game).

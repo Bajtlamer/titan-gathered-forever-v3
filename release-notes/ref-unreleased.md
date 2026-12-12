@@ -2,6 +2,14 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.127
+
+### Fixed
+
+- **Coin shared by a group counts as loot income, 0.6.127.** In a group the game splits the coin of a corpse and says "Your share of the loot is ..."; that share was not matched with the amount on the corpse, so it ended up as unnamed income in the daily record. The share message is now read and counted as loot income.
+- **Daily kills include the group, 0.6.127.** A kill finished by a group member now counts in the day's kills, so dungeon days are no longer undercounted. The levels journal still counts only your own killing blows.
+- **Daily items include looted items, 0.6.127.** The day's items come from the "You receive loot" messages: corpse loot, won rolls, chests and every gathering kind. Bought, rewarded and crafted items are not counted. Trends shows them as Looted instead of Gathered.
+
 ## Source 0.6.121
 
 ### Added

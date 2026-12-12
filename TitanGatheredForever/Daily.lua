@@ -2,7 +2,7 @@ local _, ns = ...
 -- The daily recorder: one record per character per calendar day (the computer's local date), for the trends.
 --   daily[realm][character] = { lastMoney, lastAt, lastLevel, days = { ['2026-12-12'] = day } }
 --   day = { moneyFirst, moneyLast, gained, spent, offline, income = { loot, quest, vendor, auction },
---           spend = { repair }, xp = { kill, quest, other }, levelFirst, levelLast, played, kills, quests, deaths,
+--           spend = { repair }, xp = { kill, quest, other }, levelFirst, levelLast, played, kills (own and group), quests, deaths,
 --           items = { [itemID] = quantity } }
 -- Every day is kept, for the lifetime trends (a day is a few hundred bytes); only malformed keys are removed.
 -- gained and spent are the balance changes seen while logged in; offline is the difference found at login against
@@ -155,7 +155,7 @@ function Daily.Played(seconds, endAt)
     end
 end
 
--- Gathered items: { [itemID] = quantity }.
+-- Looted items: { [itemID] = quantity }.
 function Daily.Items(items, at)
     if type(items) ~= 'table' then return end
     local day
@@ -164,6 +164,65 @@ function Daily.Items(items, at)
             day = day or dayOf(at)
             if not day then return end
             addTo(day, 'items', itemID, quantity)
+        end
+    end
+end
+
+-- Chat messages ------------------------------------------------------------------------------------------------------
+
+-- A pattern from a format string of the client (any language): %s is any text, %d a number.
+local function pattern(format, anchored)
+    if type(format) ~= 'string' then return end
+    local text = format:gsub('%%%d%$', '%%'):gsub('[%(%)%.%+%-%*%?%[%]%^%$]', '%%%0')
+    text = text:gsub('%%s', '(.+)'):gsub('%%d', '(%%d+)')
+    return anchored == false and text or '^' .. text .. '$'
+end
+local function patterns(names)
+    local list = {}
+    for _, name in ipairs(names) do
+        local found = pattern(_G[name])
+        if found then list[#list + 1] = found end
+    end
+    return list
+end
+
+-- "You receive loot: [item]x3.": corpses, gathering, chests and won rolls. Bought, rewarded and created items
+-- ("You receive item", "You create") are not loot.
+function Daily.LootMessage(text, at)
+    if not public(text) or type(text) ~= 'string' then return end
+    Daily.lootPatterns = Daily.lootPatterns or patterns({ 'LOOT_ITEM_SELF_MULTIPLE', 'LOOT_ITEM_SELF' })
+    for _, found in ipairs(Daily.lootPatterns) do
+        local link, quantity = text:match(found)
+        if link then
+            local itemID = tonumber(link:match('item:(%d+)'))
+            if itemID then Daily.Items({ [itemID] = tonumber(quantity) or 1 }, at) end
+            return
+        end
+    end
+end
+
+-- "1 Gold, 2 Silver, 5 Copper" in copper, from the client's own coin words; nil when nothing is readable.
+local function copperOf(text)
+    local total, found = 0, false
+    for _, part in ipairs({ { 'GOLD_AMOUNT', 10000 }, { 'SILVER_AMOUNT', 100 }, { 'COPPER_AMOUNT', 1 } }) do
+        local word = pattern(_G[part[1]], false)
+        local amount = word and tonumber(text:match(word))
+        if amount then total, found = total + amount * part[2], true end
+    end
+    return found and total or nil
+end
+
+-- "Your share of the loot is 2 Silver.": coin split by the group. LootIncome counts a pickup that is all yours (its
+-- amount is the one on the corpse); a share is less than that amount, so only this message knows it.
+function Daily.MoneyMessage(text, at)
+    if not public(text) or type(text) ~= 'string' then return end
+    Daily.moneyPatterns = Daily.moneyPatterns or patterns({ 'LOOT_MONEY_SPLIT_GUILD', 'LOOT_MONEY_SPLIT' })
+    for _, found in ipairs(Daily.moneyPatterns) do
+        local share = text:match(found)
+        if share then
+            local copper = copperOf(share)
+            if copper then Daily.Income('loot', copper, at) end
+            return
         end
     end
 end

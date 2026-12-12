@@ -1,7 +1,7 @@
 local _, ns = ...
 -- The Trends window: the daily records (Daily.lua, grouped by Trends.lua) as a chart and a table. A separate window,
 -- not a tab: the tab strip is full. Combo boxes choose the character (all, this one, each other one of the realm),
--- what is drawn (gold, experience, time played, gathered materials) and the period (7 days up to the lifetime).
+-- what is drawn (gold, experience, time played, looted items) and the period (7 days up to the lifetime).
 -- A day without a record is a gap in the chart and has no row. Hovering a bar shows that day in detail.
 local View = {}
 ns.TrendsView = View
@@ -14,11 +14,11 @@ local ROWS, ROW_HEIGHT, TABLE_Y = 8, 22, -382
 local COLUMNS = {
     { 'Date', 0, 90 }, { 'Gained', 90, 120 }, { 'Spent', 210, 115 }, { 'Balance', 325, 130 }, { 'Experience', 455, 90 },
     { 'Level', 545, 70 }, { 'Played', 615, 80 }, { 'Kills', 695, 55 }, { 'Quests', 750, 55 }, { 'Deaths', 805, 55 },
-    { 'Gathered', 860, 70 },
+    { 'Looted', 860, 70 },
 }
 local METRICS = {
     { value = 'gold', label = 'Gold' }, { value = 'experience', label = 'Experience' },
-    { value = 'played', label = 'Time played' }, { value = 'gathered', label = 'Gathered' },
+    { value = 'played', label = 'Time played' }, { value = 'gathered', label = 'Looted items' },
 }
 local PERIODS = {
     { value = 7, label = 'Last 7 days' }, { value = 30, label = 'Last 30 days' }, { value = 90, label = 'Last 90 days' },
@@ -34,8 +34,8 @@ local PARTS = {
 local NOTES = {
     gold = 'Bars above the line are the money gained while playing, bars below it the money spent. The gold line is the balance, with its scale on the right. Money that changed while logged out is in the tooltip only.',
     experience = 'Experience per day: kills (red), quests (yellow) and other (blue). Level-ups are in the tooltip.',
-    played = 'Time played per day. A session that runs past midnight is split between the two days.',
-    gathered = 'The quantity gathered per day from herbs, ore, skinning, fishing and the other gathering kinds (not corpse loot). The tooltip lists the items.',
+    played = 'Time played per day. A session that runs past midnight is split between the two days. Kills include those of your group.',
+    gathered = 'The quantity of items looted per day: corpses, herbs, ore, skinning, fishing, chests and won rolls. Bought, rewarded and crafted items are not counted. The tooltip lists the items.',
 }
 local EMPTY = 'No daily records in this period yet. They start with version 0.6.120: one record per character for each day you play.'
 
@@ -122,7 +122,7 @@ function View.Tooltip(tip, bucket, metric, unit)
             tip:AddDoubleLine(Style.ItemLabel(item[1]), Style.Value(item[2]))
             if Style.Small then Style.Small(tip) end
         end
-        line(tip, 'Gathered', Style.Value(bucket.gathered or 0))
+        line(tip, 'Looted', Style.Value(bucket.gathered or 0))
     end
 end
 
