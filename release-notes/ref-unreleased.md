@@ -14,7 +14,7 @@ Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) i
 
 ### Removed
 
-- **The creature identity check inside instances, 0.6.129.** It answered its question: in the Stockade all 1413 creatures seen had a hidden identity, so inside instances a kill is named by the experience message only.
+- **The creature identity check inside instances, 0.6.131.** It answered its question: in the Stockade all 1413 creatures seen had a hidden identity, so inside instances a kill is named by the experience message only.
 
 ## Source 0.6.129
 
