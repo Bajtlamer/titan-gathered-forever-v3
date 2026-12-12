@@ -115,6 +115,11 @@ assert(bars[2].segments[2].geometry.y > bars[2].segments[1].geometry.y, 'spent b
 eq(shownLines(), 2, 'balance line through three days')
 assert(not View.chart.note.shown, 'no empty note')
 assert(View.axis.right.top.text:find('5000c', 1, true), 'balance scale on the right')
+-- the dates under the chart are centred under their own bars: the last one under today's bar
+local last = bars[3]
+eq(View.dates.last.anchor[1], 'TOP', 'centred')
+assert(math.abs(View.dates.last.anchor[4] - (last.geometry.x + last.geometry.w / 2)) < 0.01, 'under the last bar')
+assert(View.dates.first.anchor[4] < View.dates.middle.anchor[4] and View.dates.middle.anchor[4] < View.dates.last.anchor[4])
 
 -- the table: newest first, money as coins
 eq(View.rows[1].cells[1].text, ns.Style.Date(os.date('%d %b', os.time({ year = 2026, month = 12, day = 12, hour = 12 }))))

@@ -282,11 +282,14 @@ local function drawChart(list, metric)
 
     View.chart.note:SetShown(used == 0)
     View.chart.note:SetText(used == 0 and Style.Label(EMPTY) or '')
-    local first, last = list[1], list[#list]
-    View.dates.first:SetText(first and Style.Date(View.Label(first, View.unit)) or '')
-    View.dates.last:SetText(last and #list > 1 and Style.Date(View.Label(last, View.unit)) or '')
-    local middle = list[math.floor(#list / 2) + 1]
-    View.dates.middle:SetText(middle and #list > 2 and Style.Date(View.Label(middle, View.unit)) or '')
+    -- Three dates under the chart, each centred under the slot of its own bar.
+    local middleIndex = math.floor(#list / 2) + 1
+    for _, spec in ipairs({ { 'first', 1, #list >= 1 }, { 'middle', middleIndex, #list > 2 }, { 'last', #list, #list > 1 } }) do
+        local label, bucket = View.dates[spec[1]], list[spec[2]]
+        label:SetText(bucket and spec[3] and Style.Date(View.Label(bucket, View.unit)) or '')
+        label:ClearAllPoints()
+        label:SetPoint('TOP', View.chart, 'TOPLEFT', plot.left + (spec[2] - 0.5) * slot, -(plot.top + plot.height) - 6)
+    end
 end
 
 local function level(bucket)
@@ -388,11 +391,12 @@ local function create()
     chart.note = chart:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
     chart.note:SetPoint('CENTER', chart, 'CENTER', 0, 0)
     chart.note:SetWidth(600)
-    View.dates = {
-        first = text(chart, plot.left, -(plot.top + plot.height) - 6, 160),
-        middle = text(chart, plot.left + plot.width / 2 - 40, -(plot.top + plot.height) - 6, 160),
-        last = text(chart, plot.left + plot.width - 90, -(plot.top + plot.height) - 6, 160),
-    }
+    View.dates = {}
+    for _, name in ipairs({ 'first', 'middle', 'last' }) do
+        local label = text(chart, plot.left, -(plot.top + plot.height) - 6, 90)
+        label:SetJustifyH('CENTER')
+        View.dates[name] = label
+    end
     View.bars, View.lines = View.bars or {}, View.lines or {}
     local header = CreateFrame('Frame', nil, w)
     header:SetPoint('TOPLEFT', w, 'TOPLEFT', 15, TABLE_Y + 34)
