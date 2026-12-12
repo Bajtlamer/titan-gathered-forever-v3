@@ -213,7 +213,7 @@ function Map:Refresh(force)
         ns.PinStyle.Highlight(pin, node.npcID ~= nil and ns.NpcSources ~= nil and ns.NpcSources.IsHighlighted(node.npcID))
         pin:ClearAllPoints()
         pin:SetPoint('CENTER', self.overlay, 'TOPLEFT', node.x * width, -node.y * height)
-        pin.texture:SetTexture(ns.PinStyle.Icon(node.itemID, node.kind))
+        ns.PinStyle.SetIcon(pin.texture, node.itemID, node.kind)
         ns.PinStyle.Badge(pin, node.kind)
         pin:Show()
     end

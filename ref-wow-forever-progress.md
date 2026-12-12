@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.134 (2026-12-12, branch feature/instances): entrance pins draw the client atlases Dungeon and Raid (PinStyle.Atlas, PinStyle.SetIcon, used by Map and Minimap; texture coordinates reset when a pin goes back to a texture); the old icons stay as the fallback. Live check pending: the atlas names are those of the current Classic clients and are not yet confirmed in 1.60.1. Installed locally.
+
 Source 0.6.133 (2026-12-12, branch feature/instances): the entrance pin tooltip lists only blue and better loot (quality 3 and up from C_Item.GetItemInfo) and says whether the entrance was visited instead of naming the Classic database as its source; owner feedback after the first runs. Installed locally.
 
 Source 0.6.132 (2026-12-12, branch feature/instances): 0.6.130 plus the 0.6.131 experience fix; a run keeps its group and rested bonus (run.groupBonus, run.restedBonus from CHAT_MSG_COMBAT_XP_GAIN through Kills.ParseExperience). Installed locally.

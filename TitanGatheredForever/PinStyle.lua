@@ -26,6 +26,26 @@ function PinStyle.Icon(itemID, kind)
     return icons[kind] or 'Interface\\Icons\\INV_Misc_Bag_10'
 end
 
+-- The game's own map icons for some kinds (the blue and the orange portal swirl of the world map entrances). The
+-- first atlas the client has is used; a client without them keeps the texture of icons above.
+PinStyle.atlases = { Dungeon = { 'Dungeon' }, Raid = { 'Raid' } }
+function PinStyle.Atlas(kind)
+    if not (C_Texture and C_Texture.GetAtlasInfo) then return end
+    for _, name in ipairs(PinStyle.atlases[kind] or {}) do
+        local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+        if ok and info then return name end
+    end
+end
+
+-- Puts the icon of a pin on its texture: the game atlas when there is one, otherwise the texture with its whole image
+-- (a pin is reused for other kinds, and an atlas leaves its own texture coordinates behind).
+function PinStyle.SetIcon(texture, itemID, kind)
+    local atlas = PinStyle.Atlas(kind)
+    if atlas and pcall(texture.SetAtlas, texture, atlas) then return end
+    texture:SetTexture(PinStyle.Icon(itemID, kind))
+    if texture.SetTexCoord then texture:SetTexCoord(0, 1, 0, 1) end
+end
+
 -- The Mining or Herbalism skill an ore or herb spot needs (Classic gathering seed: every node that always yields the
 -- item, with its skill), each number green when the character has the skill and red when not, white when the skill
 -- cannot be read. No line for an item the seed does not know.

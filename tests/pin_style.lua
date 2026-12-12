@@ -136,3 +136,30 @@ assert(#ns.PinStyle.SkillLines({ kind = 'Mining', itemID = 999 }) == 0)         
 assert(#ns.PinStyle.SkillLines({ kind = 'Skinning', itemID = 10620 }) == 0)
 assert(#ns.PinStyle.SkillLines({ kind = 'PvP' }) == 0)
 print('PASS gathering spot skill lines')
+
+-- dungeon and raid entrances use the game's own portal icons when the client has them, other pins their texture
+do
+    local function texture()
+        local t = {}
+        function t:SetAtlas(name) self.atlas, self.path, self.coords = name, nil, nil end
+        function t:SetTexture(path) self.path, self.atlas = path, nil end
+        function t:SetTexCoord(...) self.coords = { ... } end
+        return t
+    end
+    local known = { Dungeon = true, Raid = true }
+    _G.C_Texture = { GetAtlasInfo = function(name) return known[name] and {} or nil end }
+    assert(ns.PinStyle.Atlas('Dungeon') == 'Dungeon' and ns.PinStyle.Atlas('Raid') == 'Raid')
+    assert(ns.PinStyle.Atlas('Mining') == nil)
+    local t = texture()
+    ns.PinStyle.SetIcon(t, nil, 'Dungeon')
+    assert(t.atlas == 'Dungeon' and t.path == nil, 'the game icon')
+    ns.PinStyle.SetIcon(t, nil, 'Trainer')                       -- a reused pin: back to a texture, the whole image
+    assert(t.path == ns.PinStyle.Icon(nil, 'Trainer') and t.coords[1] == 0 and t.coords[2] == 1 and t.coords[4] == 1)
+    known.Raid = nil
+    ns.PinStyle.SetIcon(t, nil, 'Raid')
+    assert(t.path == ns.PinStyle.Icon(nil, 'Raid'), 'a client without the icon keeps the old one')
+    _G.C_Texture = nil
+    ns.PinStyle.SetIcon(t, nil, 'Dungeon')
+    assert(t.path == ns.PinStyle.Icon(nil, 'Dungeon'))
+    print('PASS dungeon and raid entrance icons')
+end
