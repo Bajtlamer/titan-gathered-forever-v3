@@ -2,6 +2,10 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.124
+
+- **Instances branch with the Gear upgrades fix, 0.6.124.** The 0.6.123 fix (every slot in Gear upgrades, a weapon type choice for the main and off hand; see Source 0.6.123 below) merged into the Trends and Instances candidate, so the local test build has all three.
+
 ## Source 0.6.122
 
 ### Added
@@ -24,6 +28,15 @@ Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) i
 ### Added
 
 - **Daily records for the trends, 0.6.120.** Every character now gets one record per day (the computer's date) in the saved data, the start of the planned Trends window: the gold balance at the start and end of the day, gold gained and spent while logged in, the change found at login since the last session (kept apart), the known sources of income (loot, quests, vendor sales, auction sales) and repairs, experience by source (kills, quests, other), the level, time played (split at midnight), kills, quests turned in, deaths and the gathered items. Days are kept for 400 days. Nothing is filled in for the days before the update, and there is no window yet.
+## Source 0.6.123 (Gear upgrades fix)
+
+### Added
+
+- **Gear upgrades: a weapon type choice for the main and off hand, 0.6.123.** Beside the slot, a second list picks the weapon type to search: like the worn one (the default, as before), any learned type, or one type among those the character has learned (read from the spell book and skill lines, as for the weapon master pins). A rogue with a dagger can now look for swords, maces, axes or fist weapons. The off hand offers one-handed types only to a character who can dual wield, shields only with the Shield skill, and held-in-off-hand items always. The choice is saved per character and hand.
+
+### Fixed
+
+- **Gear upgrades: Head (and Neck, Trinkets) missing from the slot list, 0.6.123.** The list offered only slots the character wore something in, so an empty Head, Neck or Trinket slot was left out. Every slot is listed now; an empty one is marked "(empty)" and any item that adds the compared stat counts as an upgrade.
 
 ## Release 0.6.119 (released 2026-12-12; notes in release-notes/ref-0.6.119.md)
 

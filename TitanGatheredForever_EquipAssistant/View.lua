@@ -2,8 +2,8 @@ local ns = TitanGatheredForever or select(2, ...)
 local Gear = ns.EquipAssistant
 local Client, Style, Live = Gear.Client, ns.Style, Gear.Live
 
--- Gear upgrades: a small panel docked to the right of the Auction House. The player picks one of the slots they wear
--- something in and presses Find upgrades; the live search reads that slot (LiveSearch.lua) and the panel lists every
+-- Gear upgrades: a small panel docked to the right of the Auction House. The player picks a slot (an empty one compares
+-- with nothing) and, for the main or off hand, a weapon type among the learned ones, and presses Find upgrades; the live search reads that slot (LiveSearch.lua) and the panel lists every
 -- item the character can wear now that is better (Gear.SearchStat: primary stat, DPS on weapons, or the stat chosen in
 -- Options), cheapest first. The level and class come from the character (Options can add levels ahead and a highest
 -- buyout), the armor or weapon type from the worn item, and the header says so in a line.
@@ -23,12 +23,17 @@ local function worn()
     return wornNow
 end
 
--- Only the slots the character wears something in: an empty slot has nothing to compare with.
+local function emptySlot(item) return item == nil or (type(item) == 'table' and item.empty == true) end
+
+-- Every slot; one with nothing on it says so, and any item there is an upgrade.
 local function slotChoices()
     wornNow = nil
     local equipped, choices = worn(), {}
     for slot = 1, 18 do
-        if Gear.slots[slot] and equipped[slot] ~= nil then choices[#choices + 1] = { label = Gear.slots[slot], value = slot } end
+        if Gear.slots[slot] then
+            local label = Gear.slots[slot] .. (emptySlot(equipped[slot]) and ' (empty)' or '')
+            choices[#choices + 1] = { label = label, value = slot }
+        end
     end
     return choices
 end
@@ -36,8 +41,13 @@ end
 local function selectedSlot()
     local saved = ns.settings and ns.settings.equipAssistantSlot
     if not Gear.slots[saved] then return nil end
-    if worn()[saved] == nil then return nil end
     return saved
+end
+
+local function wornIn(slot)
+    local item = worn()[slot]
+    if item == nil then return Gear.Empty() end
+    return item
 end
 
 local function formatGain(row)
@@ -63,6 +73,36 @@ local function ahead()
     return math.max(0, math.min(MAX_AHEAD, tonumber(prefs().ahead) or 0))
 end
 
+-- The weapon type of the main and off hand: 'match' (the worn one, the default), 'any' (every learned type) or a type
+-- id of Gear.WEAPON_TYPES. Saved per character and hand (weapon16, weapon17).
+local function weaponChoice(slot)
+    if slot ~= 16 and slot ~= 17 then return 'match' end
+    return prefs()['weapon' .. slot] or 'match'
+end
+
+-- The types the selected slot searches (Gear.WantedKinds), nil outside the main and off hand.
+local function wantedKinds(slot)
+    if slot ~= 16 and slot ~= 17 then return end
+    return Gear.WantedKinds(slot, weaponChoice(slot), wornIn(slot), Client.KnownWeapons(), Client.Character(worn()))
+end
+
+local function weaponChoices()
+    local slot = selectedSlot()
+    local current = wornIn(slot)
+    local like = 'Like the worn one' .. (not current.empty and current.subType and (' (' .. current.subType .. ')') or '')
+    local choices = { { label = like, value = 'match' }, { label = 'Any learned type', value = 'any' } }
+    for _, entry in ipairs(Gear.WeaponChoices(slot, Client.KnownWeapons(), Client.Character(worn()))) do
+        choices[#choices + 1] = { label = entry.label, value = entry.value }
+    end
+    return choices
+end
+
+local function weaponLabel(slot)
+    local choice = weaponChoice(slot)
+    if choice == 'any' then return 'Any learned weapon' end
+    for _, entry in ipairs(Gear.WEAPON_TYPES) do if entry.id == choice then return entry.label end end
+end
+
 local function maxPrice()
     local value = tonumber(prefs().maxPrice)
     return value and value > 0 and value or nil
@@ -80,11 +120,12 @@ local AP_WORDS = { ROGUE = 'Agility and Strength give 1 attack power each', HUNT
 -- What the search looks for, set from the character and the worn item: one or two short sentences for the header.
 local function criteria()
     local slot = selectedSlot()
-    if not slot then return Style.Label('Pick a slot you wear something in. The search finds what adds damage.') end
+    if not slot then return Style.Label('Pick a slot. The search finds what adds damage.') end
     local equipped = worn()
-    local character, item = Client.Character(equipped), equipped[slot]
+    local character, item = Client.Character(equipped), wornIn(slot)
     local what = Gear.slots[slot]
     if item and item.armor and Gear.IsArmorSlot(slot) then what = item.armor .. ' ' .. what
+    elseif weaponLabel(slot) then what = weaponLabel(slot)
     elseif item and item.subType and (slot == 16 or slot == 17 or slot == 18) then what = item.subType end
     local kind = Gear.DamageKind(character, slot)
     local head = Style.Value(what) .. Style.Label(' for level ') .. Style.Value(character.level)
@@ -108,6 +149,7 @@ end
 local function currentSnapshot()
     local snapshot = Live and Live.snapshot
     if not snapshot or snapshot.slot ~= selectedSlot() then return end
+    if snapshot.kindsKey ~= Gear.KindsKey(wantedKinds(snapshot.slot)) then return end
     local wanted = Client.Character(worn()).level + ahead()
     if snapshot.maxLevel and snapshot.maxLevel < wanted then return end
     return snapshot
@@ -247,6 +289,11 @@ function Gear.Refresh()
     local revision = generation
     wornNow = nil
     if panel.criteria then panel.criteria:SetText(criteria()) end
+    if panel.weapon and panel.weapon.SetShown then
+        local slot = selectedSlot()
+        panel.weapon:SetShown(slot == 16 or slot == 17)
+        if panel.weapon.Sync then panel.weapon.Sync() end
+    end
     local snapshot = currentSnapshot()
     results, pending, comparing, offset, hiddenByPrice = {}, 0, false, 0, 0
     if not snapshot or #snapshot.listings == 0 then showRows(); return end
@@ -257,6 +304,8 @@ function Gear.Refresh()
     for _, itemID in ipairs(loading) do requestItem(itemID) end
     local character = Client.Character(equipped)
     local slot = selectedSlot()
+    if equipped[slot] == nil then equipped[slot] = Gear.Empty() end
+    local kinds = wantedKinds(slot)
     local stat = Gear.SearchStat(character, slot, prefs().stat)
     if not stat then results, comparing = {}, false; showRows(); return end
     -- Levels ahead: items are compared as if the character were that many levels higher.
@@ -279,7 +328,7 @@ function Gear.Refresh()
             if item then
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
-                local row, unknown = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match')
+                local row, unknown = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match', kinds)
                 if row then
                     row.character, row.stat = character, stat
                     if limit and row.price > limit then hidden = hidden + 1 else matches[#matches + 1] = row end
@@ -316,7 +365,8 @@ local function tooltip(line)
     -- A divider and the module name: the lines below come from the Equip Assistant, not from the game.
     Style.Section(GameTooltip, 'Gathered Equip Assistant')
     Style.Note(GameTooltip, ' ')
-    Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or ''))
+    if row.current.empty then Style.Note(GameTooltip, Style.Label('Goes into an empty slot.'))
+    else Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or '')) end
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
     Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
     -- Every other stat change, losses included: the score does not count them, the player may.
@@ -375,7 +425,7 @@ local function find()
     if scan and scan.scanning then Live.Cancel('Wait for the price scan to finish.'); return end
     local stat = searchStat(slot)
     if not stat then Live.Cancel('Your class is still loading; try again in a moment.'); return end
-    Live.Start(slot, stat, 'match', ahead())
+    Live.Start(slot, stat, 'match', ahead(), wantedKinds(slot))
 end
 
 -- Options: the stat to compare (Auto is the class's primary stat, with DPS on weapons), the levels ahead and the highest
@@ -504,14 +554,22 @@ local function build(auction)
     local close = CreateFrame('Button', nil, panel, 'UIPanelCloseButton')
     close:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -4, -4)
     close:SetScript('OnClick', function() panel:Hide() end)
-    panel.slot = ns.Nav.Dropdown(panel, 14, -94, 150, slotChoices, selectedSlot, function(value)
+    panel.slot = ns.Nav.Dropdown(panel, 14, -94, 112, slotChoices, selectedSlot, function(value)
         if Live and (Live.active or Live.autoContinue) then Live.Cancel() end
         ns.settings.equipAssistantSlot = value
         if panel.slot.Sync then panel.slot.Sync() end
         Gear.Refresh()
     end)
+    -- The weapon type of the main and off hand, among the learned ones; hidden for the other slots.
+    panel.weapon = ns.Nav.Dropdown(panel, 130, -94, 112, weaponChoices, function() return weaponChoice(selectedSlot()) end,
+        function(value)
+            if Live and (Live.active or Live.autoContinue) then Live.Cancel() end
+            setPref('weapon' .. selectedSlot(), value ~= 'match' and value or nil)
+            if panel.weapon.Sync then panel.weapon.Sync() end
+            Gear.Refresh()
+        end)
     panel.find = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate')
-    panel.find:SetSize(108, 22)
+    panel.find:SetSize(100, 22)
     panel.find:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, -94)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -122, WIDTH - 32)
