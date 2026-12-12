@@ -1,6 +1,6 @@
 # Daily recorder and Trends window
 
-Status: design approved by the owner on 2026-12-12 (step 1, the recorder, first; step 2, the window, later with its own design pass). Step 1 implemented in 0.6.120 (branch feature/daily-recorder); live check pending.
+Status: design approved by the owner on 2026-12-12 (step 1, the recorder, first; step 2, the window, later with its own design pass). Step 1 implemented in 0.6.120, step 2 (the Trends window) in 0.6.121 (branch feature/daily-recorder); live checks pending.
 
 ## Intent
 

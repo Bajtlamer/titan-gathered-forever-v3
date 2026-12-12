@@ -188,7 +188,7 @@ Discovery is an optional diagnostic module, included in the complete collection.
 - These are your own observations. They are not the server's drop rates, and they do not predict the success of an unobserved action.
 - Fishing percentages count complete looted catches, junk included, not every cast.
 - Lifetime history begins with the acquisitions recorded from version `0.4.0`. Earlier versions cannot reconstruct item quantities.
-- Daily records (gold, experience, time played, kills, quests, deaths and gathered items per character and day) begin with version `0.6.120`. Gold that changed while a character was logged out is kept apart from what it gained and spent while playing.
+- Daily records (gold, experience, time played, kills, quests, deaths and gathered items per character and day) begin with version `0.6.120` and are kept for the lifetime of the saved data. The Trends window (History and sources > Trends, or `/tgf trends`) draws them per day, week or month; days without play are gaps, never zeros. Gold that changed while a character was logged out is kept apart from what it gained and spent while playing.
 
 The full rules are in [What the percentages mean](ref-feature-details.md#what-the-percentages-mean).
 
