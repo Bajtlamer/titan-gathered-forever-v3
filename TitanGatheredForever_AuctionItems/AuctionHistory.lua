@@ -238,7 +238,7 @@ local function render(view, itemID)
     if not own then
         points = latest and { latest } or {}
         message = reason == 'missing' and 'This item is not in the last scan.'
-            or 'No scan yet. Use Scan prices below the auction house.'
+            or 'No scan yet. Use Scan prices at the bottom of the auction house.'
     end
     local trend = ''
     if own and #points > 1 and points[1].price > 0 then

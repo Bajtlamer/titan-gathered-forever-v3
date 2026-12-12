@@ -2,6 +2,12 @@
 
 Updated 2026-12-11. Versions up to 0.6.116 are published (released 2026-12-11) in release-notes/ref-0.6.116.md (0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.119 (not released)
+
+### Changed
+
+- **Auction house: Scan prices sits in the bottom strip of the window, 0.6.119.** The button and its status moved from below the auction house window into its bottom strip, left of Gear upgrades on the Buy tab (left of the game's own button at the right end on other tabs, or in the corner). The status and the progress bar are short: "Last scan: 10 min ago." when idle, and during a scan the step it is on ("Obtaining data... 7 s", "Queued", "Sent", "Receiving", "Reading 15%"); the full text (auction and item counts) is in their tooltip.
+
 ## Source 0.6.118 (not released)
 
 ### Removed

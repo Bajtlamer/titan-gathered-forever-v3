@@ -46,6 +46,25 @@ function Scan:Describe()
     return nil, 0
 end
 
+-- The same in a few words for the bar in the bottom strip of the auction house ('Reading 15%', 'Obtaining data... 7 s');
+-- Describe gives the full text for the tooltip.
+local shortNotes = {
+    ['The auction house queued the request...'] = 'Queued',
+    ['The request was sent to the server...'] = 'Sent',
+    ['The server answered, receiving the list...'] = 'Receiving',
+}
+function Scan:Short()
+    if self.phase == 'waiting' then
+        local seconds = math.max(0, math.floor(self.api.Clock() - (self.waitStarted or 0)))
+        return string.format('%s %d s', shortNotes[self.note] or 'Obtaining data...', seconds)
+    end
+    if self.phase == 'reading' then
+        local fraction = self.total > 0 and self.done / self.total or 0
+        return string.format('Reading %d%%', math.floor(fraction * 100))
+    end
+    return nil
+end
+
 -- Asks for a full scan. Returns true when the request was sent, otherwise false and the reason.
 function Scan:Request()
     if self.scanning then return false, 'busy' end
@@ -228,6 +247,19 @@ function Scan.Status()
         Scan.Age(math.max(0, (time and time() or saved.at) - saved.at)), saved.distinct or count, count, saved.entries or 0)
 end
 
+-- The idle status in a few words for the bottom strip; Status gives the full sentence for the tooltip.
+function Scan.ShortStatus()
+    local Style = ns.Style
+    local saved = ns.db and ns.db.auction
+    if type(saved) ~= 'table' or not saved.at then
+        local log = ns.db and ns.db.auctionLog
+        local last = log and log[#log]
+        return Style.Label('Last scan: ' .. (last and last.result == 'no-answer' and 'no answer.' or 'none.'))
+    end
+    return Style.Label('Last scan: ') .. Style.Date(Scan.Age(math.max(0, (time and time() or saved.at) - saved.at)))
+        .. Style.Label('.')
+end
+
 function Scan.Clear()
     if ns.db then ns.db.auction, ns.db.auctionHistory = nil, nil end
     if ns.AuctionHistory then ns.AuctionHistory.Refresh() end
@@ -292,23 +324,62 @@ function Scan.DefaultAPI()
     return api
 end
 
--- The button, the idle status and the progress bar below the window of the auction house.
-function Scan.RefreshButton()
-    local button, label, bar = Scan.button, Scan.label, Scan.bar
-    if not button then return end
+-- The button sits in the bottom strip of the auction house, left of the button already at its right end: Gear
+-- upgrades on the Buy tab, the game's Cancel Auction on the Auctions tab, otherwise the corner itself.
+local function neighbour(frame)
+    local gear = ns.EquipAssistant and ns.EquipAssistant.button
+    local auctions = frame.AuctionsFrame
+    for _, other in ipairs({ gear, auctions and auctions.CancelAuctionButton }) do
+        if type(other) == 'table' and other.IsShown and other:IsShown() then return other end
+    end
+    return nil
+end
+
+function Scan.Place()
+    local button, frame = Scan.button, _G.AuctionHouseFrame
+    if not (button and frame) then return end
+    local other = neighbour(frame)
+    if other == Scan.placedBeside and Scan.placed then return end
+    Scan.placedBeside, Scan.placed = other, true
+    button:ClearAllPoints()
+    if other then
+        button:SetPoint('RIGHT', other, 'LEFT', -6, 0)
+    else
+        button:SetPoint('BOTTOMRIGHT', frame, 'BOTTOMRIGHT', -12, 6)
+    end
+end
+
+-- The button, the short idle status and the progress bar; the full text is in their tooltip.
+function Scan.Details()
     local instance = Scan.instance
     local text, fraction
     if instance then text, fraction = instance:Describe() end
+    return text, fraction
+end
+
+function Scan.RefreshButton()
+    local button, label, bar = Scan.button, Scan.label, Scan.bar
+    if not button then return end
+    Scan.Place()
+    local instance = Scan.instance
+    local text, fraction = Scan.Details()
     local busy = text ~= nil
     button:SetEnabled(not (instance and instance.scanning))
     label:SetShown(not busy)
     bar:SetShown(busy)
     if busy then
         bar:SetValue(fraction)
-        bar.text:SetText(text)
+        bar.text:SetText(instance:Short() or '')
     else
-        label:SetText(Scan.Status())
+        label:SetText(Scan.ShortStatus())
     end
+end
+
+local function showDetails(owner)
+    GameTooltip:SetOwner(owner, 'ANCHOR_TOP')
+    GameTooltip:AddLine('Auction prices')
+    GameTooltip:AddLine(Scan.Details() or Scan.Status(), 1, 1, 1, true)
+    GameTooltip:Show()
 end
 
 function Scan.Attach()
@@ -317,9 +388,9 @@ function Scan.Attach()
     if not frame then return false end
     local button = CreateFrame('Button', nil, frame, 'UIPanelButtonTemplate')
     Scan.button = button
-    button:SetSize(130, 22)
+    button:SetSize(110, 22)
     button:SetText('Scan prices')
-    button:SetPoint('TOPRIGHT', frame, 'BOTTOMRIGHT', -10, 2)
+    button:SetFrameLevel((frame.GetFrameLevel and frame:GetFrameLevel() or 0) + 15)
     button:SetScript('OnClick', function() Scan.Run() end)
     button:SetScript('OnEnter', function(self)
         GameTooltip:SetOwner(self, 'ANCHOR_TOP')
@@ -328,14 +399,24 @@ function Scan.Attach()
         GameTooltip:Show()
     end)
     button:SetScript('OnLeave', function() GameTooltip:Hide() end)
-    local label = frame:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
+    -- The short status is a small frame of its own, so its tooltip can give the full sentence.
+    local holder = CreateFrame('Frame', nil, button)
+    holder:SetSize(160, 16)
+    holder:SetPoint('RIGHT', button, 'LEFT', -6, 0)
+    holder:EnableMouse(true)
+    holder:SetScript('OnEnter', showDetails)
+    holder:SetScript('OnLeave', function() GameTooltip:Hide() end)
+    local label = holder:CreateFontString(nil, 'OVERLAY', 'GameFontNormalSmall')
     Scan.label = label
-    label:SetPoint('RIGHT', button, 'LEFT', -8, 0)
+    label:SetPoint('RIGHT', holder, 'RIGHT', 0, 0)
     label:SetJustifyH('RIGHT')
-    local bar = CreateFrame('StatusBar', nil, frame)
+    local bar = CreateFrame('StatusBar', nil, button)
     Scan.bar = bar
-    bar:SetSize(300, 16)
-    bar:SetPoint('RIGHT', button, 'LEFT', -8, 0)
+    bar:SetSize(110, 14)
+    bar:SetPoint('RIGHT', button, 'LEFT', -6, 0)
+    bar:EnableMouse(true)
+    bar:SetScript('OnEnter', showDetails)
+    bar:SetScript('OnLeave', function() GameTooltip:Hide() end)
     bar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
     bar:SetStatusBarColor(0.1, 0.6, 0.9)
     bar:SetMinMaxValues(0, 1)
@@ -346,6 +427,10 @@ function Scan.Attach()
     bar.text = bar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
     bar.text:SetPoint('CENTER')
     bar:Hide()
+    -- The neighbour changes with the tab (Gear upgrades shows only on Buy).
+    if hooksecurefunc and frame.SetDisplayMode then
+        hooksecurefunc(frame, 'SetDisplayMode', function() Scan.RefreshButton() end)
+    end
     Scan.RefreshButton()
     return true
 end
@@ -371,6 +456,8 @@ function Scan.Initialize()
         if event == 'AUCTION_HOUSE_SHOW' then
             Scan.Attach()
             Scan.RefreshButton()
+            -- Gear upgrades attaches on the same event; the button moves beside it on the next frame.
+            if C_Timer and C_Timer.After then C_Timer.After(0, Scan.RefreshButton) end
             local automatic = ns.settings and ns.settings.auctionAutoScan
             if automatic then
                 local last = ns.db and ns.db.auction and ns.db.auction.at

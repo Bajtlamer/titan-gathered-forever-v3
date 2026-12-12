@@ -6,6 +6,8 @@ local function load()
     local ns = { IsPublic = function() return true end, db = {}, printed = {}, settings = {},
         Catalog = { Get = function(id) return (id == 2589 or id == 2592 or id == 4306) and {} or nil end } }
     ns.Print = function(message) ns.printed[#ns.printed + 1] = message end
+    ns.Style = {}
+    dofile('tests/style_stub.lua')(ns.Style)
     assert(loadfile('TitanGatheredForever_AuctionItems/AuctionScan.lua'))('TitanGatheredForever', ns)
     return ns
 end
@@ -101,13 +103,13 @@ test('the wait counts seconds, shows what the throttled message system reports a
     local f = fixture({ { 2589, 1, 10 } })
     f.scan:Request()
     f.clock = 7
-    eq((f.scan:Describe()), 'Waiting for the auction house to send its list... (7 s)')
+    eq((f.scan:Describe()), 'Waiting for the auction house to send its list... (7 s)'); eq(f.scan:Short(), 'Obtaining data... 7 s')
     f.scan:Throttle('AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED')
-    eq((f.scan:Describe()), 'The auction house queued the request... (7 s)')
+    eq((f.scan:Describe()), 'The auction house queued the request... (7 s)'); eq(f.scan:Short(), 'Queued 7 s')
     f.scan:Throttle('AUCTION_HOUSE_THROTTLED_MESSAGE_SENT'); f.clock = 40
-    eq((f.scan:Describe()), 'The request was sent to the server... (40 s)')
+    eq((f.scan:Describe()), 'The request was sent to the server... (40 s)'); eq(f.scan:Short(), 'Sent 40 s')
     f.scan:Throttle('AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED')
-    assert((f.scan:Describe()):find('The server answered', 1, true))
+    assert((f.scan:Describe()):find('The server answered', 1, true)); eq(f.scan:Short(), 'Receiving 40 s')
     f.scan:Updated(); f.run()                                                    -- the list arrives long after fifteen seconds
     assert(f.saved ~= nil); eq(f.ns.AuctionScan.ANSWER_WAIT, 120)
     local seen = 0
@@ -227,6 +229,7 @@ test('prices are looked up for this realm and described with their age', functio
     eq(ns.AuctionScan.Age(200000), '2 d ago')
     time = function() return 1600 end
     assert(ns.AuctionScan.Status():find('Scanned 10 min ago: 1 items priced (1 reagents) from 50 auctions', 1, true))
+    eq(ns.AuctionScan.ShortStatus(), '|cgoldLast scan: |r|cgreen10 min ago|r|cgold.|r')
     ns.AuctionScan.Clear(); eq(ns.db.auction, nil); assert(ns.AuctionScan.Status():find('No auction prices', 1, true))
     time = nil
 end)
@@ -265,6 +268,9 @@ test('the button appears with the auction house window and starts a scan with a 
         function f:CreateTexture() return frame() end
         function f:CreateFontString() return frame() end
         function f:RegisterEvent(e) self.events = (self.events or 0) + 1 end
+        function f:ClearAllPoints() self.point = nil end
+        function f:SetFrameLevel() end; function f:EnableMouse() end
+        function f:IsShown() return self.shown ~= false end
         return f
     end
     CreateFrame = function() return frame() end
@@ -276,7 +282,20 @@ test('the button appears with the auction house window and starts a scan with a 
     _G.AuctionHouseFrame = window
     eq(ns.AuctionScan.Attach(), true)
     local button = ns.AuctionScan.button
-    eq(button.text, 'Scan prices'); eq(button.point[1], 'TOPRIGHT'); eq(button.point[3], 'BOTTOMRIGHT')
+    -- inside the bottom strip: in the corner, or left of Gear upgrades while it shows
+    eq(button.text, 'Scan prices'); eq(button.point[1], 'BOTTOMRIGHT'); eq(button.point[2], window); eq(button.point[3], 'BOTTOMRIGHT')
+    local gear = frame()
+    ns.EquipAssistant = { button = gear }
+    ns.AuctionScan.RefreshButton()
+    eq(button.point[1], 'RIGHT'); eq(button.point[2], gear); eq(button.point[3], 'LEFT')
+    gear.shown = false
+    ns.AuctionScan.RefreshButton()
+    eq(button.point[2], window)
+    local cancel = frame()
+    window.AuctionsFrame = { CancelAuctionButton = cancel }
+    ns.AuctionScan.RefreshButton()
+    eq(button.point[2], cancel)
+    window.AuctionsFrame, ns.EquipAssistant = nil, nil
     ns.AuctionScan.instance = ns.AuctionScan.New({ Open = function() return false end, Now = function() return 1 end,
         LastRequest = function() end, SetLastRequest = function() end, Log = function() end })
     button.scripts.OnClick(); eq(ns.printed[1], 'Open the auction house first.')
@@ -285,10 +304,11 @@ test('the button appears with the auction house window and starts a scan with a 
     eq(bar.shown, false); eq(label.shown, true)
     ns.AuctionScan.instance.phase, ns.AuctionScan.instance.done, ns.AuctionScan.instance.total = 'reading', 50, 200
     ns.AuctionScan.RefreshButton()
-    eq(bar.shown, true); eq(label.shown, false); eq(bar.value, 0.25); eq(bar.text.text, 'Reading auctions: 25% (50 of 200)')
+    eq(bar.shown, true); eq(label.shown, false); eq(bar.value, 0.25); eq(bar.text.text, 'Reading 25%')
+    eq((ns.AuctionScan.Details()), 'Reading auctions: 25% (50 of 200)')
     ns.AuctionScan.instance.phase = nil
     ns.AuctionScan.RefreshButton()
-    eq(bar.shown, false); eq(label.shown, true)
+    eq(bar.shown, false); eq(label.shown, true); eq(label.text, '|cgoldLast scan: none.|r')
     ns.AuctionScan.Initialize()
     eq(ns.AuctionScan.frame.events, 7)
     _G.AuctionHouseFrame, CreateFrame, C_Timer = nil, nil, nil
