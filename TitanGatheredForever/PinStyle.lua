@@ -39,9 +39,26 @@ end
 
 -- Puts the icon of a pin on its texture: the game atlas when there is one, otherwise the texture with its whole image
 -- (a pin is reused for other kinds, and an atlas leaves its own texture coordinates behind).
+-- The swirl fills only the middle of its atlas image, so it is drawn larger than the pin, on the same centre.
+PinStyle.ATLAS_SCALE = 1.8
+local function fit(texture, scale)
+    local pin = texture.GetParent and texture:GetParent()
+    if not (pin and texture.ClearAllPoints and texture.SetSize) then return end
+    if scale then
+        texture:ClearAllPoints()
+        texture:SetPoint('CENTER', pin, 'CENTER')
+        texture:SetSize(pin:GetWidth() * scale, pin:GetHeight() * scale)
+        texture.tgfScaled = true
+    elseif texture.tgfScaled then
+        texture:ClearAllPoints()
+        texture:SetAllPoints(pin)
+        texture.tgfScaled = nil
+    end
+end
 function PinStyle.SetIcon(texture, itemID, kind)
     local atlas = PinStyle.Atlas(kind)
-    if atlas and pcall(texture.SetAtlas, texture, atlas) then return end
+    if atlas and pcall(texture.SetAtlas, texture, atlas) then fit(texture, PinStyle.ATLAS_SCALE); return end
+    fit(texture, nil)
     texture:SetTexture(PinStyle.Icon(itemID, kind))
     if texture.SetTexCoord then texture:SetTexCoord(0, 1, 0, 1) end
 end

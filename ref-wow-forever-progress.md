@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.135 (2026-12-13, branch feature/instances): live check of 0.6.134: the client has the Dungeon atlas (the blue swirl shows at the Deadmines entrance), but the swirl fills only the middle of its image and looked tiny; atlas icons are now drawn at 1.8 times the pin size, centred (PinStyle.ATLAS_SCALE). Installed locally.
+
 Source 0.6.134 (2026-12-12, branch feature/instances): entrance pins draw the client atlases Dungeon and Raid (PinStyle.Atlas, PinStyle.SetIcon, used by Map and Minimap; texture coordinates reset when a pin goes back to a texture); the old icons stay as the fallback. Live check pending: the atlas names are those of the current Classic clients and are not yet confirmed in 1.60.1. Installed locally.
 
 Source 0.6.133 (2026-12-12, branch feature/instances): the entrance pin tooltip lists only blue and better loot (quality 3 and up from C_Item.GetItemInfo) and says whether the entrance was visited instead of naming the Classic database as its source; owner feedback after the first runs. Installed locally.

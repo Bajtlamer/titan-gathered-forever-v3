@@ -139,8 +139,14 @@ print('PASS gathering spot skill lines')
 
 -- dungeon and raid entrances use the game's own portal icons when the client has them, other pins their texture
 do
+    local parent = { GetWidth = function() return 20 end, GetHeight = function() return 20 end }
     local function texture()
         local t = {}
+        function t:GetParent() return parent end
+        function t:ClearAllPoints() self.points = {} end
+        function t:SetPoint(...) self.points[#self.points + 1] = { ... } end
+        function t:SetAllPoints(target) self.all, self.width, self.height = target, nil, nil end
+        function t:SetSize(w, h) self.width, self.height, self.all = w, h, nil end
         function t:SetAtlas(name) self.atlas, self.path, self.coords = name, nil, nil end
         function t:SetTexture(path) self.path, self.atlas = path, nil end
         function t:SetTexCoord(...) self.coords = { ... } end
@@ -153,8 +159,10 @@ do
     local t = texture()
     ns.PinStyle.SetIcon(t, nil, 'Dungeon')
     assert(t.atlas == 'Dungeon' and t.path == nil, 'the game icon')
+    assert(t.width == 36 and t.height == 36 and t.points[1][1] == 'CENTER', 'drawn larger than the pin: the swirl is small inside its image')
     ns.PinStyle.SetIcon(t, nil, 'Trainer')                       -- a reused pin: back to a texture, the whole image
     assert(t.path == ns.PinStyle.Icon(nil, 'Trainer') and t.coords[1] == 0 and t.coords[2] == 1 and t.coords[4] == 1)
+    assert(t.all == parent and t.width == nil, 'back to the size of the pin')
     known.Raid = nil
     ns.PinStyle.SetIcon(t, nil, 'Raid')
     assert(t.path == ns.PinStyle.Icon(nil, 'Raid'), 'a client without the icon keeps the old one')
