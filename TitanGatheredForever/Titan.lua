@@ -441,6 +441,7 @@ function Titan.Menu(owner)
         if ns.QuestsView then reports:CreateButton('Quests', function() ns.Nav.Open('quests') end) end
         reports:CreateButton('Journal', function() ns.Nav.Open('journal') end)
         reports:CreateButton('Trends', function() ns.TrendsView.Show() end)
+        if ns.InstancesView then reports:CreateButton('Instances', function() ns.InstancesView.Show() end) end
         reports:CreateButton('Reagent use estimates', function() ns.ProfessionStats.OpenView('materials') end)
         reports:CreateButton('Export statistics',function()ns.ExportView.Show()end)
         reports:CreateButton('Plan selected recipe reagents',function()

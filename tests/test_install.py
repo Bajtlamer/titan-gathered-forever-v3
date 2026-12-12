@@ -138,7 +138,7 @@ class InstallTests(unittest.TestCase):
         result = self.installer.install(ROOT, self.destination)
         self.assertEqual(snapshot(self.base), before)
         self.assertEqual(set(self.destination.parent.iterdir()), {self.destination})
-        self.assertEqual(len(result['addons']), 16)
+        self.assertEqual(len(result['addons']), 17)
         self.assertIsNone(result['backup'])
 
     def test_install_backs_up_old_folders_and_preserves_other_data(self):

@@ -288,6 +288,7 @@ Options.PAGES = {
             button('Profession statistics', opener(function() ns.ProfessionStats.Open() end)),
             button('Journal', opener(function() ns.Nav.Open('journal') end)),
             button('Trends', opener(function() ns.TrendsView.Show() end)),
+            button('Instances', opener(function() ns.OpenInstances() end)),
             button('Export statistics', opener(function() ns.ExportView.Show() end)),
         }
     end },
