@@ -15,6 +15,7 @@ commands = [
     [sys.executable, 'tools/generate_catalog.py', '--check'],
     [sys.executable, 'tools/generate_npc_seed.py', '--check'],
     [sys.executable, 'tools/generate_quest_seed.py', '--check'],
+    [sys.executable, 'tools/generate_instance_seed.py', '--check'],
     [sys.executable, 'tools/generate_discovery_seed.py', '--check'],
     [sys.executable, 'tools/generate_lock_seed.py', '--check'],
     [sys.executable, 'tools/generate_vendor_seed.py', '--check'],
