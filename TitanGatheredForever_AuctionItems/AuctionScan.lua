@@ -46,7 +46,7 @@ function Scan:Describe()
     return nil, 0
 end
 
--- The same in a few words for the bar in the bottom strip of the auction house ('Reading 15%', 'Waiting 7 s');
+-- The same in a few words for the bar in the bottom strip of the auction house ('Reading 15%', 'Obtaining data... 7 s');
 -- Describe gives the full text for the tooltip.
 local shortNotes = {
     ['The auction house queued the request...'] = 'Queued',
@@ -56,7 +56,7 @@ local shortNotes = {
 function Scan:Short()
     if self.phase == 'waiting' then
         local seconds = math.max(0, math.floor(self.api.Clock() - (self.waitStarted or 0)))
-        return string.format('%s %d s', shortNotes[self.note] or 'Waiting', seconds)
+        return string.format('%s %d s', shortNotes[self.note] or 'Obtaining data...', seconds)
     end
     if self.phase == 'reading' then
         local fraction = self.total > 0 and self.done / self.total or 0

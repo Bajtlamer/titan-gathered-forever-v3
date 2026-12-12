@@ -103,7 +103,7 @@ test('the wait counts seconds, shows what the throttled message system reports a
     local f = fixture({ { 2589, 1, 10 } })
     f.scan:Request()
     f.clock = 7
-    eq((f.scan:Describe()), 'Waiting for the auction house to send its list... (7 s)'); eq(f.scan:Short(), 'Waiting 7 s')
+    eq((f.scan:Describe()), 'Waiting for the auction house to send its list... (7 s)'); eq(f.scan:Short(), 'Obtaining data... 7 s')
     f.scan:Throttle('AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED')
     eq((f.scan:Describe()), 'The auction house queued the request... (7 s)'); eq(f.scan:Short(), 'Queued 7 s')
     f.scan:Throttle('AUCTION_HOUSE_THROTTLED_MESSAGE_SENT'); f.clock = 40
