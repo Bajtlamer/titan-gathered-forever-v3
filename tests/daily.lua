@@ -113,14 +113,16 @@ do
     eq(ns.db.daily, nil, 'nothing recorded')
 end
 
--- prune: 400 days are kept
+-- prune: every day is kept for the lifetime trends; only malformed keys and records are removed
 do
     clock = NOON
-    local old, kept = key(clock - 401 * 86400), key(clock - 399 * 86400)
-    local Daily = fresh({ Forever = { ['Player-A'] = { days = { [old] = { kills = 1 }, [kept] = { kills = 1 } } } } })
+    local old, kept = key(clock - 1500 * 86400), key(clock - 399 * 86400)
+    local Daily = fresh({ Forever = { ['Player-A'] = { days = { [old] = { kills = 1 }, [kept] = { kills = 1 },
+        bad = { kills = 1 }, [7] = { kills = 1 }, [key(clock - 86400)] = 'broken' } } } })
     Daily.Login(10)
     local days = Daily.Days('Forever', 'Player-A')
-    eq(days[old], nil, 'old day'); eq(days[kept].kills, 1, 'kept day')
+    eq(days[old].kills, 1, 'old day'); eq(days[kept].kills, 1, 'kept day')
+    eq(days.bad, nil, 'malformed key'); eq(days[7], nil, 'number key'); eq(days[key(clock - 86400)], nil, 'not a table')
 end
 
 -- journal_feeds_daily: experience, counts, time played and the level come from the levels journal

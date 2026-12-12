@@ -4,6 +4,7 @@ local _, ns = ...
 --   day = { moneyFirst, moneyLast, gained, spent, offline, income = { loot, quest, vendor, auction },
 --           spend = { repair }, xp = { kill, quest, other }, levelFirst, levelLast, played, kills, quests, deaths,
 --           items = { [itemID] = quantity } }
+-- Every day is kept, for the lifetime trends (a day is a few hundred bytes); only malformed keys are removed.
 -- gained and spent are the balance changes seen while logged in; offline is the difference found at login against
 -- the last balance read (mail taken elsewhere, another client) and is in neither. The income and spend sources are
 -- the part the addon can name; the rest of gained is "other" when read. Only what was recorded is present: a missing
@@ -11,7 +12,6 @@ local _, ns = ...
 local Daily = {}
 ns.Daily = Daily
 
-local KEEP_DAYS, DAY = 400, 86400
 local INCOME = { loot = true, quest = true, vendor = true, auction = true }
 local SPEND = { repair = true }
 local XP = { kill = true, quest = true, other = true }
@@ -66,12 +66,13 @@ function Daily.Days(realm, character)
     return type(entry) == 'table' and entry.days or nil
 end
 
-function Daily.Prune(at)
+function Daily.Prune()
     local entry = own()
     if not entry then return end
-    local cutoff = keyOf((at or now()) - KEEP_DAYS * DAY)
-    for key in pairs(entry.days) do
-        if type(key) ~= 'string' or key < cutoff then entry.days[key] = nil end
+    for key, day in pairs(entry.days) do
+        if type(key) ~= 'string' or not key:match('^%d%d%d%d%-%d%d%-%d%d$') or type(day) ~= 'table' then
+            entry.days[key] = nil
+        end
     end
 end
 
@@ -97,7 +98,7 @@ function Daily.Login(balance, at)
     if not day then return end
     if not Daily.started then
         Daily.started = true
-        Daily.Prune(at)
+        Daily.Prune()
         if integer(entry.lastMoney) and entry.lastMoney ~= balance then
             day.offline = (type(day.offline) == 'number' and day.offline or 0) + balance - entry.lastMoney
         end

@@ -223,3 +223,87 @@ git push -u origin feature/daily-recorder && gh pr create
 - [ ] **Step 4: Live check**
 
 After the owner plays a session: read `TitanGatheredForeverV3DB.daily` from SavedVariables and compare `moneyLast` with the character's gold, `xp` with the levels journal of the same day, and `played` with the session length.
+
+---
+
+# Design (step 2): the Trends window
+
+Status: approved by the owner on 2026-12-12 (the layout sketch: character, metric and period choices, a chart, a table of days). The owner wants the recorder, the Trends window and the instance statistics in one release of their own, each with a finished and tested window. The owner asked for lifetime trends.
+
+## Goals
+
+- A separate window (not a tab of the main window) opened from the History and sources menu (Trends), the Options panel buttons and `/tgf trends`.
+- Choices: character (all characters together, this character, each other character of the realm), metric (Gold, Experience, Time played, Gathered), period (7, 30, 90, 365 days, All).
+- A chart: one bar per day; for long periods one bar per week (more than 120 days) or per month (more than 730 days). Hovering a bar shows that day, week or month in detail.
+  - Gold: money gained while playing above the zero line, money spent below it, and the balance as a gold line with its own scale (labels on the right).
+  - Experience: stacked bars of kill, quest and other experience. The tooltip names level-ups.
+  - Time played: bars.
+  - Gathered: bars of the total quantity gathered; the tooltip lists the items.
+- A table under the chart, one row per bar, newest first: date, gained, spent, balance, experience, level, played, kills, quests, deaths, gathered.
+- A footer with the totals of the period: gained, spent, experience, levels and time played.
+
+## Decisions
+
+- Lifetime: the 400-day limit of step 1 is removed. A day record is a few hundred bytes, so a year of play of one character is well under a megabyte. Prune now drops only malformed keys.
+- Days without a record are gaps (no bar), never zeros drawn as a real day, and never filled in.
+- All characters: income, experience, time and counts are summed. The balance is the sum of each character's last known balance up to that day (a character not played that day keeps its balance); before any character has a known balance the balance is unknown.
+- Other income = gained minus the named sources, never below 0 (auction income is dated by the mail read).
+- The period ends today. "All" starts at the first recorded day of the chosen characters.
+- Only the current realm, like the other character choices.
+- The "this session" numbers of the step-1 design are dropped: today's row is the same information.
+
+## Approaches
+
+1. A data module `Trends.lua` (pure functions: days to buckets, all-character sums) and a view `TrendsView.lua` that draws textures (chosen). The data part is fully testable without frames; the view reuses Nav.Frame, Nav.Dropdown, Nav.Scrollbar and the column style of the list windows.
+2. A ListWindow view with a chart above it. ListWindow places its rows at fixed heights for 16 rows and has no room for a chart; changing it touches every list tab. Rejected.
+3. A chart inside the Economy tab. The tab strip is full and the owner chose a separate window. Rejected.
+
+---
+
+# Trends Window Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
+
+**Goal:** Show the daily records as a chart and a table in a separate Trends window.
+
+**Architecture:** `TitanGatheredForever/Trends.lua` (`ns.Trends`) turns `ns.db.daily` into buckets. `TitanGatheredForever/TrendsView.lua` (`ns.TrendsView`) draws them. Both load after Daily.lua in the core .toc.
+
+**Spec:** the step-2 design above.
+
+## Global Constraints
+
+- Lua 5.1, interface 16001; tests run under LuaJIT through `python3 tools/check.py`.
+- Text style: labels gold (Style.Label), data white (Style.Value), dates green (Style.Date), money through ns.Economy.Coin.
+- Unknown stays unknown: a missing value shows as n/a or a gap, never as 0 drawn as a real measurement.
+- No AI attribution in commits or PRs; no em dashes, no emoji. Patch version bump at the end.
+
+## Review Focus
+
+1. Daylight saving days: stepping by 86400 seconds from local noon must not skip or repeat a day key.
+2. All characters with one character never played in the period: its balance still counts from its last known day before the period.
+3. A period with no record at all: the chart says so, the table is empty, nothing errors.
+4. A character choice that no longer exists after a realm change: falls back to this character.
+5. Bars wider than the chart or less than 1 px wide with 120 buckets.
+
+### Task 1: Trends data
+
+**Files:** Create `TitanGatheredForever/Trends.lua`, `tests/trends.lua`; modify `TitanGatheredForever/Daily.lua` (Prune keeps every well-formed day), `tests/daily.lua` (prune test), `.toc`, `tools/check.py`.
+
+**Interfaces (produces):**
+- `Trends.Buckets(store, realm, character, period, now)` -> `{ unit = 'day'|'week'|'month', list = { bucket, ... } }`, oldest first. `character` false = all; `period` 7, 30, 90, 365 or 'all'.
+- bucket: `{ from, to (day keys), at (noon of the first day), recorded (bool), gained, spent, offline, balance, income = { loot, quest, vendor, auction, other }, repair, xp = { kill, quest, other }, experience, levelFirst, levelLast, played, kills, quests, deaths, items = { [itemID] = n }, gathered }`. Absent fields are nil.
+- `Trends.Totals(list)` -> `{ gained, spent, experience, levels, played }`.
+
+Tests (tests/trends.lua): day buckets with gaps; week buckets above 120 days; month above 730; all-character sums; carried balance of a character not played in the period; other income clamped at 0; 'all' starts at the first record; daylight saving crossing keeps 7 distinct keys; empty store gives recorded = false everywhere.
+
+### Task 2: Trends window
+
+**Files:** Create `TitanGatheredForever/TrendsView.lua`, `tests/trends_view.lua`; modify `.toc`, `Titan.lua` (History and sources > Trends), `OptionsPanel.lua` (Trends button), `Core.lua` (`/tgf trends`, help text), `tools/check.py`.
+
+**Interfaces (produces):** `TrendsView.Show()`, `TrendsView.Toggle()`, `TrendsView.Refresh()`; settings `trends = { character, metric, period }` in ns.settings.
+
+Tests (tests/trends_view.lua, frame stub as in tests/auction_history.lua): the window opens with three combo boxes; Gold draws one bar per recorded day and a balance line; gaps draw no bar; switching metric to Experience draws stacked segments; the table shows newest first with coin text; the tooltip of a bar names the date and the sources; empty data shows the empty message.
+
+### Task 3: Version, docs, install
+
+Version 0.6.121 through tools/generate_catalog.py (and the Discovery manifest), release notes, README, progress file; install locally and compare.
