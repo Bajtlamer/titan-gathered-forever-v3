@@ -2,6 +2,13 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.122
+
+### Added
+
+- **Instances module, 0.6.122.** A new optional module, Titan Gathered Forever: Instances (folder TitanGatheredForever_Instances). It records every dungeon and raid run from entering to leaving (coming back within 30 minutes, after a corpse run or a disconnect, continues the run): the bosses killed with the time into the run, wipes, deaths, the group size, experience, money gained and spent inside, your loot, the items offered for a roll and the rolls you won (need or greed and the number). The Instances window (History and sources > Instances, the Options panel or /tgf instances) lists the runs, newest first, with filters for character and instance and a tooltip with the details. Boss totals come from the client's own boss list (DungeonEncounter of WoW Forever 1.60.1), split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses; a total stays marked until a full clear confirms it, and a boss the list does not know is kept and marked.
+- **Dungeon and raid entrance pins, 0.6.122.** Pins at the entrances on the world map (Classic instances from the Classic database, Forever's own instances once you have entered them). Hover: the bosses or wings, how often the instance was run (all characters and this one), the last run, the fastest full clear and the loot. Options > Map pins > Show dungeon and raid entrances.
+
 ## Source 0.6.121
 
 ### Added

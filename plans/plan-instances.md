@@ -1,6 +1,6 @@
 # Instances module
 
-Status: design approved by the owner on 2026-12-12. Ships in one release together with the daily recorder and the Trends window (plans/plan-daily-trends.md), only after both windows are done and tested live.
+Status: design approved by the owner on 2026-12-12. Implemented in 0.6.122 (branch feature/instances); live check pending. Ships in one release together with the daily recorder and the Trends window (plans/plan-daily-trends.md), only after both windows are done and tested live.
 
 ## Intent
 

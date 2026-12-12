@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Titan Gathered Forever: Instances
 ## Notes: Optional instance module for Titan Gathered Forever: every dungeon and raid run with its bosses, time, loot and rolls, the Instances window and the entrance pins on the world map.
-## Version: 0.6.121
+## Version: 0.6.122
 ## IconTexture: Interface\AddOns\TitanGatheredForever_Instances\Artwork\AddonIcon
 ## Dependencies: TitanGatheredForever
 ## Category: Professions
