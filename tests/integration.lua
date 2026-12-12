@@ -154,7 +154,7 @@ local function fixture(interface, saved, noBroker, noModules, noAuction)
     local ns = {}
     for _, path in ipairs({ 'Localization/enUS.lua', 'Style.lua', 'Data/Metadata.lua', 'Data/NpcSeed.lua', 'Catalog.lua',
                             'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
-                            'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'RankHint.lua', 'SellMarks.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
+                            'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'RankHint.lua', 'SellMarks.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'Daily.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
         if not (_G.TGF_TEST_SKIP and _G.TGF_TEST_SKIP[path]) then
             assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
         end

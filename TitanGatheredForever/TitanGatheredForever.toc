@@ -54,6 +54,7 @@ ProfessionStats.lua
 Movable.lua
 LegacyFolders.lua
 Economy.lua
+Daily.lua
 LootIncome.lua
 VendorSales.lua
 QuestIncome.lua
