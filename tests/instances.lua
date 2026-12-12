@@ -54,6 +54,7 @@ do
     I.Handle('PLAYER_ENTERING_WORLD')                     -- login outside: nothing
     eq(#runs(), 0, 'no run outside')
     money = 5100; I.Handle('PLAYER_MONEY')                -- money outside an instance is not a run's
+    I.Handle('PARTY_KILL', 'Player-1', 'Creature-0-1-2-3-299-1')   -- nor a kill outside
     I.Handle('PLAYER_LEAVING_WORLD')
     at('Stormwind Stockade', 'party', 34)
     clock = clock + 30
@@ -84,6 +85,8 @@ do
     eq(run.offered, 2); eq(#run.wins, 1); eq(run.wins[1].itemID, 1234); eq(run.wins[1].kind, 1); eq(run.wins[1].roll, 87)
     eq(run.items[1234], nil, 'a roll win counts once, by its loot message')
     I.Handle('PLAYER_DEAD'); eq(run.deaths, 1)
+    I.Handle('PARTY_KILL', 'secret', 'secret'); I.Handle('PARTY_KILL', 'Player-1', 'Creature-0-1-2-3-1717-1')
+    eq(run.kills, 2, 'every kill inside, hidden or not')
     I.Handle('ENCOUNTER_END', 9999, 'Unknown Boss', 1, 5, 1)
     eq(run.bosses[2].unknown, true, 'a boss not in the table is marked')
     -- a loading screen inside the same instance keeps the run

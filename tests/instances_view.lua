@@ -31,7 +31,7 @@ local View = ns.InstancesView
 local start = os.time({ year = 2026, month = 12, day = 12, hour = 18 })
 ns.db = { characters = { ['Player-B'] = { economyName = 'Alt' } }, instances = { cleared = { ['34:'] = true }, runs = {
     { realm = 'Forever', character = 'Player-A', map = 34, name = 'Stormwind Stockade', kind = 'party', difficulty = 1,
-      size = 5, startAt = start, endAt = start + 1300, inside = 1260, wipes = 1, deaths = 2, xp = 4200, gained = 2350,
+      size = 5, startAt = start, endAt = start + 1300, inside = 1260, wipes = 1, deaths = 2, kills = 41, xp = 4200, gained = 2350,
       spent = 120, offered = 14, items = { [2589] = 6, [1234] = 1 },
       wins = { { itemID = 1234, quantity = 1, kind = 1, roll = 87 } },
       bosses = { { id = 2756, name = 'Targorr the Dread', at = start + 120 }, { id = 2757, name = 'Kam Deepfury', at = start + 400 },
@@ -51,14 +51,15 @@ View.character, View.map = false, false
 local rows = created.rows({})
 eq(#rows, 3, 'runs of this realm')
 
--- cells: date, instance (with the wing), size, time, bosses, wipes, deaths, experience, gold, items, rolls won
+-- cells: date, instance (with the wing), size, time, bosses, kills, wipes, deaths, experience, gold, items, rolls won
 local stockade = rows[1].run.map == 34 and rows[1] or rows[2]
 for _, row in ipairs(rows) do if row.run.map == 34 then stockade = row end end
 local cells = created.cells(stockade)
 eq(#cells, #created.columns, 'one cell per column')
 has(cells[2], 'Stormwind Stockade'); has(cells[3], '5'); has(cells[4], '21m')
 has(cells[5], '5/5', 'cleared'); has(cells[5], ns.Style.green, 'a clear is green')
-has(cells[9], '2350c', 'gold'); has(cells[10], '7', 'items'); has(cells[11], '1', 'rolls won')
+has(cells[6], '41', 'kills')
+has(cells[10], '2350c', 'gold'); has(cells[11], '7', 'items'); has(cells[12], '1', 'rolls won')
 local monastery
 for _, row in ipairs(rows) do if row.run.map == 189 then monastery = row end end
 has(created.cells(monastery)[2], 'Graveyard', 'the wing'); has(created.cells(monastery)[5], '1/2*', 'unconfirmed total')
@@ -92,6 +93,7 @@ created.tooltip(tip, stockade)
 local text = table.concat(tip.lines, '\n')
 has(text, 'Kam Deepfury'); has(text, '6m 40s', 'kill time into the run'); has(text, 'Item 2589'); has(text, 'Need')
 has(text, '87'); has(text, '14', 'items offered'); has(text, '120c', 'spent')
+has(text, 'Kills'); has(text, '41', 'kills')
 tip.lines = {}
 created.tooltip(tip, thanes)
 has(table.concat(tip.lines, '\n'), 'not in the boss list')

@@ -2,6 +2,21 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.130
+
+- **Instances branch with the 0.6.129 kill fixes, 0.6.130.** The hidden kills inside instances and their names (Source 0.6.129 below) merged into the Instances candidate, and a run now counts its kills: the Instances window has a Kills column and the run tooltip lists the kills.
+
+## Source 0.6.129
+
+### Fixed
+
+- **Kills inside instances count, 0.6.129.** Inside a dungeon the game hides who killed which creature, so those kills were only counted as hidden in the Kills window and were missing from the day's kills. Every such kill now counts in the day, and the experience it gives counts as kill experience instead of other.
+- **Hidden kills get a name, 0.6.129.** The experience message ("Hamhock dies, you gain 120 experience.") names the hidden kill it follows. When exactly one known creature has that name, the kill goes to that creature in the Kills window; otherwise it is listed by the name alone, without a creature ID. A kill without experience (a grey creature) stays unnamed. The Kills window shows these kills in the Group kills column and as "Killer hidden by the game" in the tooltip, since the game hides the killer too.
+
+### Added
+
+- **A live check of creature identities inside instances, 0.6.129.** The saved data counts how many creatures seen inside instances had a readable identity and how many a hidden one (kills, instanceUnits), to tell how often a hidden kill can be matched to a creature ID.
+
 ## Source 0.6.128
 
 - **Instances branch with the 0.6.127 daily record fixes, 0.6.128.** The group coin share as loot income, the group kills and the looted items of the daily record (Source 0.6.127 below) merged into the Instances candidate.

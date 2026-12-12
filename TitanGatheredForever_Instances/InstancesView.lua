@@ -61,7 +61,7 @@ function View.Cells(row)
         Style.Value(name(row)) .. (row.total.wing and Style.Label(' (' .. row.total.wing .. ')') or ''),
         number(run.size),
         type(run.inside) == 'number' and Style.Value(List.Duration(run.inside)) or List.Unknown(),
-        bosses(row), number(run.wipes), number(run.deaths), number(run.xp),
+        bosses(row), number(run.kills), number(run.wipes), number(run.deaths), number(run.xp),
         run.gained and money(run.gained) or '', number(itemCount(run)), number(type(run.wins) == 'table' and #run.wins or 0),
     }
 end
@@ -72,6 +72,7 @@ local SORT = {
     function(row) return row.run.size or 0 end,
     function(row) return row.run.inside or 0 end,
     function(row) return row.total.killed end,
+    function(row) return row.run.kills or 0 end,
     function(row) return row.run.wipes or 0 end,
     function(row) return row.run.deaths or 0 end,
     function(row) return row.run.xp or 0 end,
@@ -102,6 +103,7 @@ function View.Tooltip(tip, row)
     if total.total and not ns.Instances.Confirmed(run.map, total.wing) then
         tip:AddLine(Style.Label('* The total comes from the client\'s boss list and is not yet confirmed by a full clear.'))
     end
+    if run.kills then line(tip, 'Kills', Style.Value(run.kills)) end
     if run.wipes then line(tip, 'Wipes', Style.Value(run.wipes)) end
     if run.deaths then line(tip, 'Deaths', Style.Value(run.deaths)) end
     if run.xp then line(tip, 'Experience', Style.Value(run.xp)) end
@@ -172,11 +174,12 @@ View.view = List.Create({
     standalone = true, filters = { characterFilter, instanceFilter },
     note = 'Every dungeon and raid run since version 0.6.122, from entering to leaving (back within 30 minutes is the same '
         .. 'run). Bosses: killed of the total from the client\'s boss list; a total with * is not yet confirmed by a full '
-        .. 'clear, and optional (summoned or rare) bosses are not counted. Hover a run for bosses, loot and rolls.',
-    columns = { { 'Date', 0, 115, 'number' }, { 'Instance', 120, 190, 'text' }, { 'Size', 315, 40, 'number' },
-        { 'Time', 360, 65, 'number' }, { 'Bosses', 430, 60, 'number' }, { 'Wipes', 495, 45, 'number' },
-        { 'Deaths', 545, 50, 'number' }, { 'Experience', 600, 75, 'number' }, { 'Gold', 680, 110, 'number' },
-        { 'Items', 795, 50, 'number' }, { 'Won', 850, 50, 'number' } },
+        .. 'clear, and optional (summoned or rare) bosses are not counted. Kills are those of the whole group since 0.6.130. '
+        .. 'Hover a run for bosses, loot and rolls.',
+    columns = { { 'Date', 0, 110, 'number' }, { 'Instance', 115, 180, 'text' }, { 'Size', 300, 35, 'number' },
+        { 'Time', 340, 60, 'number' }, { 'Bosses', 405, 55, 'number' }, { 'Kills', 465, 45, 'number' },
+        { 'Wipes', 515, 45, 'number' }, { 'Deaths', 565, 50, 'number' }, { 'Experience', 620, 70, 'number' },
+        { 'Gold', 695, 105, 'number' }, { 'Items', 805, 45, 'number' }, { 'Won', 855, 50, 'number' } },
     sortKey = 'instanceRuns', default = { column = 1, descending = true },
     rows = View.Rows, cells = View.Cells, sortValue = View.SortValue, tie = View.Tie,
     search = function(row)

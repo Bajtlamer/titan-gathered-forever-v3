@@ -6,7 +6,7 @@ local ns = TitanGatheredForever or select(2, ...)
 --   instances = { runs = { run, ... }, current = { ['realm/character'] = index }, entrances = { [map] = spot },
 --                 cleared = { ['map:wing'] = true } }
 --   run = { realm, character, map, name, kind ('party' or 'raid'), difficulty, size, startAt, endAt, inside (seconds),
---           enteredAt (while inside), lastAt, bosses = { { id, name, at, unknown } }, wipes, deaths, xp, gained, spent,
+--           enteredAt (while inside), lastAt, bosses = { { id, name, at, unknown } }, kills, wipes, deaths, xp, gained, spent,
 --           items = { [itemID] = quantity }, offered, wins = { { itemID, quantity, kind (1 need, 2 greed), roll } } }
 -- Only what was seen is stored: a missing field is zero events or unknown. A boss the seed does not list is kept and
 -- marked unknown, so a live run corrects the table; a total is confirmed once a run has killed every boss it counts.
@@ -301,6 +301,12 @@ function handlers.ENCOUNTER_END(id, name, _, _, success)
         unknown = not listed or nil }
     local total = Instances.Total(run)
     if total.cleared then store().cleared[clearKey(run.map, total.wing)] = true end
+end
+
+-- Every kill inside, hidden identities too: the count of the run (Kills.lua names them).
+function handlers.PARTY_KILL()
+    local run = inside()
+    if run then add(run, 'kills', 1); run.lastAt = now() end
 end
 
 function handlers.PLAYER_DEAD()
