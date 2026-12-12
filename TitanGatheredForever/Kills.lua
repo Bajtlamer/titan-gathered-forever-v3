@@ -195,7 +195,11 @@ function Kills.PartyKill(attackerGUID, targetGUID)
     if isMine(attackerGUID) then
         entry.kills = entry.kills + 1
         if ns.Journal then ns.Journal.Count('kills') end
-    else entry.group = entry.group + 1 end
+    else
+        entry.group = entry.group + 1
+        -- The day counts the kills of the whole group; the levels journal keeps the own ones.
+        if ns.Daily then ns.Daily.Count('kills') end
+    end
     local at = time()
     entry.firstAt = integer(entry.firstAt) and entry.firstAt or at
     entry.lastAt = at

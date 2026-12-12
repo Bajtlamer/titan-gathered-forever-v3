@@ -155,4 +155,30 @@ do
     eq(day.levelFirst, 20, 'levelFirst kept'); eq(day.levelLast, 21, 'levelLast')
 end
 
+-- loot_messages: every item the player loots (corpses, gathering, won rolls) and the group's share of the coin
+do
+    clock = NOON
+    _G.LOOT_ITEM_SELF = 'You receive loot: %s.'
+    _G.LOOT_ITEM_SELF_MULTIPLE = 'You receive loot: %sx%d.'
+    _G.LOOT_ITEM_PUSHED_SELF = 'You receive item: %s.'
+    _G.LOOT_MONEY_SPLIT = 'Your share of the loot is %s.'
+    _G.LOOT_MONEY_SPLIT_GUILD = 'Your share of the loot is %s. (%s deposited to guild bank)'
+    _G.YOU_LOOT_MONEY = 'You loot %s'
+    _G.GOLD_AMOUNT, _G.SILVER_AMOUNT, _G.COPPER_AMOUNT = '%d Gold', '%d Silver', '%d Copper'
+    local Daily = fresh()
+    local cloth = '|cffffffff|Hitem:2589::::::::28:::::::|h[Linen Cloth]|h|r'
+    Daily.LootMessage('You receive loot: ' .. cloth .. 'x3.')
+    Daily.LootMessage('You receive loot: |cff1eff00|Hitem:10400::::::::28:::::::|h[Blackened Defias Leggings]|h|r.')
+    Daily.LootMessage('You receive item: |cffffffff|Hitem:159::::::::28:::::::|h[Refreshing Spring Water]|h|r.')
+    Daily.LootMessage('Someone receives loot: ' .. cloth .. '.')
+    Daily.LootMessage('secret')
+    local day = today()
+    eq(day.items[2589], 3, 'stack'); eq(day.items[10400], 1, 'single item'); eq(day.items[159], nil, 'bought or rewarded')
+    Daily.MoneyMessage('Your share of the loot is 1 Gold, 2 Silver, 5 Copper.')
+    Daily.MoneyMessage('Your share of the loot is 46 Copper. (2 Copper deposited to guild bank)')
+    Daily.MoneyMessage('You loot 30 Copper')
+    Daily.MoneyMessage('secret')
+    eq(today().income.loot, 10205 + 46, 'the group share only; a solo pickup is counted by LootIncome')
+end
+
 print('daily: all checks passed')

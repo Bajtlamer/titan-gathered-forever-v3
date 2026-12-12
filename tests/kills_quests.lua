@@ -151,6 +151,19 @@ test('quests record acceptance, experience, money, zone and the time taken', fun
     eq(select(1, ns.QuestIncome.Total(ns.db.questIncome, 'Realm')), 250)
 end)
 
+test('the daily record counts the group kills too, the levels journal only the own ones', function()
+    local ns = newNs()
+    local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
+    ns.Journal.Start()
+    ns.Kills.PartyKill('Player-1-AAA', creature(299, 'a'))
+    ns.Kills.PartyKill('Player-1-BBB', creature(299, 'b'))
+    ns.Kills.PartyKill('Player-1-BBB', creature(299, 'b'))           -- the same death once
+    local kills = 0
+    for _, call in ipairs(spy.Calls('Count')) do if call[2] == 'kills' then kills = kills + 1 end end
+    eq(kills, 2)
+    eq(own(ns, 299).kills, 1); eq(own(ns, 299).group, 1)
+end)
+
 test('quest money goes to the daily record, a turn-in without money does not', function()
     local ns = newNs()
     local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy

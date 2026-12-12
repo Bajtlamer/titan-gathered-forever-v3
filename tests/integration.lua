@@ -246,9 +246,18 @@ test('quest turn-ins on an empty realm key record the reward and exclude it from
     _G.C_MerchantFrame = { GetBuybackItemID = function() return 2589 end }
     s:Start()
     assert(ns.eventFrame.events.QUEST_TURNED_IN)
-    for _, event in ipairs({ 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'PARTY_KILL', 'PLAYER_XP_UPDATE', 'NAME_PLATE_UNIT_ADDED' }) do
+    for _, event in ipairs({ 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'PARTY_KILL', 'PLAYER_XP_UPDATE', 'NAME_PLATE_UNIT_ADDED',
+        'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY' }) do
         assert(ns.eventFrame.events[event], event)
     end
+    local daily = ns.Daily
+    local heard = {}
+    ns.Daily = setmetatable({ LootMessage = function(text) heard[#heard + 1] = 'loot ' .. text end,
+        MoneyMessage = function(text) heard[#heard + 1] = 'money ' .. text end }, { __index = daily })
+    s:Event('CHAT_MSG_LOOT', 'You receive loot: x.')
+    s:Event('CHAT_MSG_MONEY', 'Your share of the loot is 5 Copper.')
+    eq(heard[1], 'loot You receive loot: x.'); eq(heard[2], 'money Your share of the loot is 5 Copper.')
+    ns.Daily = daily
     s:Event('MERCHANT_SHOW')
     count, balance = 1, 125
     s:Event('MERCHANT_UPDATE')
@@ -1470,8 +1479,8 @@ test('mining marker selection preserves known scarce resources and ordinary mate
     record('known-scarce','Mining',249391,.3);eq(ns.gathering:List(1)[1].itemID,249391)
     record('ordinary-stone','Loot',2835,.8);eq(#ns.gathering:List(1),2)
     eq(ns.history:Total(UnitGUID('player'),2835),4)
-    -- The daily record counts gathered items only: the two Mining records, not the corpse loot.
-    local items=spy.Calls('Items');eq(#items,2);eq(items[1][2][2835],2);eq(items[2][2][249391],2)
+    -- The daily record takes its items from the loot messages (Daily.LootMessage), not from the gathering records.
+    eq(#spy.Calls('Items'),0)
 end)
 
 test('single inventory source suppresses totals and panel counts have no spaced slashes',function()

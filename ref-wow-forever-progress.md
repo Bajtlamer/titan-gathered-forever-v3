@@ -4,6 +4,10 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.128 (2026-12-12, branch feature/instances): 0.6.126 plus the 0.6.127 daily record fixes, installed locally.
+
+Source 0.6.127 (2026-12-12): daily records fixed after the first dungeon run: the coin share of a group counts as loot income (Daily.MoneyMessage), kills of the group count in the day (Kills.PartyKill), and the day's items come from the loot messages (Daily.LootMessage) instead of the gathering records; Trends labels them Looted. Automated checks pass; live check pending.
+
 Source 0.6.126 (2026-12-12, branch feature/instances): 0.6.124 plus the 0.6.125 fixes (PR #58), installed locally.
 
 Source 0.6.124 (2026-12-12, branch feature/instances): 0.6.122 plus the 0.6.123 Gear upgrades fix (PR #58), installed locally for the live checks.
