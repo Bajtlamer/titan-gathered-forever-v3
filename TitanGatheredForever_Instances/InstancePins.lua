@@ -3,7 +3,8 @@ local ns = TitanGatheredForever or select(2, ...)
 -- Pins at dungeon and raid entrances on the world map, joined to the trainer and vendor pins (NpcSources.List). A
 -- Classic instance has its entrance in the seed (the ghost entrance of the Classic database, placed through the same
 -- world-to-map conversion as the trainers); an instance of Forever's own gets a pin only after the player has entered
--- it (Instances.lua learns the spot outside). Hover: the bosses, the runs, the last run, the fastest clear, the loot.
+-- it (Instances.lua learns the spot outside). Hover: the bosses, the runs, the last run, the fastest clear, the blue
+-- and better loot, and whether the entrance was visited.
 -- Options > Show dungeon and raid entrances (mapInstances) hides them; recording goes on.
 local Pins = {}
 ns.InstancePins = Pins
@@ -64,6 +65,13 @@ function Pins.List(mapID)
     return result
 end
 
+local RARE = 3
+local function rare(itemID)
+    if not (C_Item and C_Item.GetItemInfo) then return false end
+    local ok, _, _, quality = pcall(C_Item.GetItemInfo, itemID)
+    return ok and ns.IsPublic(quality) and type(quality) == 'number' and quality >= RARE
+end
+
 function Pins.FillTooltip(tip, node)
     local Style, List = ns.Style, ns.ListWindow
     local small = Style.Small or function() end
@@ -100,17 +108,22 @@ function Pins.FillTooltip(tip, node)
             line('Fastest full clear', Style.Value(List.Duration(summary.fastest.inside))
                 .. Style.Label(' on ') .. Style.Date(date('%Y-%m-%d', summary.fastest.startAt or 0)))
         end
+        -- Only blue and better items (mostly boss loot): cloth and grey or green drops would crowd them out. An item
+        -- whose quality the client has not loaded yet is left out rather than guessed.
         local items = {}
-        for itemID, quantity in pairs(summary.items) do items[#items + 1] = { itemID, quantity } end
+        for itemID, quantity in pairs(summary.items) do
+            if rare(itemID) then items[#items + 1] = { itemID, quantity } end
+        end
         table.sort(items, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
-        if #items > 0 then tip:AddLine(Style.Label('Loot here')) end
+        if #items > 0 then tip:AddLine(Style.Label('Rare loot here')) end
         for index = 1, math.min(6, #items) do
             tip:AddDoubleLine('   ' .. Style.ItemLabel(items[index][1]), Style.Value(items[index][2])); small(tip)
         end
         if #items > 6 then tip:AddLine(Style.Label('   and ') .. Style.Value(#items - 6) .. Style.Label(' more')) end
     end
+    -- Visited: a run here, or an entrance learned on the way in. A seeded entrance nobody entered is still unconfirmed.
     if Style.Note then
-        Style.Note(tip, Style.Label(seed.e and 'Entrance from the Classic database.'
-            or 'Entrance learned when you entered the instance.'))
+        local visited = summary.runs > 0 or not seed.e
+        Style.Note(tip, Style.Label(visited and 'Visited, the entrance is confirmed.' or 'Not visited yet.'))
     end
 end

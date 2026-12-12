@@ -2,6 +2,12 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.133
+
+### Changed
+
+- **Entrance pin tooltip: blue loot and the visit, 0.6.133.** The loot list of a dungeon or raid pin shows only blue and better items, mostly boss loot; cloth and grey or green drops crowded them out (an item whose quality the client has not loaded yet is left out). The note about where the entrance comes from (the Classic database) is replaced by whether it was visited: "Visited, the entrance is confirmed." after a run there, "Not visited yet." before.
+
 ## Source 0.6.132
 
 - **Instances branch with the 0.6.131 experience fix, 0.6.132.** The group and rested bonus as kill experience (Source 0.6.131 below) merged into the Instances candidate, and a run keeps its group and rested bonus: the run tooltip shows them under the experience.

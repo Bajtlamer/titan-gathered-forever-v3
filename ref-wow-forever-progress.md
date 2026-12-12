@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.133 (2026-12-12, branch feature/instances): the entrance pin tooltip lists only blue and better loot (quality 3 and up from C_Item.GetItemInfo) and says whether the entrance was visited instead of naming the Classic database as its source; owner feedback after the first runs. Installed locally.
+
 Source 0.6.132 (2026-12-12, branch feature/instances): 0.6.130 plus the 0.6.131 experience fix; a run keeps its group and rested bonus (run.groupBonus, run.restedBonus from CHAT_MSG_COMBAT_XP_GAIN through Kills.ParseExperience). Installed locally.
 
 Source 0.6.131 (2026-12-12): the second Stockade run (22:58, 75 kills, all named) showed the run's 4604 experience as 3639 kill and 965 other; the 75 experience messages add up to exactly 3639, so the base and the group bonus reach the bar as two gains and the bonus found no kill waiting. A gain within 1.5 s after a kill is now kill experience (Kills.Gained, lastKill), gains before the kill are kept as a list, and Kills.ParseExperience reads the group and rested bonus (COMBATLOG_XPGAIN_* formats) into the day (xpBonus) and the named kill. The unit identity probe was removed: 0 readable of 1413 inside the Stockade. Automated checks pass; live check pending.

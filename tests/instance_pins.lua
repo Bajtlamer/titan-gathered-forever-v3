@@ -8,7 +8,8 @@ local function has(text, part, what) assert(tostring(text):find(part, 1, true), 
 _G.time = function() return os.time({ year = 2026, month = 12, day = 12, hour = 20 }) end
 _G.date = os.date
 _G.GetRealmName = function() return 'Forever' end
-_G.C_Item = { GetItemInfo = function(id) return 'Item ' .. id, nil, 2 end }
+local QUALITY = { [2589] = 1, [9818] = 3, [4299] = 2, [7777] = 4 }
+_G.C_Item = { GetItemInfo = function(id) return 'Item ' .. id, nil, QUALITY[id] end }
 _G.ITEM_QUALITY_COLORS = {}
 _G.CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
 _G.C_Map = { GetMapRectOnMap = function(child, parent)
@@ -38,7 +39,7 @@ local Pins = ns.InstancePins
 local start = os.time({ year = 2026, month = 12, day = 12, hour = 18 })
 ns.db = { instances = { cleared = {}, entrances = { [3065] = { mapID = 1426, x = 0.31, y = 0.42, seen = 1 } }, runs = {
     { realm = 'Forever', character = 'Player-A', map = 34, name = 'Stormwind Stockade', difficulty = 1, startAt = start,
-      inside = 1260, items = { [2589] = 3 },
+      inside = 1260, items = { [2589] = 3, [9818] = 1, [4299] = 1, [7777] = 1, [5555] = 1 },
       bosses = { { id = 2756 }, { id = 2757 }, { id = 2758 }, { id = 2759 }, { id = 2760 } } },
     { realm = 'Forever', character = 'Player-B', map = 34, name = 'Stormwind Stockade', difficulty = 1, startAt = start - 86400,
       inside = 2000, bosses = { { id = 2756 } } },
@@ -83,11 +84,22 @@ Pins.FillTooltip(tip, Pins.List(1453)[1])
 local text = table.concat(tip.lines, '\n')
 has(text, 'Stormwind Stockade'); has(text, 'Dungeon'); has(text, '5', 'bosses')
 has(text, 'Runs'); has(text, '2', 'all runs'); has(text, 'this character'); has(text, '21m', 'fastest clear')
-has(text, 'Item 2589'); has(text, os.date('%Y-%m-%d', start), 'the last run')
+has(text, 'Item 9818', 'a blue item'); has(text, 'Item 7777', 'an epic item')
+assert(not text:find('Item 2589', 1, true), 'no common cloth'); assert(not text:find('Item 4299', 1, true), 'no green item')
+assert(not text:find('Item 5555', 1, true), 'an item whose quality is not known yet is left out')
+has(text, os.date('%Y-%m-%d', start), 'the last run')
+has(text, 'Visited', 'a seeded entrance confirmed by a run')
+assert(not text:find('Classic', 1, true), 'no word about the Classic database')
 tip.lines = {}
 Pins.FillTooltip(tip, thanes)
 text = table.concat(tip.lines, '\n')
-has(text, 'The Hall of Thanes'); has(text, 'No run yet'); has(text, 'learned', 'where the pin comes from')
+has(text, 'The Hall of Thanes'); has(text, 'No run yet'); has(text, 'Visited', 'a learned entrance was entered')
+
+-- a seeded entrance nobody entered yet
+tip.lines = {}
+Pins.FillTooltip(tip, { kind = 'Dungeon', map = 36 })
+text = table.concat(tip.lines, '\n')
+has(text, 'Not visited yet')
 
 -- a wing instance lists its wings
 tip.lines = {}
