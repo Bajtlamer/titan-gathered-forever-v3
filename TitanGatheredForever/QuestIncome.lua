@@ -71,6 +71,7 @@ function Quest.TurnedIn(questID, copper, xp)
     if not entry then return end
     local at = time()
     entry.copper, entry.turnIns, entry.lastAt = entry.copper + copper, entry.turnIns + 1, at
+    if copper > 0 and ns.Daily then ns.Daily.Income('quest', copper) end
     entry.firstAt = integer(entry.firstAt) and entry.firstAt or at
     if publicInteger(xp) then
         entry.xp = (integer(entry.xp) and entry.xp or 0) + xp

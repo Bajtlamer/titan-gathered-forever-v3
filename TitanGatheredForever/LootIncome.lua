@@ -134,6 +134,7 @@ local function complete(session)
         records[session.character] = entry
     end
     entry.copper, entry.pickups, entry.lastAt = entry.copper + delta, entry.pickups + 1, time()
+    if ns.Daily then ns.Daily.Income('loot', delta) end
     if ns.EconomyView then ns.EconomyView.Refresh() end
 end
 

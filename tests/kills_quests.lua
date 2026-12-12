@@ -151,6 +151,14 @@ test('quests record acceptance, experience, money, zone and the time taken', fun
     eq(select(1, ns.QuestIncome.Total(ns.db.questIncome, 'Realm')), 250)
 end)
 
+test('quest money goes to the daily record, a turn-in without money does not', function()
+    local ns = newNs()
+    local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
+    ns.QuestIncome.TurnedIn(7, 250, 450)
+    ns.QuestIncome.TurnedIn(9, 0, 100)
+    eq(spy.Sum('Income', 'quest'), 250); eq(#spy.Calls('Income'), 1)
+end)
+
 test('a quest that leaves the log without a turn-in was abandoned; a turn-in right after the removal is not', function()
     local ns = newNs()
     ns.QuestIncome.Accepted(8)

@@ -2,6 +2,22 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.121
+
+### Added
+
+- **Trends window, 0.6.121.** A separate window (History and sources > Trends, the Trends button in the Options panel, or /tgf trends) draws the daily records as a chart and a table. Choose the character (all characters together, this character or another one of the realm), what to draw (gold, experience, time played or gathered materials) and the period (7, 30 or 90 days, a year, or the lifetime). Gold shows the money gained above the line, the money spent below it and the balance as a gold line; experience is split into kills, quests and other. Periods longer than 120 days have one bar per week, longer than two years one bar per month. Days without play are gaps. Hovering a bar shows that day in detail (income by source, repairs, level-ups, the gathered items), and the table under the chart lists the days, newest first, with the totals of the period below it.
+
+### Changed
+
+- **Daily records are kept for the lifetime trends, 0.6.121.** The 400-day limit of 0.6.120 is removed; only malformed records are cleaned up.
+
+## Source 0.6.120
+
+### Added
+
+- **Daily records for the trends, 0.6.120.** Every character now gets one record per day (the computer's date) in the saved data, the start of the planned Trends window: the gold balance at the start and end of the day, gold gained and spent while logged in, the change found at login since the last session (kept apart), the known sources of income (loot, quests, vendor sales, auction sales) and repairs, experience by source (kills, quests, other), the level, time played (split at midnight), kills, quests turned in, deaths and the gathered items. Days are kept for 400 days. Nothing is filled in for the days before the update, and there is no window yet.
+
 ## Release 0.6.119 (released 2026-12-12; notes in release-notes/ref-0.6.119.md)
 
 ### Changed

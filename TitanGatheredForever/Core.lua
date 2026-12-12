@@ -355,7 +355,7 @@ local function start()
         ns.Print('NPC world axes swapped: ' .. tostring(ns.settings.npcAxisSwap))
         ns.NpcNearest()
     end
-    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal.'
+    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends.'
     function ns.ShowStatus(toChat)
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
@@ -443,6 +443,7 @@ local function start()
         if command == 'history' or command == 'chances' or command == 'pvp' then ns.Reports.Show(command); return end
         if command == 'quests' and not ns.QuestsView then ns.Print('The Quests tab comes with the Quests module (TitanGatheredForever_Quests); enable it in the AddOns list.'); return end
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
+        if command == 'trends' then ns.TrendsView.Show(); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
             return
@@ -513,7 +514,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
             if event == 'MERCHANT_SHOW' then pcall(ns.SellMarks.MerchantShown)
             elseif event == 'MERCHANT_CLOSED' then pcall(ns.SellMarks.MerchantClosed) end
         end
-        if event == 'PLAYER_MONEY' then return end
+        if event == 'PLAYER_MONEY' then
+            if ns.Daily and GetMoney then pcall(ns.Daily.Money, GetMoney()) end
+            return
+        end
     end
     if event=='TRADE_SKILL_DATA_SOURCE_CHANGING'or event=='TRADE_SKILL_CLOSE'or event=='PLAYER_LEAVING_WORLD'then ns.Crafting.Select(nil)end
     if event=='CHAT_MSG_COMBAT_HONOR_GAIN'then
@@ -597,7 +601,9 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'PLAYER_ENTERING_WORLD' or event == 'PLAYER_LEAVING_WORLD' then
         ns.gathering:Cancel(); ns.observations:Cancel(true); ns.actions:Pause(); ns.production:Pause()
         ns.Kills.xp, ns.Kills.waiting, ns.Kills.gain = nil, {}, nil
-        if event == 'PLAYER_ENTERING_WORLD' then ns.Kills.ReadExperience(); ns.Journal.Start()
+        if event == 'PLAYER_ENTERING_WORLD' then
+            ns.Kills.ReadExperience(); ns.Journal.Start()
+            if ns.Daily and GetMoney then pcall(ns.Daily.Login, GetMoney()) end
         else ns.Journal.Stop() end
     end
     if event == 'BANKFRAME_OPENED' then

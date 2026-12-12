@@ -15,6 +15,7 @@ _G.GetBuybackItemInfo = function(i)
 end
 _G.C_MerchantFrame = { GetBuybackItemID = function(i) return rows[i].id end }
 _G.GetBuybackItemLink = function(i) return '|Hitem:' .. rows[i].id .. ':0|h[Vendor item]|h' end
+local spy = dofile('tests/daily_stub.lua')(); ns.Daily = spy
 assert(loadfile('TitanGatheredForever/VendorSales.lua'))('TitanGatheredForever', ns)
 local Vendor = ns.VendorSales
 Vendor.Initialize()
@@ -261,4 +262,9 @@ eq(total().repairs, 2)
 _G.GetRepairAllCost = nil
 fire('MERCHANT_CLOSED'); settle()
 
+-- The daily record gets the same sales and repairs as the totals of both realms of this test.
+local home, other = total('Forever'), total('Another realm')
+eq(spy.Sum('Income', 'vendor'), home.soldCopper + other.soldCopper)
+eq(spy.Sum('Spend', 'repair'), home.repairCopper + other.repairCopper)
+assert(home.soldCopper > 0 and home.repairCopper + other.repairCopper > 0)
 print('PASS verified merchant sales, buybacks and realm totals')
