@@ -51,6 +51,12 @@ class UploadMetadataTests(unittest.TestCase):
         self.assertNotIn('TitanGatheredForever_EquipAssistant', upload.PENDING)
 
 
+    def test_instances_has_its_project_and_requires_the_core(self):
+        self.assertEqual(upload.PROJECTS['TitanGatheredForever_Instances'], (1873433, 'titan-gathered-forever-instances'))
+        self.assertEqual(upload.display_name('TitanGatheredForever_Instances'), 'Titan Gathered Forever: Instances')
+        self.assertEqual(upload.relations('TitanGatheredForever_Instances'),
+                         {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'}]})
+
     def test_discovery_has_its_project_and_requires_the_core(self):
         self.assertEqual(upload.PROJECTS['TitanGatheredForever_Discovery'], (1823303, 'titan-gathered-discovery'))
         self.assertEqual(upload.relations('TitanGatheredForever_Discovery'),

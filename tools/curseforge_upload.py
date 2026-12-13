@@ -38,6 +38,8 @@ PROJECTS = {
     'TitanGatheredForever_FirstAid': (1811046, 'titan-gathered-forever-first-aid'),
     'TitanGatheredForever_Fishing': (1811051, 'titan-gathered-forever-fishing'),
     'TitanGatheredForever_Herbalism': (1811057, 'titan-gathered-forever-herbalism'),
+    # Created 2026-12-13; the slug follows the other modules (the public page could not be read to confirm it).
+    'TitanGatheredForever_Instances': (1873433, 'titan-gathered-forever-instances'),
     'TitanGatheredForever_Leatherworking': (1811063, 'titan-gathered-forever-leatherworking'),
     'TitanGatheredForever_Mining': (1811065, 'titan-gathered-forever-mining'),
     'TitanGatheredForever_Quests': (1842179, 'titan-gathered-forever-quests'),
