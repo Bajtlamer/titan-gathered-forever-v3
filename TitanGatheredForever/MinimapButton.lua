@@ -70,9 +70,10 @@ function Button.Modules()
 end
 
 -- The modules that are not professions get a game icon of their own: a coin for the auction house, a scroll for Quests,
--- a skull (the dungeon entrance pins use it too) for Instances, a spyglass for Discovery.
+-- a skull (the dungeon entrance pins use it too) for Instances, a plate chestpiece (as its own artwork) for Equip Assistant,
+-- a spyglass for Discovery.
 Button.MODULE_ICONS = { Auction = 'Interface\\Icons\\INV_Misc_Coin_01', Quests = 'Interface\\Icons\\INV_Scroll_03',
-    Instances = 'Interface\\Icons\\INV_Misc_Bone_HumanSkull_01',
+    Instances = 'Interface\\Icons\\INV_Misc_Bone_HumanSkull_01', EquipAssistant = 'Interface\\Icons\\INV_Chest_Plate01',
     Discovery = 'Interface\\Icons\\INV_Misc_Spyglass_02' }
 function Button.Icon(id)
     local Style = ns.Style
