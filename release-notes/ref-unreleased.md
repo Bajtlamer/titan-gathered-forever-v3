@@ -1,15 +1,15 @@
 # Unreleased development updates
 
-Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
-## Source 0.6.144 (release files)
+## Release 0.6.144 tooling (release files)
 
 ### Changed
 
 - **Release files in one place.** `tools/package.py` builds only the release folder `dist/releases/<version>/`: every ZIP, the download index, the checksums and now the changelogs (`CHANGELOG.md`, `CHANGELOG-<module>.md`). It no longer writes loose ZIPs into `dist/` or copies into `dist/modules/`; `--addon` builds one ZIP into the same folder, and the standalone Discovery builds go to `dist/releases/TitanGatheredForever_Discovery-<version>/`. The GitHub release attaches the downloads only. Unused build copies, never-released build folders, old archives and an empty work folder were removed; the two design notes of `docs/` moved to `plans/`.
 - **Instances changelog for CurseForge**: `release-notes/ref-0.6.144-TitanGatheredForever_Instances.md`.
 
-## Source 0.6.144
+## Release 0.6.144 (released 2026-12-14; notes in release-notes/ref-0.6.144.md; versions 0.6.120 to 0.6.143 below were internal steps)
 
 ### Fixed
 
