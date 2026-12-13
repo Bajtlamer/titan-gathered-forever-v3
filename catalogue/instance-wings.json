@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "note": "Wings and optional bosses of the Classic instances, by encounter ID of the client table DungeonEncounter. Optional bosses (rare, summoned or triggered) are listed but not counted in a total. A run whose kills span several wings counts against the whole instance.",
+  "sources": [
+    "https://warcraft.wiki.gg/wiki/Scarlet_Monastery_Graveyard",
+    "https://warcrafttavern.com/wow-classic/guides/scarlet-monastery-library",
+    "https://warcrafttavern.com/wow-classic/guides/scarlet-monastery-cathedral",
+    "https://warcraft.wiki.gg/wiki/Dire_Maul_East",
+    "https://warcraft.wiki.gg/wiki/Dire_Maul_West",
+    "https://warcraft.wiki.gg/wiki/Lord_Hel'nurath",
+    "https://warcraft.wiki.gg/wiki/Lower_Blackrock_Spire",
+    "https://warcraft.wiki.gg/wiki/Upper_Blackrock_Spire_(original)",
+    "https://warcraft.wiki.gg/wiki/Urok_Doomhowl",
+    "https://warcraft.wiki.gg/wiki/Lord_Valthalak",
+    "https://warcraft.wiki.gg/wiki/Stratholme_(Classic)",
+    "https://warcraft.wiki.gg/wiki/Maraudon_(original)"
+  ],
+  "unverified": "Kormok (Scholomance, brazier summon) and Miner Johnson (Deadmines, rare) are optional from general Classic knowledge; Gahz'rilla (Zul'Farrak) and Atal'alarion (Sunken Temple) are summoned. Live runs confirm or correct the totals.",
+  "instances": {
+    "189": {"wings": [["Graveyard", [444, 2779]], ["Library", [446, 447]], ["Armory", [448]], ["Cathedral", [449, 450]]]},
+    "429": {"wings": [["East", [2792, 343, 344, 345, 346]],
+                      ["West", [350, 347, 348, 349, 361, 2794, 2793]],
+                      ["North", [362, 363, 364, 365, 366, 367, 368]]],
+            "optional": [2794, 2793]},
+    "229": {"wings": [["Lower", [267, 268, 269, 270, 271, 272, 273, 274, 275]], ["Upper", [3062, 3063, 3068, 3069, 3070]]],
+            "optional": [271, 3070]},
+    "329": {"wings": [["Live", [472, 473, 474, 475, 476, 477, 478, 2795, 2796, 2797, 2798, 2799]],
+                      ["Undead", [479, 480, 481, 482, 483, 484, 2800]]],
+            "optional": [473, 2799, 2800, 2798, 2797, 2795, 2796]},
+    "349": {"optional": [428]},
+    "209": {"optional": [594]},
+    "109": {"optional": [3582]},
+    "289": {"optional": [3055]},
+    "36": {"optional": [3676]}
+  }
+}

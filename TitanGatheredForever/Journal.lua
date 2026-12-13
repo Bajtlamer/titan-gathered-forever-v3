@@ -57,6 +57,7 @@ function Journal.Start()
     Journal.level = playerLevel()
     if not Journal.level then Journal.mark = nil; return end
     levelEntry(Journal.level, true)
+    if ns.Daily then ns.Daily.Level(Journal.level) end
     Journal.mark = now()
 end
 
@@ -65,7 +66,11 @@ function Journal.Flush()
     if not Journal.mark or not Journal.level then return end
     local entry = levelEntry(Journal.level, true)
     local clock = now()
-    if entry and clock >= Journal.mark then entry.played = entry.played + math.floor(clock - Journal.mark + 0.5) end
+    if entry and clock >= Journal.mark then
+        local seconds = math.floor(clock - Journal.mark + 0.5)
+        entry.played = entry.played + seconds
+        if ns.Daily then ns.Daily.Played(seconds, time()) end
+    end
     Journal.mark = clock
 end
 
@@ -81,6 +86,7 @@ function Journal.LevelUp(level)
     Journal.level = level
     local entry = levelEntry(level, false)
     if entry and not integer(entry.reachedAt) then entry.reachedAt = time(); entry.partial = nil end
+    if ns.Daily then ns.Daily.Level(level) end
     Journal.mark = now()
     if ns.JournalView then ns.JournalView.Refresh() end
 end
@@ -91,12 +97,14 @@ function Journal.Experience(amount, source, level)
     local entry = levelEntry(level or Journal.level or playerLevel(), true)
     if not entry or not entry[source] then return end
     entry[source] = entry[source] + amount
+    if ns.Daily then ns.Daily.Experience(source, amount) end
 end
 
 -- Counts an event at the current level: 'kills', 'quests' or 'deaths'.
 function Journal.Count(key)
     local entry = levelEntry(Journal.level or playerLevel(), true)
     if entry and entry[key] then entry[key] = entry[key] + 1 end
+    if ns.Daily then ns.Daily.Count(key) end
 end
 
 local function place()

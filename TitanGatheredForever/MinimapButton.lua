@@ -42,8 +42,8 @@ function Button.Modules()
             if loaded then okLoaded, isLoaded = pcall(loaded, name) end
             if not okLoaded or isLoaded ~= true then row.state = 'disabled'
             -- Hiding the Auction items group only hides the material list group: the Auction house features keep running.
-            -- The Quests module has no material group.
-            elseif not row.discovery and row.id ~= 'Auction' and row.id ~= 'Quests' and ns.settings and type(ns.settings.categories) == 'table'
+            -- The Quests and Instances modules have no material group.
+            elseif not row.discovery and row.id ~= 'Auction' and row.id ~= 'Quests' and row.id ~= 'Instances' and ns.settings and type(ns.settings.categories) == 'table'
                 and ns.settings.categories[row.id] == false then row.state = 'off'
             else row.state = 'active' end
             if api.GetAddOnMetadata then
@@ -70,8 +70,9 @@ function Button.Modules()
 end
 
 -- The modules that are not professions get a game icon of their own: a coin for the auction house, a scroll for Quests,
--- a spyglass for Discovery.
+-- a skull (the dungeon entrance pins use it too) for Instances, a spyglass for Discovery.
 Button.MODULE_ICONS = { Auction = 'Interface\\Icons\\INV_Misc_Coin_01', Quests = 'Interface\\Icons\\INV_Scroll_03',
+    Instances = 'Interface\\Icons\\INV_Misc_Bone_HumanSkull_01',
     Discovery = 'Interface\\Icons\\INV_Misc_Spyglass_02' }
 function Button.Icon(id)
     local Style = ns.Style

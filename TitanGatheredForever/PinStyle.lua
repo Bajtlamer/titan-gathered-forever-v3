@@ -5,7 +5,8 @@ local labels = { Mining = 'Titan Gathered Forever Mining spot', Herbs = 'Titan G
                 Trainer = 'Titan Gathered Forever Profession trainer', WeaponMaster = 'Titan Gathered Forever Weapon master', RecipeVendor = 'Titan Gathered Forever Recipe vendor', Repair = 'Titan Gathered Forever Repair vendor',
                 QuestGiver = 'Titan Gathered Forever Quest in progress', QuestGiverPast = 'Titan Gathered Forever Quest giver', RareCreature = 'Titan Gathered Forever Rare creature', Chest = 'Titan Gathered Forever Opened chest',
                 QuestGiverReady = 'Titan Gathered Forever Quest ready to turn in', QuestGiverDone = 'Titan Gathered Forever Completed quest', QuestGiverAbandoned = 'Titan Gathered Forever Abandoned quest',
-                QuestTurnIn = 'Titan Gathered Forever Quest turn-in', QuestTurnInOpen = 'Titan Gathered Forever Quest turn-in, objectives open' }
+                QuestTurnIn = 'Titan Gathered Forever Quest turn-in', QuestTurnInOpen = 'Titan Gathered Forever Quest turn-in, objectives open',
+                Dungeon = 'Titan Gathered Forever Dungeon entrance', Raid = 'Titan Gathered Forever Raid entrance' }
 local historyNote = 'Source/zone observations, not a chance at this coordinate.'
 local icons = { Mining = 'Interface\\Icons\\Trade_Mining', Herbs = 'Interface\\Icons\\Trade_Herbalism',
                 Skinning = 'Interface\\Icons\\INV_Misc_Pelt_Wolf_01', PvP = 'Interface\\Icons\\INV_Sword_04',
@@ -13,7 +14,8 @@ local icons = { Mining = 'Interface\\Icons\\Trade_Mining', Herbs = 'Interface\\I
                 QuestGiver = 'Interface\\GossipFrame\\IncompleteQuestIcon', QuestGiverPast = 'Interface\\Icons\\INV_Misc_Note_01', RareCreature = 'Interface\\Icons\\INV_Misc_Head_Dragon_01', Chest = 'Interface\\Icons\\INV_Box_01',
                 QuestGiverReady = 'Interface\\GossipFrame\\ActiveQuestIcon', QuestGiverDone = 'Interface\\RaidFrame\\ReadyCheck-Ready',
                 QuestGiverAbandoned = 'Interface\\RaidFrame\\ReadyCheck-NotReady',
-                QuestTurnIn = 'Interface\\GossipFrame\\ActiveQuestIcon', QuestTurnInOpen = 'Interface\\GossipFrame\\IncompleteQuestIcon' }
+                QuestTurnIn = 'Interface\\GossipFrame\\ActiveQuestIcon', QuestTurnInOpen = 'Interface\\GossipFrame\\IncompleteQuestIcon',
+                Dungeon = 'Interface\\Icons\\INV_Misc_Bone_HumanSkull_01', Raid = 'Interface\\Icons\\INV_Misc_Head_Dragon_Black' }
 
 function PinStyle.Label(kind) return labels[kind] or ('Titan Gathered Forever ' .. kind .. ' material source') end
 function PinStyle.Icon(itemID, kind)
@@ -22,6 +24,43 @@ function PinStyle.Icon(itemID, kind)
         return C_Item.GetItemIconByID(itemID) or icons[kind] or 'Interface\\Icons\\INV_Misc_Bag_10'
     end
     return icons[kind] or 'Interface\\Icons\\INV_Misc_Bag_10'
+end
+
+-- The game's own map icons for some kinds (the blue and the orange portal swirl of the world map entrances). The
+-- first atlas the client has is used; a client without them keeps the texture of icons above.
+PinStyle.atlases = { Dungeon = { 'Dungeon' }, Raid = { 'Raid' } }
+function PinStyle.Atlas(kind)
+    if not (C_Texture and C_Texture.GetAtlasInfo) then return end
+    for _, name in ipairs(PinStyle.atlases[kind] or {}) do
+        local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+        if ok and info then return name end
+    end
+end
+
+-- Puts the icon of a pin on its texture: the game atlas when there is one, otherwise the texture with its whole image
+-- (a pin is reused for other kinds, and an atlas leaves its own texture coordinates behind).
+-- The swirl fills only the middle of its atlas image, so it is drawn larger than the pin, on the same centre.
+PinStyle.ATLAS_SCALE = 1.8
+local function fit(texture, scale)
+    local pin = texture.GetParent and texture:GetParent()
+    if not (pin and texture.ClearAllPoints and texture.SetSize) then return end
+    if scale then
+        texture:ClearAllPoints()
+        texture:SetPoint('CENTER', pin, 'CENTER')
+        texture:SetSize(pin:GetWidth() * scale, pin:GetHeight() * scale)
+        texture.tgfScaled = true
+    elseif texture.tgfScaled then
+        texture:ClearAllPoints()
+        texture:SetAllPoints(pin)
+        texture.tgfScaled = nil
+    end
+end
+function PinStyle.SetIcon(texture, itemID, kind)
+    local atlas = PinStyle.Atlas(kind)
+    if atlas and pcall(texture.SetAtlas, texture, atlas) then fit(texture, PinStyle.ATLAS_SCALE); return end
+    fit(texture, nil)
+    texture:SetTexture(PinStyle.Icon(itemID, kind))
+    if texture.SetTexCoord then texture:SetTexCoord(0, 1, 0, 1) end
 end
 
 -- The Mining or Herbalism skill an ore or herb spot needs (Classic gathering seed: every node that always yields the

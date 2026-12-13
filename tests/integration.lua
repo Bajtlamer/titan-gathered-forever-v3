@@ -154,7 +154,7 @@ local function fixture(interface, saved, noBroker, noModules, noAuction)
     local ns = {}
     for _, path in ipairs({ 'Localization/enUS.lua', 'Style.lua', 'Data/Metadata.lua', 'Data/NpcSeed.lua', 'Catalog.lua',
                             'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
-                            'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'RankHint.lua', 'SellMarks.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
+                            'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'RankHint.lua', 'SellMarks.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'Daily.lua', 'Trends.lua', 'TrendsView.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
         if not (_G.TGF_TEST_SKIP and _G.TGF_TEST_SKIP[path]) then
             assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
         end
@@ -246,9 +246,23 @@ test('quest turn-ins on an empty realm key record the reward and exclude it from
     _G.C_MerchantFrame = { GetBuybackItemID = function() return 2589 end }
     s:Start()
     assert(ns.eventFrame.events.QUEST_TURNED_IN)
-    for _, event in ipairs({ 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'PARTY_KILL', 'PLAYER_XP_UPDATE', 'NAME_PLATE_UNIT_ADDED' }) do
+    for _, event in ipairs({ 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'PARTY_KILL', 'PLAYER_XP_UPDATE', 'NAME_PLATE_UNIT_ADDED',
+        'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'CHAT_MSG_COMBAT_XP_GAIN' }) do
         assert(ns.eventFrame.events[event], event)
     end
+    local daily = ns.Daily
+    local heard = {}
+    ns.Daily = setmetatable({ LootMessage = function(text) heard[#heard + 1] = 'loot ' .. text end,
+        MoneyMessage = function(text) heard[#heard + 1] = 'money ' .. text end }, { __index = daily })
+    s:Event('CHAT_MSG_LOOT', 'You receive loot: x.')
+    s:Event('CHAT_MSG_MONEY', 'Your share of the loot is 5 Copper.')
+    eq(heard[1], 'loot You receive loot: x.'); eq(heard[2], 'money Your share of the loot is 5 Copper.')
+    ns.Daily = daily
+    local message = ns.Kills.ExperienceMessage
+    ns.Kills.ExperienceMessage = function(text) heard[#heard + 1] = 'xp ' .. text end
+    s:Event('CHAT_MSG_COMBAT_XP_GAIN', 'Hamhock dies, you gain 120 experience.')
+    eq(heard[3], 'xp Hamhock dies, you gain 120 experience.')
+    ns.Kills.ExperienceMessage = message
     s:Event('MERCHANT_SHOW')
     count, balance = 1, 125
     s:Event('MERCHANT_UPDATE')
@@ -1029,6 +1043,13 @@ test('debug mode logs important events and the log can be cleared from the menu'
     clear(); eq(#ns.db.debugLog, 0); assert(s.message:find('Debug log cleared', 1, true))
 end)
 
+test('without the Instances module /tgf instances says where the runs are', function()
+    local s, ns = fixture(); s:Start()
+    eq(ns.InstancesView, nil)
+    SlashCmdList.TITANGATHEREDFOREVERV3('instances')
+    assert(tostring(s.messages[#s.messages]):find('Instances module', 1, true), tostring(s.messages[#s.messages]))
+end)
+
 test('explicit status works with debug disabled while normal commands stay quiet', function()
     local s, ns = fixture(); s:Start()
     SlashCmdList.TITANGATHEREDFOREVERV3('refresh'); s:Flush(); eq(#s.messages, 0)
@@ -1458,10 +1479,13 @@ test('mining marker selection preserves known scarce resources and ordinary mate
         ns.Sources.Record({id=id,kind=kind,source='1731',mapID=1,x=x,y=.5,at=100,
             complete=true,instanceType='none',items={[item]=2}})
     end
+    local spy=dofile('tests/daily_stub.lua')();ns.Daily=spy
     record('stone-only','Mining',2835,.1);eq(#ns.gathering:List(1),0)
     record('known-scarce','Mining',249391,.3);eq(ns.gathering:List(1)[1].itemID,249391)
     record('ordinary-stone','Loot',2835,.8);eq(#ns.gathering:List(1),2)
     eq(ns.history:Total(UnitGUID('player'),2835),4)
+    -- The daily record takes its items from the loot messages (Daily.LootMessage), not from the gathering records.
+    eq(#spy.Calls('Items'),0)
 end)
 
 test('single inventory source suppresses totals and panel counts have no spaced slashes',function()

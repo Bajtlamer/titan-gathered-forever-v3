@@ -18,7 +18,8 @@
     "TitanGatheredForever_Engineering",
     "TitanGatheredForever_Mining",
     "TitanGatheredForever_Skinning",
-    "TitanGatheredForever_Discovery"
+    "TitanGatheredForever_Discovery",
+    "TitanGatheredForever_Instances"
   ],
   "formats": [
     "master.png",

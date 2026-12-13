@@ -76,7 +76,7 @@ def package(root, target, addons=None):
             if (root / 'NOTICE').is_file():
                 paths.append((root / 'NOTICE', f'{name}/NOTICE'))
         # The core and the Quests module (its quest seed comes from the GPL-3 CMaNGOS dump) carry the license and the notice.
-        if name in ('TitanGatheredForever', 'TitanGatheredForever_Quests'):
+        if name in ('TitanGatheredForever', 'TitanGatheredForever_Quests', 'TitanGatheredForever_Instances'):
             for notice in ('LICENSE', 'NOTICE'):
                 source = root / notice
                 if not source.is_file():

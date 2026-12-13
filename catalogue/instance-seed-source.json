@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "source": "https://wago.tools/db2/<table>/csv?build=1.60.1.70862",
+  "product": "WoW Forever 1.60.1",
+  "build": "1.60.1.70862",
+  "retrieved": "2026-12-12",
+  "tables": {
+    "DungeonEncounter": "8e0b39eacaef229c083dff18ad4926ccf8fd3babd586ac0a2300586bb00ad245",
+    "Map": "a4fa6474f5bba3dc815f0e78943b3a907840b8f44bba605d4ff0680048994908"
+  },
+  "note": "Bosses and instances of the client of WoW Forever; the entrances come from instance_template of the dump pinned in catalogue/npc-seed-source.json, wings and optional bosses from catalogue/instance-wings.json. The CSV files are not committed."
+}

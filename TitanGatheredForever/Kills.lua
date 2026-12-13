@@ -1,16 +1,18 @@
 local _, ns = ...
 -- Creature kills per character. The game keeps no count of which creatures a character killed, so the addon counts
 -- the killing blows reported by PARTY_KILL: the player's own and the pet's as "yours", those of party or raid members
--- as "group". The combat log is restricted on Forever and is not used. A kill whose identity the client hides
--- (secret GUIDs) is only counted as restricted, never guessed.
+-- as "group". The combat log is restricted on Forever and is not used. Inside instances the client hides the
+-- identities (secret GUIDs): such a kill counts for the day and is named by the experience message that follows it
+-- ("Hamhock dies, you gain 120 experience."), as the one creature known by that name or by the name alone (named);
+-- a kill without that message (a grey creature) stays restricted. Nothing is guessed.
 --
--- Saved as ns.db.kills[realm][characterID] = { restricted = n, npcs = { [npcID] = entry } } with entry
--- { name, kills, group, xp, xpKills, minLevel, maxLevel, classification, firstAt, lastAt, zones = { [mapID] = n },
+-- Saved as ns.db.kills[realm][characterID] = { restricted = n, npcs = { [npcID] = entry }, named = { [name] = entry } }
+-- with entry { name, kills, group, hidden (the killer unknown), xp, xpKills, minLevel, maxLevel, classification, firstAt, lastAt, zones = { [mapID] = n },
 -- looted, moneyCorpses, copper, drops = { [itemID] = corpses }, quantities = { [itemID] = n } }. Loot is what the loot
 -- window of a dead creature showed the first time it was opened, taken or not.
 -- Rare creatures seen are kept for the realm: ns.db.rares[realm][npcID] = { name, level, classification, sightings,
 -- firstAt, lastAt, spots = { { mapID, x, y, at } } } (no spots inside instances).
-local Kills = { cache = {}, cached = 0, seen = {}, waiting = {}, looted = {}, lootedCount = 0, sighted = {}, sightedCount = 0 }
+local Kills = { cache = {}, cached = 0, seen = {}, waiting = {}, gains = {}, hidden = {}, looted = {}, lootedCount = 0, sighted = {}, sightedCount = 0 }
 ns.Kills = Kills
 
 local MAX_CACHE = 300           -- recently seen creatures kept for their name and level
@@ -169,14 +171,92 @@ local function attribute(entry, amount)
     entry.xpKills = (integer(entry.xpKills) and entry.xpKills or 0) + 1
 end
 
+-- Experience: the gains that arrived just before this kill are its own (the base and the group or rested bonus can
+-- come as two gains); otherwise wait for the next one. entry is nil for a kill whose creature is hidden: its gain is
+-- still kill experience, but no creature gets it.
+local function pairExperience(entry)
+    local clock, gains = now(), Kills.gains
+    Kills.gains = {}
+    local fresh, total = {}, 0
+    for _, gain in ipairs(gains) do
+        if clock - gain.at <= XP_BEFORE then fresh[#fresh + 1] = gain; total = total + gain.amount
+        else Kills.Source(gain.amount, 'other', gain.level) end
+    end
+    local alone = #Kills.waiting == 0
+    if #fresh > 0 and alone then
+        if entry then attribute(entry, total) end
+        for _, gain in ipairs(fresh) do Kills.Source(gain.amount, 'kill', gain.level) end
+    else
+        for _, gain in ipairs(fresh) do Kills.Source(gain.amount, 'kill', gain.level) end
+        Kills.waiting[#Kills.waiting + 1] = { entry = entry, at = clock }
+    end
+    -- A later gain of this kill (the bonus after the base) is kill experience too, and the creature's when it was alone.
+    Kills.lastKill = { at = clock, entry = alone and entry or nil, claimed = #fresh > 0 and alone }
+end
+
+local function placed(entry)
+    local at = time()
+    entry.firstAt = integer(entry.firstAt) and entry.firstAt or at
+    entry.lastAt = at
+    local mapID = playerMap()
+    if mapID then
+        if type(entry.zones) ~= 'table' then entry.zones = {} end
+        entry.zones[mapID] = (integer(entry.zones[mapID]) and entry.zones[mapID] or 0) + 1
+    end
+end
+
+-- Names a hidden kill from the experience message: the one creature known by that name (this character's kills and
+-- the creatures seen lately), or the name alone when none or several are known.
+local function name(data, creature, amount)
+    local ids, count = {}, 0
+    local function candidate(npcID)
+        if npcID and not ids[npcID] then ids[npcID], count = true, count + 1 end
+    end
+    for npcID, entry in pairs(data.npcs) do
+        if type(entry) == 'table' and entry.name == creature then candidate(npcID) end
+    end
+    for guid, info in pairs(Kills.cache) do
+        if info.name == creature then candidate(Kills.NpcID(guid)) end
+    end
+    local entry
+    if count == 1 then
+        entry = Kills.Entry(data, next(ids))
+        entry.name = entry.name or creature
+    else
+        if type(data.named) ~= 'table' then data.named = {} end
+        entry = data.named[creature]
+        if type(entry) ~= 'table' then entry = {}; data.named[creature] = entry end
+    end
+    entry.hidden = (integer(entry.hidden) and entry.hidden or 0) + 1
+    if integer(amount) and amount > 0 then attribute(entry, amount) end
+    placed(entry)
+    if integer(data.restricted) and data.restricted > 0 then data.restricted = data.restricted - 1 end
+    if ns.KillsView then ns.KillsView.Refresh() end
+end
+
+-- A kill whose creature the client hides (inside instances): counted for the day and kept for a moment, so that the
+-- experience message that names it can follow (or came just before).
+local function hiddenKill(data)
+    data.restricted = data.restricted + 1
+    if ns.Daily then ns.Daily.Count('kills') end
+    local clock, message = now(), Kills.message
+    Kills.message = nil
+    if message and clock - message.at <= XP_BEFORE then
+        name(data, message.name, message.amount)
+    else
+        local kept = {}
+        for _, kill in ipairs(Kills.hidden) do if clock - kill.at <= XP_AFTER then kept[#kept + 1] = kill end end
+        kept[#kept + 1] = { data = data, at = clock }
+        Kills.hidden = kept
+    end
+    pairExperience(nil)
+end
+
 function Kills.PartyKill(attackerGUID, targetGUID)
     local realm, character = context()
     if not realm then return end
     local data = record(realm, character)
-    if not ns.IsPublic(attackerGUID) or not ns.IsPublic(targetGUID) then
-        data.restricted = data.restricted + 1
-        return
-    end
+    if not ns.IsPublic(targetGUID) then hiddenKill(data); return end
     local npcID = Kills.NpcID(targetGUID)
     if not npcID or Kills.seen[targetGUID] then return end
     Kills.seenCount = (Kills.seenCount or 0) + 1
@@ -192,29 +272,75 @@ function Kills.PartyKill(attackerGUID, targetGUID)
         end
         if info.classification then entry.classification = info.classification end
     end
-    if isMine(attackerGUID) then
+    if not ns.IsPublic(attackerGUID) then
+        -- The creature is known, the killer is not: neither yours nor the group's.
+        entry.hidden = (integer(entry.hidden) and entry.hidden or 0) + 1
+        if ns.Daily then ns.Daily.Count('kills') end
+    elseif isMine(attackerGUID) then
         entry.kills = entry.kills + 1
         if ns.Journal then ns.Journal.Count('kills') end
-    else entry.group = entry.group + 1 end
-    local at = time()
-    entry.firstAt = integer(entry.firstAt) and entry.firstAt or at
-    entry.lastAt = at
-    local mapID = playerMap()
-    if mapID then
-        if type(entry.zones) ~= 'table' then entry.zones = {} end
-        entry.zones[mapID] = (integer(entry.zones[mapID]) and entry.zones[mapID] or 0) + 1
-    end
-    -- Experience: a gain that arrived just before this kill is its own; otherwise wait for the next one.
-    local clock, gain = now(), Kills.gain
-    Kills.gain = nil
-    if gain and clock - gain.at <= XP_BEFORE and #Kills.waiting == 0 then
-        attribute(entry, gain.amount)
-        Kills.Source(gain.amount, 'kill', gain.level)
     else
-        if gain then Kills.Source(gain.amount, 'other', gain.level) end
-        Kills.waiting[#Kills.waiting + 1] = { entry = entry, at = clock }
+        entry.group = entry.group + 1
+        -- The day counts the kills of the whole group; the levels journal keeps the own ones.
+        if ns.Daily then ns.Daily.Count('kills') end
     end
+    placed(entry)
+    pairExperience(entry)
     if ns.KillsView then ns.KillsView.Refresh() end
+end
+
+-- The client's kill experience messages (any language), fullest first: the base, the rested bonus ("+40 exp Rested
+-- bonus"), the group bonus. The base and the bonus can reach the experience bar as two gains.
+local XP_FORMATS = {
+    { 'COMBATLOG_XPGAIN_EXHAUSTION1_GROUP', { 'name', 'base', 'rested', 'word', 'group' } },
+    { 'COMBATLOG_XPGAIN_EXHAUSTION1', { 'name', 'base', 'rested', 'word' } },
+    { 'COMBATLOG_XPGAIN_FIRSTPERSON_GROUP', { 'name', 'base', 'group' } },
+    { 'COMBATLOG_XPGAIN_FIRSTPERSON', { 'name', 'base' } },
+}
+local function xpPattern(format)
+    if type(format) ~= 'string' then return end
+    return '^' .. format:gsub('%%%d%$', '%%'):gsub('[%(%)%.%+%-%*%?%[%]%^%$]', '%%%0')
+        :gsub('%%s', '(.-)'):gsub('%%d', '(%%d+)') .. '$'
+end
+
+-- { name, base, rested, group } of a kill experience message, or nil.
+function Kills.ParseExperience(text)
+    if not public(text, 'string') then return end
+    for _, spec in ipairs(XP_FORMATS) do
+        local found = xpPattern(_G[spec[1]])
+        local values = found and { text:match(found) }
+        if values and values[1] then
+            local parsed = {}
+            for index, field in ipairs(spec[2]) do parsed[field] = values[index] end
+            parsed.word = nil
+            parsed.base = tonumber(parsed.base)
+            parsed.group = tonumber(parsed.group)
+            parsed.rested = tonumber(type(parsed.rested) == 'string' and parsed.rested:match('%d+'))
+            if parsed.name ~= '' and parsed.base then return parsed end
+        end
+    end
+end
+
+-- "Hamhock dies, you gain 120 experience. (+30 group bonus)": the bonus goes to the day, and the message names the
+-- hidden kill it belongs to. The message also follows a readable kill; with no hidden kill waiting it names nothing.
+function Kills.ExperienceMessage(text)
+    local parsed = Kills.ParseExperience(text)
+    if not parsed then return end
+    if ns.Daily and ns.Daily.ExperienceBonus then
+        if parsed.group then ns.Daily.ExperienceBonus('group', parsed.group) end
+        if parsed.rested then ns.Daily.ExperienceBonus('rested', parsed.rested) end
+    end
+    local amount = parsed.base + (parsed.group or 0) + (parsed.rested or 0)
+    local clock = now()
+    for index, kill in ipairs(Kills.hidden) do
+        if clock - kill.at <= XP_AFTER then
+            table.remove(Kills.hidden, index)
+            name(kill.data, parsed.name, amount)
+            return
+        end
+    end
+    Kills.hidden = {}
+    Kills.message = { name = parsed.name, amount = amount, at = clock }
 end
 
 -- Reads the experience of the player. The first reading only sets the baseline.
@@ -254,20 +380,39 @@ function Kills.Gained(amount, level)
         if clock - waiting.at <= XP_AFTER then live[#live + 1] = waiting end
     end
     Kills.waiting = {}
+    local last = Kills.lastKill
     if #live >= 1 then
-        if #live == 1 then attribute(live[1].entry, amount) end
+        if #live == 1 and live[1].entry then attribute(live[1].entry, amount) end
+        if last then last.claimed = #live == 1 end
         Kills.Source(amount, 'kill', level)
         if ns.KillsView then ns.KillsView.Refresh() end
         return
     end
-    if Kills.gain then Kills.Source(Kills.gain.amount, 'other', Kills.gain.level) end
+    -- The second gain of a kill: the group or rested bonus right after the base.
+    if last and clock - last.at <= XP_AFTER then
+        if last.entry and last.claimed then last.entry.xp = (integer(last.entry.xp) and last.entry.xp or 0) + amount end
+        Kills.Source(amount, 'kill', level)
+        if ns.KillsView then ns.KillsView.Refresh() end
+        return
+    end
     local gain = { amount = amount, at = clock, level = level }
-    Kills.gain = gain
+    Kills.gains[#Kills.gains + 1] = gain
     if C_Timer and C_Timer.After then
         C_Timer.After(XP_BEFORE + 0.1, function()
-            if Kills.gain == gain then Kills.gain = nil; Kills.Source(gain.amount, 'other', gain.level) end
+            for index, pending in ipairs(Kills.gains) do
+                if pending == gain then
+                    table.remove(Kills.gains, index)
+                    Kills.Source(gain.amount, 'other', gain.level)
+                    return
+                end
+            end
         end)
     end
+end
+
+-- Forgets the kills and gains in flight (a loading screen).
+function Kills.Reset()
+    Kills.xp, Kills.waiting, Kills.gains, Kills.lastKill, Kills.hidden, Kills.message = nil, {}, {}, nil, {}, nil
 end
 
 -- A quest turn-in with an experience reward: the next gain is the quest's.
@@ -362,12 +507,13 @@ function Kills.Rows(store, realm, character)
                 if type(npcID) == 'number' and type(entry) == 'table' and integer(entry.kills) and integer(entry.group) then
                     local row = byID[npcID]
                     if not row then
-                        row = { npcID = npcID, kills = 0, group = 0, xp = 0, xpKills = 0, zones = {}, looted = 0,
+                        row = { npcID = npcID, kills = 0, group = 0, hidden = 0, xp = 0, xpKills = 0, zones = {}, looted = 0,
                             moneyCorpses = 0, copper = 0, drops = {}, quantities = {} }
                         byID[npcID] = row
                         rows[#rows + 1] = row
                     end
                     row.kills, row.group = row.kills + entry.kills, row.group + entry.group
+                    if integer(entry.hidden) then row.hidden = row.hidden + entry.hidden end
                     if integer(entry.xp) and integer(entry.xpKills) then
                         row.xp, row.xpKills = row.xp + entry.xp, row.xpKills + entry.xpKills
                     end
@@ -398,8 +544,34 @@ function Kills.Rows(store, realm, character)
             end
         end
     end
+    -- Hidden kills named only by the experience message: one row per name, without a creature ID.
+    local byName = {}
+    for id, data in pairs(characters) do
+        if (not character or id == character) and type(data) == 'table' and type(data.named) == 'table' then
+            for creature, entry in pairs(data.named) do
+                if type(creature) == 'string' and type(entry) == 'table' and integer(entry.hidden) then
+                    local row = byName[creature]
+                    if not row then
+                        row = { name = creature, kills = 0, group = 0, hidden = 0, xp = 0, xpKills = 0, zones = {},
+                            looted = 0, moneyCorpses = 0, copper = 0, drops = {}, quantities = {} }
+                        byName[creature] = row
+                        rows[#rows + 1] = row
+                    end
+                    row.hidden = row.hidden + entry.hidden
+                    if integer(entry.xp) and integer(entry.xpKills) then
+                        row.xp, row.xpKills = row.xp + entry.xp, row.xpKills + entry.xpKills
+                    end
+                    if integer(entry.lastAt) and (not row.lastAt or entry.lastAt > row.lastAt) then row.lastAt = entry.lastAt end
+                    if integer(entry.firstAt) and (not row.firstAt or entry.firstAt < row.firstAt) then row.firstAt = entry.firstAt end
+                    for mapID, count in pairs(type(entry.zones) == 'table' and entry.zones or {}) do
+                        if type(mapID) == 'number' and integer(count) then row.zones[mapID] = (row.zones[mapID] or 0) + count end
+                    end
+                end
+            end
+        end
+    end
     for _, row in ipairs(rows) do
-        row.total = row.kills + row.group
+        row.total = row.kills + row.group + row.hidden
         local best, most = nil, 0
         for mapID, count in pairs(row.zones) do
             if count > most or (count == most and best and mapID < best) then best, most = mapID, count end
@@ -428,7 +600,7 @@ function Kills.Rares(rareStore, killStore, realm, character)
     local rares = type(rareStore) == 'table' and rareStore[realm]
     if type(rares) ~= 'table' then return rows end
     local killed = {}
-    for _, row in ipairs((Kills.Rows(killStore, realm, character))) do killed[row.npcID] = row end
+    for _, row in ipairs((Kills.Rows(killStore, realm, character))) do if row.npcID then killed[row.npcID] = row end end
     for npcID, entry in pairs(rares) do
         if type(npcID) == 'number' and type(entry) == 'table' and integer(entry.sightings) then
             local spot = type(entry.spots) == 'table' and entry.spots[1] or nil

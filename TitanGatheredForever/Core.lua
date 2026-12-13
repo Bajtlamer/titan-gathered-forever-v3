@@ -19,6 +19,12 @@ function ns.IsPublic(value)
     return not issecretvalue(value)
 end
 
+-- The Instances window lives in the optional Instances module (TitanGatheredForever_Instances).
+function ns.OpenInstances()
+    if ns.InstancesView then ns.InstancesView.Show(); return end
+    ns.Print('The dungeon and raid runs come with the Instances module (TitanGatheredForever_Instances); enable it in the AddOns list.')
+end
+
 function ns.ItemName(itemID)
     local name = C_Item.GetItemInfo(itemID)
     if ns.IsPublic(name) and type(name) == 'string' then return name end
@@ -329,7 +335,7 @@ local function start()
                             'TRAINER_SHOW', 'TRAINER_UPDATE', 'TRAINER_CLOSED',
                             'MERCHANT_SHOW', 'MERCHANT_UPDATE', 'MERCHANT_CLOSED', 'PLAYER_MONEY',
                             'QUEST_TURNED_IN', 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'QUEST_DATA_LOAD_RESULT', 'QUEST_LOG_UPDATE',
-                            'PARTY_KILL', 'PLAYER_XP_UPDATE', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
+                            'PARTY_KILL', 'PLAYER_XP_UPDATE', 'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'CHAT_MSG_COMBAT_XP_GAIN', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
                             'NAME_PLATE_UNIT_ADDED', 'PLAYER_LEVEL_UP', 'UPDATE_FACTION', 'QUEST_DETAIL',
                             'QUEST_COMPLETE', 'GOSSIP_SHOW', 'QUEST_GREETING', 'QUEST_PROGRESS' }) do frame:RegisterEvent(event) end
     ns.Kills.ReadExperience()
@@ -355,7 +361,7 @@ local function start()
         ns.Print('NPC world axes swapped: ' .. tostring(ns.settings.npcAxisSwap))
         ns.NpcNearest()
     end
-    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal.'
+    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends, /tgf instances the dungeon and raid runs (Instances module).'
     function ns.ShowStatus(toChat)
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
@@ -443,6 +449,8 @@ local function start()
         if command == 'history' or command == 'chances' or command == 'pvp' then ns.Reports.Show(command); return end
         if command == 'quests' and not ns.QuestsView then ns.Print('The Quests tab comes with the Quests module (TitanGatheredForever_Quests); enable it in the AddOns list.'); return end
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
+        if command == 'trends' then ns.TrendsView.Show(); return end
+        if command == 'instances' then ns.OpenInstances(); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
             return
@@ -498,6 +506,9 @@ frame:SetScript('OnEvent', function(_, event, ...)
     end
     if event == 'QUEST_DATA_LOAD_RESULT' then if ns.QuestsView then ns.QuestsView.DataLoaded() end; return end
     if event == 'PARTY_KILL' then ns.Kills.PartyKill(...); return end
+    if event == 'CHAT_MSG_COMBAT_XP_GAIN' then ns.Kills.ExperienceMessage((...)); return end
+    if event == 'CHAT_MSG_LOOT' then if ns.Daily then ns.Daily.LootMessage((...)) end; return end
+    if event == 'CHAT_MSG_MONEY' then if ns.Daily then ns.Daily.MoneyMessage((...)) end; return end
     if event == 'PLAYER_XP_UPDATE' then ns.Kills.ReadExperience(); return end
     if event == 'PLAYER_TARGET_CHANGED' then ns.Kills.Remember('target'); return end
     if event == 'UPDATE_MOUSEOVER_UNIT' then ns.Kills.Remember('mouseover'); return end
@@ -513,7 +524,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
             if event == 'MERCHANT_SHOW' then pcall(ns.SellMarks.MerchantShown)
             elseif event == 'MERCHANT_CLOSED' then pcall(ns.SellMarks.MerchantClosed) end
         end
-        if event == 'PLAYER_MONEY' then return end
+        if event == 'PLAYER_MONEY' then
+            if ns.Daily and GetMoney then pcall(ns.Daily.Money, GetMoney()) end
+            return
+        end
     end
     if event=='TRADE_SKILL_DATA_SOURCE_CHANGING'or event=='TRADE_SKILL_CLOSE'or event=='PLAYER_LEAVING_WORLD'then ns.Crafting.Select(nil)end
     if event=='CHAT_MSG_COMBAT_HONOR_GAIN'then
@@ -596,8 +610,10 @@ frame:SetScript('OnEvent', function(_, event, ...)
     elseif event == 'LOOT_CLOSED' then ns.observations:LootClosed(); return end
     if event == 'PLAYER_ENTERING_WORLD' or event == 'PLAYER_LEAVING_WORLD' then
         ns.gathering:Cancel(); ns.observations:Cancel(true); ns.actions:Pause(); ns.production:Pause()
-        ns.Kills.xp, ns.Kills.waiting, ns.Kills.gain = nil, {}, nil
-        if event == 'PLAYER_ENTERING_WORLD' then ns.Kills.ReadExperience(); ns.Journal.Start()
+        ns.Kills.Reset()
+        if event == 'PLAYER_ENTERING_WORLD' then
+            ns.Kills.ReadExperience(); ns.Journal.Start()
+            if ns.Daily and GetMoney then pcall(ns.Daily.Login, GetMoney()) end
         else ns.Journal.Stop() end
     end
     if event == 'BANKFRAME_OPENED' then

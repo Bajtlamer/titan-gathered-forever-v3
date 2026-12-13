@@ -162,6 +162,17 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 - The Quests tab shows status, turn-ins, experience, money and time to turn in. Map pins show quests in progress and their turn-in NPCs.
 - Turn-in NPCs are weighed from several sources and shown with a confidence level. [Details](ref-feature-details.md#kills-quests-and-the-journal).
 
+### Instances (optional module)
+
+- Every dungeon and raid run from entering to leaving (back within 30 minutes is the same run, whoever comes and goes in the group; when a boss of the run dies again, the dungeon is a new copy and a new run starts from the last entry, and a reset starts one too): bosses killed with the time into the run, kills of the whole group, wipes, deaths, experience, money, your loot, the items offered for a roll and the rolls you won.
+- The Instances window (History and sources > Instances, or `/tgf instances`) lists the runs, newest first, with filters for character and instance; hover a run for the details.
+- Boss totals come from the client's own boss list, split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses. A total marked * is not yet confirmed by a full clear.
+- Pins at dungeon and raid entrances on the world map (with the game's own blue and orange portal icons) show the runs, the last run, the fastest full clear, the blue and better loot (mostly from bosses) and whether you have visited the entrance. Entrances of Forever's own instances appear after you have entered them once.
+
+### Trends
+
+- The Trends window (History and sources > Trends, or `/tgf trends`) draws the daily records: gold, experience, time played or gathered materials, per character or for all characters, from 7 days to the lifetime.
+
 ### Journal and history
 
 - **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation** and **Chests** views, kept per character.
@@ -191,6 +202,7 @@ Discovery is an optional diagnostic module, included in the complete collection.
 - These are your own observations. They are not the server's drop rates, and they do not predict the success of an unobserved action.
 - Fishing percentages count complete looted catches, junk included, not every cast.
 - Lifetime history begins with the acquisitions recorded from version `0.4.0`. Earlier versions cannot reconstruct item quantities.
+- Daily records (gold, experience, time played, kills, quests, deaths and looted items per character and day) begin with version `0.6.120` and are kept for the lifetime of the saved data. Since `0.6.127` the kills include those of your group, the looted items include corpse loot and won rolls, and the coin shared by a group counts as loot income. Since `0.6.129` the kills inside instances, where the game hides who killed what, count too, and their experience counts as kill experience; the Kills window names them from the experience message ("Hamhock dies, you gain 120 experience."), by the name alone when the creature ID is not known. Since `0.6.131` the group and rested bonus of a kill counts as kill experience too, and the Trends tooltip shows how much of it was group or rested bonus. The Trends window (History and sources > Trends, or `/tgf trends`) draws them per day, week or month; days without play are gaps, never zeros. Gold that changed while a character was logged out is kept apart from what it gained and spent while playing.
 
 The full rules are in [What the percentages mean](ref-feature-details.md#what-the-percentages-mean).
 

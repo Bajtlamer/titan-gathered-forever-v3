@@ -90,6 +90,15 @@
     "bookCount": 0
   },
   {
+    "id": "Instances",
+    "label": "Instances",
+    "kind": "instances",
+    "folder": "TitanGatheredForever_Instances",
+    "itemCount": 0,
+    "recipeCount": 0,
+    "bookCount": 0
+  },
+  {
     "id": "Leatherworking",
     "label": "Leatherworking",
     "kind": "profession",

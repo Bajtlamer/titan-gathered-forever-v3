@@ -2,6 +2,143 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.142
+
+### Changed
+
+- **Instances artwork.** The AddOns list uses a painted dungeon gate with a violet portal and the same gold frame as the other modules. The matching CurseForge avatar and project description are ready.
+
+## Source 0.6.141
+
+### Removed
+
+- **The live check for an ID of the dungeon copy is removed, 0.6.141.** Its answer: the client tells nothing about which copy of a normal dungeon the player is in. The instance info carries the map only, a normal dungeon has no saved lock, the identities of creatures are hidden inside, and the lock lists the bosses (The Hall of Thanes, 2026-12-13) but marks none as killed, not even right after a kill. The records it kept in the saved data are deleted. A new copy is still told by the reset message, by a boss of the run dying again, and by being away more than 30 minutes.
+
+## Source 0.6.140
+
+### Added
+
+- **The copy check also reads the bosses of the copy, 0.6.140.** The Gnomeregan run of 2026-12-13 showed no copy ID in the instance info, no saved lock for a normal dungeon and identities of players only. The lock reports the number of bosses (4) but no killed boss at the re-entry after three kills, perhaps read too early. The check now records, per boss, its name and whether it is killed, at the entry, after each boss kill and when the server updates the instance info (at most 20 reads per entry). If the killed bosses hold at a re-entry, they tell the same copy from a new one.
+
+## Source 0.6.139
+
+### Changed
+
+- **A run is split by the dungeon, not by the group, 0.6.139.** The rule of 0.6.138 (a group that falls apart ends the run) is withdrawn: the copy of a dungeon stays with the group leader even when the group falls apart, players come and go while it keeps its state, and a player may enter and finish alone. Back within 30 minutes is again the same run, whatever happened in the group. The proof of a new copy is a boss of the run dying again; the new run now starts at the last entry into the dungeon, not at that boss, and the kills, loot, money, experience, rolls and time since that entry move to it.
+
+### Added
+
+- **A live check for an ID of the dungeon copy, 0.6.139.** Each entry into an instance records what the client tells about it (its info, the saved locks, the lock time, the identities of the player, the pet and the party; the last 30 entries in the saved data). It is to find an ID that tells a new copy of a dungeon from the same one or a reset one; until then a boss dying again is the proof.
+
+## Source 0.6.138
+
+### Changed
+
+- **A group that falls apart ends the run, 0.6.138.** Leaving a dungeon and coming back within 30 minutes still continues the run (a wipe, a corpse run, a quest turned in outside). When the group disbands, or you leave it or are removed, the run ends for good: the next entry is a new copy of the dungeon with everything alive again, so it is a new run even within 30 minutes. A player leaving a group that stays together, and solo play, change nothing.
+
+## Source 0.6.137
+
+- **Instances branch with the 0.6.136 Trends fix, 0.6.137.** The dates under the Trends chart centred under their bars (Source 0.6.136 below) merged into the Instances candidate.
+
+## Source 0.6.136
+
+### Fixed
+
+- **Trends dates under their bars, 0.6.136.** The three dates under the chart had fixed places, so over 30 days the last date stood about two bars left of its own bar. Each date is now centred under its bar.
+
+## Source 0.6.135
+
+### Fixed
+
+- **Entrance portal icons at a readable size, 0.6.135.** The game's portal swirl fills only the middle of its image, so at the pin size it was much smaller than the other pins. It is now drawn 1.8 times the pin size on the same spot.
+
+## Source 0.6.134
+
+### Changed
+
+- **Entrance pins use the game's portal icons, 0.6.134.** Dungeon and raid entrance pins on the world map and the minimap show the game's own blue (dungeon) and orange (raid) portal swirl instead of a skull and a dragon head. A client without those icons keeps the old ones.
+
+## Source 0.6.133
+
+### Changed
+
+- **Entrance pin tooltip: blue loot and the visit, 0.6.133.** The loot list of a dungeon or raid pin shows only blue and better items, mostly boss loot; cloth and grey or green drops crowded them out (an item whose quality the client has not loaded yet is left out). The note about where the entrance comes from (the Classic database) is replaced by whether it was visited: "Visited, the entrance is confirmed." after a run there, "Not visited yet." before.
+
+## Source 0.6.132
+
+- **Instances branch with the 0.6.131 experience fix, 0.6.132.** The group and rested bonus as kill experience (Source 0.6.131 below) merged into the Instances candidate, and a run keeps its group and rested bonus: the run tooltip shows them under the experience.
+
+## Source 0.6.131
+
+### Fixed
+
+- **The group bonus is kill experience, 0.6.131.** In a group the game adds the experience of a kill in two steps: the base, then the group (or rested) bonus. The second step found no kill waiting and was counted as other; in a Stockade run that was 965 of 4604 experience. A gain right after a kill now counts as kill experience, and the creature gets both parts as one kill. Two gains that both arrive just before the kill event are kept too, instead of the first one becoming other.
+
+### Added
+
+- **Group and rested bonus apart, 0.6.131.** The experience message ("Hamhock dies, you gain 120 experience. (+30 group bonus)") gives the bonus; the day keeps it apart (part of the kill experience) and the Trends experience tooltip shows "of it group bonus" and "of it rested bonus". A kill named by the message gets its whole experience, bonus included.
+
+### Removed
+
+- **The creature identity check inside instances, 0.6.131.** It answered its question: in the Stockade all 1413 creatures seen had a hidden identity, so inside instances a kill is named by the experience message only.
+
+## Source 0.6.130
+
+- **Instances branch with the 0.6.129 kill fixes, 0.6.130.** The hidden kills inside instances and their names (Source 0.6.129 below) merged into the Instances candidate, and a run now counts its kills: the Instances window has a Kills column and the run tooltip lists the kills.
+
+## Source 0.6.129
+
+### Fixed
+
+- **Kills inside instances count, 0.6.129.** Inside a dungeon the game hides who killed which creature, so those kills were only counted as hidden in the Kills window and were missing from the day's kills. Every such kill now counts in the day, and the experience it gives counts as kill experience instead of other.
+- **Hidden kills get a name, 0.6.129.** The experience message ("Hamhock dies, you gain 120 experience.") names the hidden kill it follows. When exactly one known creature has that name, the kill goes to that creature in the Kills window; otherwise it is listed by the name alone, without a creature ID. A kill without experience (a grey creature) stays unnamed. The Kills window shows these kills in the Group kills column and as "Killer hidden by the game" in the tooltip, since the game hides the killer too.
+
+### Added
+
+- **A live check of creature identities inside instances, 0.6.129.** The saved data counts how many creatures seen inside instances had a readable identity and how many a hidden one (kills, instanceUnits), to tell how often a hidden kill can be matched to a creature ID.
+
+## Source 0.6.128
+
+- **Instances branch with the 0.6.127 daily record fixes, 0.6.128.** The group coin share as loot income, the group kills and the looted items of the daily record (Source 0.6.127 below) merged into the Instances candidate.
+
+## Source 0.6.127
+
+### Fixed
+
+- **Coin shared by a group counts as loot income, 0.6.127.** In a group the game splits the coin of a corpse and says "Your share of the loot is ..."; that share was not matched with the amount on the corpse, so it ended up as unnamed income in the daily record. The share message is now read and counted as loot income.
+- **Daily kills include the group, 0.6.127.** A kill finished by a group member now counts in the day's kills, so dungeon days are no longer undercounted. The levels journal still counts only your own killing blows.
+- **Daily items include looted items, 0.6.127.** The day's items come from the "You receive loot" messages: corpse loot, won rolls, chests and every gathering kind. Bought, rewarded and crafted items are not counted. Trends shows them as Looted instead of Gathered.
+
+## Source 0.6.126
+
+- **Instances branch with the 0.6.125 fixes, 0.6.126.** The ranged weapon choice and the Scan prices fix (Source 0.6.125 below) merged into the Trends and Instances candidate for the local test build.
+
+## Source 0.6.124
+
+- **Instances branch with the Gear upgrades fix, 0.6.124.** The 0.6.123 fix (every slot in Gear upgrades, a weapon type choice for the main and off hand; see Source 0.6.123 below) merged into the Trends and Instances candidate, so the local test build has all three.
+
+## Source 0.6.122
+
+### Added
+
+- **Instances module, 0.6.122.** A new optional module, Titan Gathered Forever: Instances (folder TitanGatheredForever_Instances). It records every dungeon and raid run from entering to leaving (coming back within 30 minutes, after a corpse run or a disconnect, continues the run): the bosses killed with the time into the run, wipes, deaths, the group size, experience, money gained and spent inside, your loot, the items offered for a roll and the rolls you won (need or greed and the number). The Instances window (History and sources > Instances, the Options panel or /tgf instances) lists the runs, newest first, with filters for character and instance and a tooltip with the details. Boss totals come from the client's own boss list (DungeonEncounter of WoW Forever 1.60.1), split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses; a total stays marked until a full clear confirms it, and a boss the list does not know is kept and marked.
+- **Dungeon and raid entrance pins, 0.6.122.** Pins at the entrances on the world map (Classic instances from the Classic database, Forever's own instances once you have entered them). Hover: the bosses or wings, how often the instance was run (all characters and this one), the last run, the fastest full clear and the loot. Options > Map pins > Show dungeon and raid entrances.
+
+## Source 0.6.121
+
+### Added
+
+- **Trends window, 0.6.121.** A separate window (History and sources > Trends, the Trends button in the Options panel, or /tgf trends) draws the daily records as a chart and a table. Choose the character (all characters together, this character or another one of the realm), what to draw (gold, experience, time played or gathered materials) and the period (7, 30 or 90 days, a year, or the lifetime). Gold shows the money gained above the line, the money spent below it and the balance as a gold line; experience is split into kills, quests and other. Periods longer than 120 days have one bar per week, longer than two years one bar per month. Days without play are gaps. Hovering a bar shows that day in detail (income by source, repairs, level-ups, the gathered items), and the table under the chart lists the days, newest first, with the totals of the period below it.
+
+### Changed
+
+- **Daily records are kept for the lifetime trends, 0.6.121.** The 400-day limit of 0.6.120 is removed; only malformed records are cleaned up.
+
+## Source 0.6.120
+
+### Added
+
+- **Daily records for the trends, 0.6.120.** Every character now gets one record per day (the computer's date) in the saved data, the start of the planned Trends window: the gold balance at the start and end of the day, gold gained and spent while logged in, the change found at login since the last session (kept apart), the known sources of income (loot, quests, vendor sales, auction sales) and repairs, experience by source (kills, quests, other), the level, time played (split at midnight), kills, quests turned in, deaths and the gathered items. Days are kept for 400 days. Nothing is filled in for the days before the update, and there is no window yet.
 ## Source 0.6.125 (Gear upgrades and Scan prices fixes)
 
 ### Added
