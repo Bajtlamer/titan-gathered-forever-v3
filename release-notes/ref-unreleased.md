@@ -2,6 +2,12 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.143
+
+### Fixed
+
+- **A /reload inside a dungeon no longer splits the run, 0.6.143.** Right after a /reload the client reports a 5-player dungeon as difficulty 1 (Normal) where it otherwise reports 0, and the run took it for another difficulty: one solo clear of The Hall of Thanes showed as three runs (1/4, 0/4 and 3/4). Both values now count as the same normal difficulty. Runs already split this way are joined once at load, by the rules of a continued run (the same character and instance, back within 30 minutes, no reset, no boss killed twice), and a joined full clear confirms the boss total.
+
 ## Source 0.6.142
 
 ### Changed
