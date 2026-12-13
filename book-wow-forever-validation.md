@@ -5,7 +5,7 @@ This is an alpha. Automated checks pass against simulated host APIs, but history
 ## Install the alpha
 
 1. Install a Forever-compatible Titan Panel release. The target used during research is Titan Panel 9.3.5.
-2. Extract `dist/TitanGatheredForeverV3-0.4.1-alpha.zip` into the Forever client's `Interface/AddOns/` directory. It contains the shared `TitanGatheredForeverV3` core, twelve separate profession addon folders, and an optional `TitanGatheredForeverV3_Auction` addon. Individual core/module downloads are also available under `dist/modules/`.
+2. Install the build with `python3 tools/install.py` (see AGENTS.md), or extract the collection `dist/releases/<version>/TitanGatheredForever-<version>.zip` into the Forever client's `Interface/AddOns/` directory. It contains the shared core and every module folder; the individual core and module ZIPs are in the same release folder.
 3. Replace the old addon folders with their new counterparts; do not merge leftover legacy Lua/XML files into the new folders. Preserve the normal core-plus-profession addon layout.
 4. In WoW's AddOns screen, enable Titan Panel, the Gathered core and only the profession addons you want. Disabled addons load no database. Enable Auction Items separately if wanted. Log in and enable the `TitanGatheredForeverV3` broker entry in Titan's settings if needed.
 5. Run `/console scriptErrors 1`, then `/tgf status`. Record the actual live client version/build/interface and installed Titan version. Latest captured installation metadata is `1.60.1.70862`; this is separate from live API verification. Check interface `16001` and the declared catalogue counts without assuming installation metadata certifies compatibility.

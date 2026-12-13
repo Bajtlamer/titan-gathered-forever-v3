@@ -105,11 +105,32 @@ class PackageTests(unittest.TestCase):
         runtime = ROOT / 'TitanGatheredForever_Discovery/Artwork/AddonIcon.tga'
         self.assertTrue(runtime.is_file())
 
-    def test_core_only_download_cannot_overwrite_the_full_bundle(self):
-        bundle = packager.default_target(ROOT, '0.2.0-alpha')
-        core = packager.default_target(ROOT, '0.2.0-alpha', 'TitanGatheredForever')
+    def test_every_build_goes_to_the_one_release_folder_of_its_version(self):
+        bundle = packager.default_target(ROOT, '0.2.0')
+        core = packager.default_target(ROOT, '0.2.0', 'TitanGatheredForever')
+        module = packager.default_target(ROOT, '0.2.0', 'TitanGatheredForever_Instances')
         self.assertNotEqual(bundle, core)
-        self.assertEqual(core.parent, ROOT / 'dist/modules')
+        self.assertEqual(bundle, ROOT / 'dist/releases/0.2.0/TitanGatheredForever-0.2.0.zip')
+        self.assertEqual(core, ROOT / 'dist/releases/0.2.0/TitanGatheredForever-0.2.0-core.zip')
+        self.assertEqual(module, ROOT / 'dist/releases/0.2.0/TitanGatheredForever_Instances-0.2.0.zip')
+        self.assertEqual(packager.standalone_target(ROOT, 'TitanGatheredForever_Discovery', '0.1.10'),
+                         ROOT / 'dist/releases/TitanGatheredForever_Discovery-0.1.10')
+
+    def test_the_changelogs_are_copied_beside_the_zips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, target = Path(directory) / 'root', Path(directory) / 'release'
+            (root / 'release-notes').mkdir(parents=True); target.mkdir()
+            (root / 'release-notes/ref-0.2.0.md').write_text('core notes')
+            (root / 'release-notes/ref-0.2.0-TitanGatheredForever_Instances.md').write_text('instances notes')
+            (root / 'release-notes/ref-0.2.1.md').write_text('another version')
+            copied = packager.copy_changelogs(root, '0.2.0', target)
+            self.assertEqual(sorted(p.name for p in copied), ['CHANGELOG-TitanGatheredForever_Instances.md', 'CHANGELOG.md'])
+            self.assertEqual((target / 'CHANGELOG.md').read_text(), 'core notes')
+            self.assertEqual((target / 'CHANGELOG-TitanGatheredForever_Instances.md').read_text(), 'instances notes')
+            # one module only: its own notes
+            other = Path(directory) / 'one'; other.mkdir()
+            copied = packager.copy_changelogs(root, '0.2.0', other, addons=['TitanGatheredForever_Instances'])
+            self.assertEqual([p.name for p in copied], ['CHANGELOG-TitanGatheredForever_Instances.md'])
 
     def test_package_contains_only_new_addon_and_manifest_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -184,8 +205,15 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             version = re.search(r'^## Version: (.+)$', (ROOT / 'TitanGatheredForever/TitanGatheredForever.toc').read_text(), re.M).group(1)
             staging = packager.stage_release(ROOT, version, output=Path(directory) / 'release')
-            files = {p.name for p in staging.iterdir()}
+            files = {p.name for p in staging.iterdir() if not p.name.startswith('CHANGELOG')}
             self.assertEqual(len(files), 21)
+            # the written notes of this version sit beside the downloads, outside the checksums
+            notes = sorted((ROOT / 'release-notes').glob(f'ref-{version}-*.md'))
+            for note in notes:
+                folder = note.stem[len(f'ref-{version}-'):]
+                self.assertEqual((staging / f'CHANGELOG-{folder}.md').read_text(), note.read_text())
+            self.assertEqual((staging / 'CHANGELOG.md').is_file(), (ROOT / f'release-notes/ref-{version}.md').is_file())
+            self.assertNotIn('CHANGELOG', (staging / 'SHA256SUMS').read_text())
             self.assertEqual(len([name for name in files if name.endswith('.zip')]), 19)
             index = json.loads((staging / 'downloads.json').read_text())
             self.assertEqual(index['version'], version)

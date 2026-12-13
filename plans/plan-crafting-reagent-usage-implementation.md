@@ -8,7 +8,7 @@
 
 **Tech Stack:** WoW Forever Lua 5.1, existing Production and Crafting models, native report windows, LuaJIT test harness.
 
-**Spec:** `docs/superpowers/specs/2026-11-08-crafting-reagent-usage.md`
+**Spec:** `plans/plan-crafting-reagent-usage-design.md`
 
 ## Global Constraints
 

@@ -67,7 +67,7 @@ The alpha catalogue has 532 item IDs and 1,973 recipe records. All 15 initially 
 - `python3 tools/audit_catalog.py --check`: verify the generated evidence report; add `--mirror-file` for the pinned source or `--client-tables DIRECTORY` for the four pinned build-labelled CSVs.
 - `python3 tools/generate_pin_outlines.py --check`: verify the two deterministic transparent outline textures.
 - `python3 tools/install.py --addons-dir PATH`: preview the runtime-only candidate; add `--apply` for backed-up installation.
-- `python3 tools/package.py`: produce a deterministic addon-pack bundle under `dist/` and individual core/module ZIPs under `dist/modules/`.
+- `python3 tools/package.py`: produce the deterministic release folder `dist/releases/<version>/` with the collection, the core and every module ZIP, the download index, the checksums and the changelogs.
 - `python3 tools/package.py --addon TitanGatheredForeverV3_Herbs`: build a single selected profession download.
 
 Completed runtime updates are installed automatically into the local Forever client through tools/install.py, retaining the previous candidate and verifying installed bytes. SavedVariables, enablement and unrelated addons are preserved. No new tag/release or website publication is part of the source update. The original implementation remains in ignored local archives.

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Build the modular addon bundle and individual addon downloads."""
+"""Build the release files. Everything goes to one folder per version, nothing anywhere else:
+
+    dist/releases/<version>/                        every ZIP of the release (collection, core, each module),
+                                                    downloads.json, SHA256SUMS, CHANGELOG.md (release-notes/ref-<version>.md)
+                                                    and CHANGELOG-<module>.md for a module with its own notes
+    dist/releases/TitanGatheredForever_Discovery-<version>/   the standalone Discovery line (--standalone)
+"""
 import argparse
 import hashlib
 import shutil
@@ -42,10 +48,39 @@ def module_version(root, name):
     return found.group(1)
 
 
+def release_dir(root, version):
+    return root / 'dist/releases' / version
+
+
 def default_target(root, version, addon=None):
+    """The ZIP of the collection (no addon), the core or one module, in the release folder of its version."""
+    if addon == 'TitanGatheredForever':
+        return release_dir(root, version) / f'TitanGatheredForever-{version}-core.zip'
     if addon:
-        return root / f'dist/modules/{addon}-{version}.zip'
-    return root / f'dist/TitanGatheredForever-{version}.zip'
+        return release_dir(root, version) / f'{addon}-{version}.zip'
+    return release_dir(root, version) / f'TitanGatheredForever-{version}.zip'
+
+
+def standalone_target(root, name, version):
+    return root / 'dist/releases' / f'{name}-{version}'
+
+
+def copy_changelogs(root, version, target, addons=None):
+    """Copy the release notes beside the ZIPs: CHANGELOG.md for the release, CHANGELOG-<module>.md for a module with
+    notes of its own. With addons given, only those modules' notes. Notes not written yet are skipped."""
+    copied = []
+    notes = root / 'release-notes'
+    if addons is None:
+        source = notes / f'ref-{version}.md'
+        if source.is_file():
+            copied.append(target / 'CHANGELOG.md')
+            shutil.copyfile(source, copied[-1])
+    for source in sorted(notes.glob(f'ref-{version}-*.md')):
+        folder = source.stem[len(f'ref-{version}-'):]
+        if addons is None or folder in addons:
+            copied.append(target / f'CHANGELOG-{folder}.md')
+            shutil.copyfile(source, copied[-1])
+    return copied
 
 
 def package(root, target, addons=None):
@@ -100,7 +135,7 @@ def stage_release(root, version, output=None):
         toc = (root / name / (name + '.toc')).read_text()
         if f'## Version: {version}\n' not in toc:
             raise ValueError(f'Version mismatch in {name}')
-    target = output or root / 'dist/releases' / version
+    target = output or release_dir(root, version)
     if target.is_symlink():
         raise ValueError('Release directory must not be a symlink')
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -134,6 +169,7 @@ def stage_release(root, version, output=None):
         checksums = [hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name
                      for path in sorted(staged.iterdir())]
         (staged / 'SHA256SUMS').write_text('\n'.join(checksums) + '\n')
+        copy_changelogs(root, version, staged)
         if target.exists():
             shutil.rmtree(target)
         staged.rename(target)
@@ -150,7 +186,7 @@ def stage_standalone_release(root, name, output=None):
     if not found:
         raise ValueError(f'No version in {name}')
     version = found.group(1)
-    target = output or root / 'dist/standalone' / f'{name}-{version}'
+    target = output or standalone_target(root, name, version)
     if target.is_symlink():
         raise ValueError('Release directory must not be a symlink')
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +213,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path)
     parser.add_argument('--addon', help='Package only this addon folder; otherwise also build separate downloads.')
     parser.add_argument('--standalone', action='store_true',
-                        help='Build only the standalone modules (not part of the published set) into dist/standalone/.')
+                        help='Build only the standalone modules into dist/releases/<module>-<version>/.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location('generate_catalog', root / 'tools/generate_catalog.py')
@@ -190,11 +226,12 @@ if __name__ == '__main__':
         raise SystemExit(0)
     toc = (root / 'TitanGatheredForever/TitanGatheredForever.toc').read_text()
     version = re.search(r'^## Version: ([a-zA-Z0-9.-]+)$', toc, re.M).group(1)
-    target = args.output or default_target(root, version, args.addon)
-    print(package(root, target, addons=[args.addon] if args.addon else None))
-    if not args.addon:
-        for addon in collection_names(root):
-            addon_version = module_version(root, addon) if addon in standalone_names(root) else version
-            package(root, root / f'dist/modules/{addon}-{addon_version}.zip', addons=[addon])
-        print(f'Built {len(collection_names(root))} individual addon downloads under dist/modules/.')
-        print('Website/GitHub upload directory: ' + str(stage_release(root, version)))
+    if args.addon:
+        # one ZIP into the release folder of its version, with its own notes when written
+        addon_version = module_version(root, args.addon) if args.addon in standalone_names(root) else version
+        target = args.output or default_target(root, addon_version, args.addon)
+        print(package(root, target, addons=[args.addon]))
+        for changelog in copy_changelogs(root, addon_version, target.parent, addons=[args.addon]):
+            print(changelog)
+    else:
+        print('Release folder: ' + str(stage_release(root, version, args.output)))

@@ -46,17 +46,31 @@ Increment and synchronize the patch prerelease version for every completed runti
 2. Update `VERSION` in `tools/generate_catalog.py` and the version in `TitanGatheredForever/TitanGatheredForever.toc` together. Run `python3 tools/generate_catalog.py` to update profession manifests and generated data.
 3. Add `release-notes/ref-<version>.md`. Describe implemented changes, meaningful validation and known limitations. Every fixed bug goes under `## Fixed` with a bold name, and the introduction (the first paragraphs, which the GitHub release, the website's Latest release block and the release notes page show first) says what the version fixes, with the number of fixes; a module's own notes (`ref-<version>-<folder>.md`) follow the same rule. tests/test_release_notes.py enforces this from 0.6.116 on. Update README when scope or supported behavior changes.
 4. Run `python3 tools/check.py` and the relevant in-game checks in `book-wow-forever-validation.md`.
-5. Run `python3 tools/package.py`. It builds the collection, individual addon downloads and a clean `dist/releases/<version>/` upload directory. Rebuilding replaces that generated version directory.
+5. Run `python3 tools/package.py`. It builds the release folder `dist/releases/<version>/` and nothing else: every ZIP, the download index, the checksums and the changelogs. Rebuilding replaces that version folder. `python3 tools/package.py --addon <folder>` builds a single ZIP into the same folder, with that module's changelog when it is written.
+
+## Where the files are
+
+| Folder | Holds | In Git |
+|---|---|---|
+| `dist/releases/<version>/` | Every built file of a release: the ZIPs, `downloads.json`, `SHA256SUMS`, `CHANGELOG.md` and `CHANGELOG-<module>.md` | No (built) |
+| `dist/releases/TitanGatheredForever_Discovery-<version>/` | The standalone Discovery builds | No (built) |
+| `release-notes/` | The changelogs: `ref-<version>.md` for a release, `ref-<version>-<module>.md` for a module's own notes, `ref-unreleased.md` for changes since the last release | Yes |
+| `artwork/` | The artwork of every addon (master, logo, avatar, icon) | Yes |
+| `curseforge/` | The CurseForge page texts, project IDs and the upload ledger | Yes (ledger ignored) |
+| `plans/` | Plans and designs | Yes |
+
+`dist/` holds only the folders of published versions and of the version being prepared. No loose ZIPs, no copies elsewhere, no backups: everything else is in Git.
 
 ## Check the download set
 
-The upload directory contains exactly sixteen ZIPs and two metadata files:
+The upload directory contains every ZIP of the release, two metadata files and the changelogs:
 
 - Full collection: `TitanGatheredForever-<version>.zip`.
 - Core only: `TitanGatheredForever-<version>-core.zip`.
 - Twelve profession ZIPs, the optional Auction house ZIP and, since 0.6.12, the optional Quests ZIP.
 - `downloads.json`: schema version, release version, client/interface, labels, filenames, dependencies, byte sizes and SHA-256 hashes.
 - `SHA256SUMS`: checksums for ZIPs and the download index.
+- `CHANGELOG.md` (from `release-notes/ref-<version>.md`) and `CHANGELOG-<module>.md` for each module with its own notes. They are not in the checksums and the GitHub release does not attach them: its notes are the same text.
 
 Every ZIP extracts addon folders directly under AddOns. Optional modules require the shared core. Titan Panel is optional (since 0.5.177) and never packaged. Packages contain only manifest-listed runtime files and the core artwork.
 
@@ -67,7 +81,7 @@ On macOS, verify with `shasum -a 256 -c SHA256SUMS` from the upload directory. L
 The Discovery module is released on its own and is not part of the collection or the sixteen ZIPs above. It has its own version line in its manifest (TitanGatheredForever_Discovery/TitanGatheredForever_Discovery.toc), listed in catalogue/standalone-modules.json.
 
 1. Increment its patch version for every completed update and add `release-notes/ref-discovery-<version>.md`. Update curseforge/ref-titan-gathered-forever-discovery.md and the README section.
-2. Run `python3 tools/check.py`, then `python3 tools/package.py --standalone`. The upload directory is `dist/standalone/TitanGatheredForever_Discovery-<version>/` with the ZIP, `downloads.json` and `SHA256SUMS`. Verify with `shasum -a 256 -c SHA256SUMS` from that directory.
+2. Run `python3 tools/check.py`, then `python3 tools/package.py --standalone`. The upload directory is `dist/releases/TitanGatheredForever_Discovery-<version>/` with the ZIP, `downloads.json` and `SHA256SUMS`. Verify with `shasum -a 256 -c SHA256SUMS` from that directory.
 3. Install locally with `python3 tools/install.py --addons-dir <path> --standalone-only` (preview first, then `--apply`). Only the Discovery folder is added or replaced, with a backup of the replaced one; no other folder and no saved file is touched.
 4. The CI build creates the standalone package as a verification artifact (tgf-discovery-download); it does not publish it. Publishing the ZIP (GitHub or CurseForge) is a separate, explicit step, and the CurseForge project is separate from the core's projects.
 5. The icon and artwork come from artwork/v1/TitanGatheredForever_Discovery/, drawn by `python3 tools/generate_discovery_art.py` and packaged by `python3 tools/generate_brand_icons.py`.
