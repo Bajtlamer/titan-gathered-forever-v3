@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Release 0.6.144 (2026-12-14): published on GitHub (tag v0.6.144, twenty-one assets byte-identical to the local package), CurseForge (seventeen files 10290791 to 10290812; Instances held back pending the owner's answer on a hand upload) and the website 1.4.32 (PR #23). It carries the daily records and Trends, the Instances module, the weapon type choice of Gear upgrades and twelve fixes.
+
 Source 0.6.144 (2026-12-13, branch fix/minimap-equip-icon): owner report: the minimap button's module list showed Equip Assistant without an icon (MinimapButton.MODULE_ICONS had no EquipAssistant entry). It now uses Interface\\Icons\\INV_Chest_Plate01. Installed locally.
 
 Source 0.6.143 (2026-12-13, branch fix/instances-reload-difficulty): owner report from the Instances window: one solo clear of The Hall of Thanes showed as three runs. The probe of 0.6.140 recorded GetInstanceInfo right after the /reload at 21:15:44 as difficulty 1, Normal, 5 players, against 0 at every other entry; the continuation check compared difficulties exactly. Now 0, 1 and nil are the same normal difficulty, and a one-time repair (instances.joined) joins runs split this way. Dry run on the saved data: one run, 4/4, 52 minutes inside, 118 kills. Installed locally.
