@@ -1,6 +1,6 @@
 # CurseForge Upload Texts
 
-English project text for all nineteen addons. Each file includes a short **Summary**, a self-contained **Description** with features, installation, controls, limitations and issue-reporting guidance, plus separate local upload notes and artwork links.
+English project text for the addons. Each file includes a short **Summary**, a self-contained **Description** with features, installation, controls, limitations and issue-reporting guidance, plus separate local upload notes and artwork links.
 
 Copy the Summary paragraph into the short summary field. Use the Description and its subsections as the main project description. Keep the local upload notes separate from the public text. Screenshot suggestions describe images to capture in game; they are not existing screenshots.
 
@@ -21,7 +21,7 @@ The text describes the current local implementations. It does not claim complete
 
 Packages and artwork: `package-bajt-fight-assist/`.
 
-## Optional catalogue modules
+## Optional Titan Gathered Forever modules
 
 - [Titan Gathered Forever: Alchemy](ref-titan-gathered-forever-alchemy.md)
 - [Titan Gathered Forever: Auction Items](ref-titan-gathered-forever-auction-items.md)
@@ -33,6 +33,7 @@ Packages and artwork: `package-bajt-fight-assist/`.
 - [Titan Gathered Forever: First Aid](ref-titan-gathered-forever-first-aid.md)
 - [Titan Gathered Forever: Fishing](ref-titan-gathered-forever-fishing.md)
 - [Titan Gathered Forever: Herbalism](ref-titan-gathered-forever-herbalism.md)
+- [Titan Gathered Forever: Instances](ref-titan-gathered-forever-instances.md)
 - [Titan Gathered Forever: Leatherworking](ref-titan-gathered-forever-leatherworking.md)
 - [Titan Gathered Forever: Mining](ref-titan-gathered-forever-mining.md)
 - [Titan Gathered Forever: Quests](ref-titan-gathered-forever-quests.md)
@@ -43,6 +44,6 @@ Packages and artwork: `package-bajt-fight-assist/`.
 
 - [Titan Gathered Forever: Discovery](ref-titan-gathered-forever-discovery.md)
 
-The catalogue modules require Titan Panel and the Titan Gathered Forever shared core. Main-project dependencies are listed in their individual files.
+The optional modules require the Titan Gathered Forever shared core. Titan Panel is optional. See the individual files for other dependencies.
 
 The earlier combined short summaries remain available in [ref-curseforge-project-summaries.md](../ref-curseforge-project-summaries.md).

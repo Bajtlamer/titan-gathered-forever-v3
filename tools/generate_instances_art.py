@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Render the emblem of Titan Gathered Forever: Instances and its derived sizes.
+"""Render the original procedural draft of the Titan Gathered Forever: Instances emblem.
 
 Drawn procedurally with Pillow in the family of the other emblems (the background and the gold frame of
 tools/generate_discovery_art.py): a dark midnight blue field, the antique gold bevel frame with clipped corners and one
 central subject, a stone dungeon gate with a skull keystone, a raised iron portcullis and a violet portal glow inside.
 The output is deterministic for one Pillow version. Writes master, 1024px logo, 400px avatar, 64px preview and Icon.tga
-to artwork/v1/TitanGatheredForever_Instances/; tools/generate_brand_icons.py then copies Icon.tga into the module.
+to artwork/v1/TitanGatheredForever_Instances/procedural/.
 """
 import argparse
 import math
@@ -124,7 +124,7 @@ def write(output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'artwork/v1' / FOLDER)
+    parser.add_argument('--output', type=Path, default=ROOT / 'artwork/v1' / FOLDER / 'procedural')
     args = parser.parse_args()
     write(args.output)
     print(f'Wrote the emblem files to {args.output}')
