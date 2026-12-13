@@ -1,6 +1,6 @@
 # PvP Board and World PvP Spots Implementation Plan
 
-> **For agentic workers:** Execute inline with test-first changes. The PvP design brief is `docs/superpowers/specs/2026-11-08-pvp-board-and-world-spots-design.md`.
+> **For agentic workers:** Execute inline with test-first changes. The PvP design brief is `plans/plan-pvp-board-and-world-spots-design.md`.
 
 **Goal:** Add a PvP Board for client-wide honor results and tracked PvP deaths, plus persistent map/minimap spots for honor-confirmed outdoor PvP kills.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** WoW Forever 1.60.1 Lua 5.1, existing Gathering/Map/Minimap/Reports modules, SavedVariables and LuaJIT tests.
 
-**Spec:** `docs/superpowers/specs/2026-11-08-pvp-board-and-world-spots-design.md`
+**Spec:** `plans/plan-pvp-board-and-world-spots-design.md`
 
 ## Global Constraints
 

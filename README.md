@@ -230,7 +230,7 @@ Read [AGENTS.md](AGENTS.md) for repository conventions, [the runtime reference](
 
 Every release provides one complete collection ZIP, the independent ZIPs, a download index with versions, dependencies, sizes and SHA-256 hashes, and checksums for every archive.
 
-`python3 tools/package.py` writes a clean upload folder to `dist/releases/<version>/`. Upload its contents to the website's download area. The complete collection includes Discovery, which keeps its own version in the download index. GitHub's automatic source archives are development source, not installable addons.
+`python3 tools/package.py` writes a clean upload folder to `dist/releases/<version>/`, with every ZIP and its changelogs, and nowhere else. Upload its contents to the website's download area. The complete collection includes Discovery, which keeps its own version in the download index. GitHub's automatic source archives are development source, not installable addons.
 
 Full details: [Releases and website downloads](ref-feature-details.md#releases-and-website-downloads).
 

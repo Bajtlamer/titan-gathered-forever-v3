@@ -286,7 +286,7 @@ Every release must provide:
 
 `python3 tools/package.py` builds the normal distributions and a clean upload directory at `dist/releases/<version>/`. Upload the contents of that version directory to the website's download area. The collection ZIP installs all modules; individual ZIPs let users select only their professions. Source archives supplied automatically by GitHub are development source, not installable addon packages.
 
-The complete collection ZIP and the individual downloads include Discovery, under its own version from its manifest; the download index lists it with that version. `python3 tools/package.py --standalone` still builds its separate release folder `dist/standalone/<folder>-<version>/` with the ZIP, a download index and checksums.
+The complete collection ZIP and the individual downloads include Discovery, under its own version from its manifest; the download index lists it with that version. `python3 tools/package.py --standalone` still builds its separate release folder `dist/releases/<folder>-<version>/` with the ZIP, a download index and checksums.
 
 Tagged GitHub releases use the same build and verification pipeline. Runtime ZIPs exclude tests, catalogue source JSON, private archives, Git metadata, development documents and unrelated addons. See [the release playbook](book-releases.md) for publishing steps.
 
