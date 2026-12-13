@@ -44,3 +44,4 @@ Use **Summary** for the short project summary and **Description**, including its
 - [Original painted PNG](../artwork/v1/TitanGatheredForever_Instances/master.png)
 
 Suggested screenshots include the Instances window with a filtered run list, the run tooltip showing boss times and loot, and an entrance pin on the world map.
+- CurseForge project: created by the owner on 2026-12-13 as "Titan Gathered Forever: Instances", project ID 1873433. The slug `titan-gathered-forever-instances` follows the other modules and is not yet confirmed (the public page refused an automated read). The project is in `PROJECTS` of `tools/curseforge_upload.py` and in `ref-curseforge-project-ids.md`; the upload tool sends it with the other modules, or alone with `--only TitanGatheredForever_Instances`.
