@@ -33,6 +33,7 @@ local function store()
     for _, key in ipairs({ 'runs', 'current', 'entrances', 'cleared' }) do
         if type(db[key]) ~= 'table' then db[key] = {} end
     end
+    db.probe = nil                                        -- the copy probe of 0.6.139 to 0.6.140, no longer kept
     return db
 end
 
@@ -234,47 +235,6 @@ local function split(db, run, realm, character)
     return fresh
 end
 
--- Live check: what the client tells about the copy of the instance at each entry (its info, the saved locks, the lock
--- time, the identities of the player, the pet and the party), to find an ID that tells a new copy from the same one.
--- Kept in instances.probe, the last 30 entries; read from the saved file, not shown.
-local PROBE_KEEP = 30
-local function values(fn, ...)
-    if type(fn) ~= 'function' then return 'missing' end
-    local function pack(...) return { n = select('#', ...), ... } end
-    local result = pack(pcall(fn, ...))
-    if not result[1] then return 'error' end
-    local parts = {}
-    for index = 2, math.max(2, result.n) do
-        local value = result[index]
-        parts[#parts + 1] = public(value) and tostring(value) or 'secret'
-    end
-    return table.concat(parts, ', ')
-end
--- The bosses of the copy as the lock reports them: one line per boss (name, texture, killed).
-local function encounters()
-    local list = {}
-    local ok, _, _, total = pcall(function() return GetInstanceLockTimeRemaining() end)
-    if ok and public(total) and integer(total) then
-        for index = 1, math.min(total, 30) do list[#list + 1] = values(GetInstanceLockTimeRemainingEncounter, index) end
-    end
-    return list
-end
-local function probe(db, map, at)
-    local entry = { at = at, map = map, info = values(GetInstanceInfo), lock = values(GetInstanceLockTimeRemaining),
-        encounters = encounters(), saved = {}, units = {} }
-    local ok, count = pcall(function() return GetNumSavedInstances and GetNumSavedInstances() end)
-    if ok and public(count) and integer(count) then
-        for index = 1, math.min(count, 20) do entry.saved[#entry.saved + 1] = values(GetSavedInstanceInfo, index) end
-    end
-    for _, unit in ipairs({ 'player', 'pet', 'party1', 'party2', 'party3', 'party4' }) do
-        local okGuid, guid = pcall(function() return UnitGUID and UnitGUID(unit) end)
-        if okGuid and guid ~= nil then entry.units[unit] = public(guid) and tostring(guid) or 'secret' end
-    end
-    if type(db.probe) ~= 'table' then db.probe = {} end
-    db.probe[#db.probe + 1] = entry
-    while #db.probe > PROBE_KEEP do table.remove(db.probe, 1) end
-end
-
 local function enter(map, name, kind, difficulty)
     local db, realm, character = store(), who()
     if not (db and realm) then return end
@@ -286,7 +246,6 @@ local function enter(map, name, kind, difficulty)
     end
     learn(db, map, at)
     pending = nil
-    pcall(probe, db, map, at)
     if run and run.map == map and run.difficulty == difficulty and not run.reset and integer(run.endAt)
         and at - run.endAt <= CONTINUE then
         run.enteredAt, run.lastAt = at, at
@@ -302,18 +261,6 @@ end
 local function inside()
     local run = current()
     if run and integer(run.enteredAt) then return run end
-end
-
--- Live check, read again inside: after a boss kill and when the server updates instance info.
-local PROBE_LATER = 20
-local function probeAgain(event)
-    local db = store()
-    local entry = db and type(db.probe) == 'table' and db.probe[#db.probe]
-    if not (entry and inside()) then return end
-    entry.later = entry.later or {}
-    if #entry.later >= PROBE_LATER then return end
-    entry.later[#entry.later + 1] = { at = now(), event = event, lock = values(GetInstanceLockTimeRemaining),
-        encounters = encounters() }
 end
 
 -- A run left open by a crash (no logout) ends at its last event.
@@ -405,10 +352,7 @@ function handlers.ENCOUNTER_END(id, name, _, _, success)
         unknown = not listed or nil }
     local total = Instances.Total(run)
     if total.cleared then store().cleared[clearKey(run.map, total.wing)] = true end
-    pcall(probeAgain, 'ENCOUNTER_END')
 end
-
-function handlers.UPDATE_INSTANCE_INFO() pcall(probeAgain, 'UPDATE_INSTANCE_INFO') end
 
 -- Every kill inside, hidden identities too: the count of the run (Kills.lua names them).
 function handlers.PARTY_KILL()

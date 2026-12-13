@@ -2,6 +2,12 @@
 
 Updated 2026-12-12. Versions up to 0.6.119 are published (released 2026-12-12) in release-notes/ref-0.6.119.md (0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.141
+
+### Removed
+
+- **The live check for an ID of the dungeon copy is removed, 0.6.141.** Its answer: the client tells nothing about which copy of a normal dungeon the player is in. The instance info carries the map only, a normal dungeon has no saved lock, the identities of creatures are hidden inside, and the lock lists the bosses (The Hall of Thanes, 2026-12-13) but marks none as killed, not even right after a kill. The records it kept in the saved data are deleted. A new copy is still told by the reset message, by a boss of the run dying again, and by being away more than 30 minutes.
+
 ## Source 0.6.140
 
 ### Added

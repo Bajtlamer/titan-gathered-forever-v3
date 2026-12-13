@@ -160,47 +160,15 @@ do
     eq(#runs(), 2, 'back in')
 end
 
--- the copy probe: every entry records what the client tells about the instance and its lock, to find an ID of the copy
+-- no copy probe: the client tells nothing about the copy (0.6.139 to 0.6.140 checked it); old probe data is dropped
 do
     local I = load()
-    _G.GetNumSavedInstances = function() return 1 end
-    _G.GetSavedInstanceInfo = function(i) return 'Stormwind Stockade', 123456789, 3600, 1, true, false, 0, false, 5 end
-    _G.GetInstanceLockTimeRemaining = function() return 0, false, 0, 0 end
-    _G.UnitGUID = function(unit) return unit == 'player' and 'Player-6946-ABC' or nil end
+    ns.db.instances = { probe = { { at = 1 } } }
     at('Stormwind Stockade', 'party', 34); clock = 2700000
     I.Handle('PLAYER_ENTERING_WORLD')
-    local probe = ns.db.instances.probe
-    eq(#probe, 1); eq(probe[1].at, clock); eq(probe[1].map, 34)
-    assert(probe[1].info:find('Stormwind Stockade', 1, true), probe[1].info)
-    assert(probe[1].saved[1]:find('123456789', 1, true), 'the lock ID')
-    assert(probe[1].lock:find('0', 1, true)); assert(probe[1].units.player == 'Player-6946-ABC')
-    for _ = 1, 40 do clock = clock + 10; outside(); I.Handle('PLAYER_ENTERING_WORLD'); at('Stormwind Stockade', 'party', 34); I.Handle('PLAYER_ENTERING_WORLD') end
-    eq(#ns.db.instances.probe, 30, 'the last 30 entries')
-    _G.GetNumSavedInstances, _G.GetSavedInstanceInfo, _G.GetInstanceLockTimeRemaining, _G.UnitGUID = nil, nil, nil, nil
-end
-
--- the probe reads the bosses of the copy at entry, again after a boss kill and when the server updates instance info
-do
-    local I = load()
-    local killed = 0
-    _G.GetInstanceLockTimeRemaining = function() return 0, false, 2, killed end
-    _G.GetInstanceLockTimeRemainingEncounter = function(i) return 'Boss ' .. i, nil, i <= killed end
-    at('Stormwind Stockade', 'party', 34); clock = 2800000
-    I.Handle('PLAYER_ENTERING_WORLD')
-    local entry = ns.db.instances.probe[#ns.db.instances.probe]
-    eq(#entry.encounters, 2, 'one line per boss'); assert(entry.encounters[1]:find('Boss 1, nil, false', 1, true), entry.encounters[1])
-    killed = 1; clock = clock + 60
+    eq(ns.db.instances.probe, nil, 'no probe kept')
     I.Handle('ENCOUNTER_END', 2756, 'Targorr the Dread', 1, 5, 1)
-    eq(#entry.later, 1, 'read again after the kill'); eq(entry.later[1].event, 'ENCOUNTER_END'); eq(entry.later[1].at, clock)
-    assert(entry.later[1].lock:find('2, 1', 1, true), entry.later[1].lock)
-    assert(entry.later[1].encounters[1]:find('true', 1, true), entry.later[1].encounters[1])
-    I.Handle('UPDATE_INSTANCE_INFO')
-    eq(#entry.later, 2); eq(entry.later[2].event, 'UPDATE_INSTANCE_INFO')
-    for _ = 1, 30 do I.Handle('UPDATE_INSTANCE_INFO') end
-    eq(#entry.later, 20, 'at most 20 reads per entry')
-    outside(); I.Handle('PLAYER_ENTERING_WORLD'); I.Handle('UPDATE_INSTANCE_INFO')
-    eq(#entry.later, 20, 'nothing recorded outside')
-    _G.GetInstanceLockTimeRemaining, _G.GetInstanceLockTimeRemainingEncounter = nil, nil
+    eq(ns.db.instances.probe, nil, 'nothing recorded after a kill')
 end
 
 -- a logout inside and a login hours later: the old run ends at the logout, a new run starts
