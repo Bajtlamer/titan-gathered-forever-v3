@@ -99,6 +99,7 @@ test('the tooltip shows the version, the installed modules with their state, Tit
         { 'TitanGatheredForever_Cooking', 'Titan Gathered Forever: Cooking', false },
         { 'TitanGatheredForever_Quests', 'Titan Gathered Forever: Quests', true },
         { 'TitanGatheredForever_Instances', 'Titan Gathered Forever: Instances', true },
+        { 'TitanGatheredForever_EquipAssistant', 'Titan Gathered Forever: Equip Assistant', true },
         { 'TitanGatheredForever_Discovery', 'Titan Gathered Forever: Discovery', true },
         { 'Bagnon', 'Bagnon', true },
     }
@@ -124,10 +125,12 @@ test('the tooltip shows the version, the installed modules with their state, Tit
     assert(text:find('[Interface\\Icons\\INV_Scroll_03]<ffffffff>Gathered Forever: Quests</> | <gray>Active</>', 1, true), text)   -- a scroll for Quests
     -- Instances has no material group: a stray switch never shows it Switched off; a dungeon gate skull for its icon
     assert(text:find('[Interface\\Icons\\INV_Misc_Bone_HumanSkull_01]<ffffffff>Gathered Forever: Instances</> | <gray>Active</>', 1, true), text)
+    -- Equip Assistant: a plate chestpiece, like its own artwork
+    assert(text:find('[Interface\\Icons\\INV_Chest_Plate01]<ffffffff>Gathered Forever: Equip Assistant</> | <gray>Active</>', 1, true), text)
     assert(not text:find('another version', 1, true), 'all modules match the core')
     assert(not text:find('Bagnon', 1, true))
     local modules = ns.MinimapButton.Modules()
-    eq(#modules, 6); eq(modules[6].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
+    eq(#modules, 7); eq(modules[7].label, 'Gathered Forever: Discovery')        -- by name, Discovery last
     assert(text:find('Titan Panel</> | <gray>Not installed</>', 1, true), text)
     assert(text:find('Left click', 1, true) and text:find('Right click', 1, true) and text:find('Drag', 1, true))
     button.scripts.OnLeave(button); eq(lines.shown, false)

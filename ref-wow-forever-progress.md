@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.144 (2026-12-13, branch fix/minimap-equip-icon): owner report: the minimap button's module list showed Equip Assistant without an icon (MinimapButton.MODULE_ICONS had no EquipAssistant entry). It now uses Interface\\Icons\\INV_Chest_Plate01. Installed locally.
+
 Source 0.6.143 (2026-12-13, branch fix/instances-reload-difficulty): owner report from the Instances window: one solo clear of The Hall of Thanes showed as three runs. The probe of 0.6.140 recorded GetInstanceInfo right after the /reload at 21:15:44 as difficulty 1, Normal, 5 players, against 0 at every other entry; the continuation check compared difficulties exactly. Now 0, 1 and nil are the same normal difficulty, and a one-time repair (instances.joined) joins runs split this way. Dry run on the saved data: one run, 4/4, 52 minutes inside, 118 kills. Installed locally.
 
 Source 0.6.141 (2026-12-13, branch feature/instances): live The Hall of Thanes run, solo, Faldrim Anvilmar killed at 21:12:39: GetInstanceLockTimeRemainingEncounter lists the four bosses but reports isKilled false at the entry, after ENCOUNTER_END, on UPDATE_INSTANCE_INFO and at the re-entry three minutes later; GetInstanceLockTimeRemaining stays 0, false, 4, 0. No copy ID exists for normal dungeons in this client. The probe (instances.probe) is removed and its saved entries are cleared. Installed locally.
