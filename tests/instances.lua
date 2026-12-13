@@ -184,6 +184,67 @@ do
     eq(#runs(), 2, 'new run after hours'); eq(runs()[1].inside, 120); eq(runs()[1].endAt, 3000120)
 end
 
+-- a /reload inside: the client reports difficulty 1 (Normal) for a moment where it otherwise reports 0; same run
+do
+    local I = load()
+    at('The Hall of Thanes', 'party', 3065, 0); clock = 3100000
+    I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 300; I.Handle('ENCOUNTER_END', 3493, 'Faldrim Anvilmar', 0, 5, 1)
+    clock = clock + 100; I.Handle('PLAYER_LOGOUT')
+    local saved = ns.db.instances
+    clock = clock + 2
+    I = load(saved)
+    at('The Hall of Thanes', 'party', 3065, 1)
+    I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 1, 'the reload continues the run')
+    clock = clock + 600; outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    clock = clock + 300; at('The Hall of Thanes', 'party', 3065, 0); I.Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 1, 'back with difficulty 0 again: still the same run')
+    eq(I.Total(runs()[1]).killed, 1)
+end
+
+-- runs split by that difficulty change (0.6.122 to 0.6.142) are joined once at load
+do
+    local function run(fields)
+        local base = { realm = 'Forever', character = 'Player-A', map = 3065, name = 'The Hall of Thanes', kind = 'party',
+                       bosses = {} }
+        for key, value in pairs(fields) do base[key] = value end
+        return base
+    end
+    local saved = { current = { ['Forever/Player-A'] = 5 }, cleared = {}, entrances = {}, runs = {
+        run({ map = 34, name = 'Stormwind Stockade', difficulty = 1, startAt = 1000, endAt = 2000, inside = 1000 }),
+        run({ difficulty = 0, startAt = 10000, endAt = 10455, inside = 455, kills = 28, gained = 780, size = 1,
+              items = { [2589] = 30, [774] = 1 }, bosses = { { id = 3493, name = 'Faldrim Anvilmar', at = 10300 } },
+              back = { at = 10450 } }),
+        run({ difficulty = 1, startAt = 10457, endAt = 12015, inside = 1558, kills = 38, gained = 1112, size = 1,
+              items = { [2589] = 20 }, wins = { { itemID = 1, kind = 1, roll = 50 } } }),
+        run({ difficulty = 0, startAt = 12357, endAt = 13516, inside = 1159, kills = 52, gained = 1546, size = 1,
+              items = { [2589] = 5 }, bosses = { { id = 3495, name = 'Infurnus', at = 12460 } } }),
+        run({ difficulty = 1, startAt = 13600, endAt = 13700, inside = 100, bosses = { { id = 3495, name = 'Infurnus', at = 13650 } } }),
+    } }
+    local I = load(saved)
+    at('Ironforge', 'none', 0); outside(); I.Handle('PLAYER_ENTERING_WORLD')
+    local list = runs()
+    eq(#list, 3, 'three split runs joined into one; a run with a boss killed again stays apart')
+    local joined = list[2]
+    eq(joined.startAt, 10000); eq(joined.endAt, 13516); eq(joined.inside, 455 + 1558 + 1159)
+    eq(joined.kills, 118); eq(joined.gained, 3438); eq(joined.items[2589], 55); eq(joined.items[774], 1)
+    eq(#joined.bosses, 2); eq(joined.bosses[2].name, 'Infurnus'); eq(#joined.wins, 1); eq(joined.back, nil)
+    eq(list[3].startAt, 13600, 'Infurnus again: a new copy')
+    eq(ns.db.instances.current['Forever/Player-A'], 3, 'the current run index follows')
+    eq(ns.db.instances.joined, 1)
+    -- a joined full clear confirms the total
+    local saved2 = { current = {}, cleared = {}, entrances = {}, runs = {
+        run({ difficulty = 0, startAt = 1, endAt = 100, bosses = { { id = 3493, at = 50 } } }),
+        run({ difficulty = 1, startAt = 102, endAt = 300, bosses = { { id = 3495, at = 150 }, { id = 3494, at = 200 }, { id = 3496, at = 250 } } }),
+    } }
+    load(saved2).Handle('PLAYER_ENTERING_WORLD')
+    eq(#runs(), 1); eq(ns.db.instances.cleared['3065:'], true, 'full clear recorded')
+    ns.db.instances = saved
+    -- once only
+    I = load(ns.db.instances); I.Handle('PLAYER_ENTERING_WORLD'); eq(#runs(), 3)
+end
+
 -- an instance reset: a boss killed again starts a new run, and so does entering after the reset message
 do
     local I = load()

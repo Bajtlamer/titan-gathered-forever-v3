@@ -183,6 +183,12 @@ end
 Instances.version = 0
 function Instances.EntranceChanged() Instances.version = Instances.version + 1 end
 
+-- Normal: the client reports 0 in a 5-player dungeon, and 1 (Normal) for a moment after a /reload inside it.
+local function sameDifficulty(a, b)
+    local function normal(d) return (d == nil or d == 0) and 1 or d end
+    return normal(a) == normal(b)
+end
+
 local function newRun(db, realm, character, map, name, kind, difficulty, at)
     local run = { realm = realm, character = character, map = map, name = name, kind = kind, difficulty = difficulty,
                   startAt = at, enteredAt = at, lastAt = at, bosses = {} }
@@ -246,7 +252,7 @@ local function enter(map, name, kind, difficulty)
     end
     learn(db, map, at)
     pending = nil
-    if run and run.map == map and run.difficulty == difficulty and not run.reset and integer(run.endAt)
+    if run and run.map == map and sameDifficulty(run.difficulty, difficulty) and not run.reset and integer(run.endAt)
         and at - run.endAt <= CONTINUE then
         run.enteredAt, run.lastAt = at, at
         run.back = snapshotOf(run, at)
@@ -261,6 +267,68 @@ end
 local function inside()
     local run = current()
     if run and integer(run.enteredAt) then return run end
+end
+
+-- Runs split by a /reload inside (0.6.122 to 0.6.142: difficulty 1 after the reload, 0 otherwise) are joined once, by
+-- the rules of a continued run: the same character and instance, back within 30 minutes, no reset, no boss killed again.
+local function joinable(first, second, last)
+    if not (type(first) == 'table' and type(second) == 'table') then return false end
+    if first.realm ~= second.realm or first.character ~= second.character or first.map ~= second.map then return false end
+    if last == second.difficulty or not sameDifficulty(last, second.difficulty) then return false end
+    if first.reset or integer(first.enteredAt) or not (integer(first.endAt) and integer(second.startAt)) then return false end
+    if second.startAt < first.endAt or second.startAt - first.endAt > CONTINUE then return false end
+    for _, a in ipairs(type(first.bosses) == 'table' and first.bosses or {}) do
+        for _, b in ipairs(type(second.bosses) == 'table' and second.bosses or {}) do
+            if a.id == b.id then return false end
+        end
+    end
+    return true
+end
+local function join(first, second)
+    for _, field in ipairs(COUNTERS) do add(first, field, second[field]) end
+    add(first, 'inside', second.inside)
+    if type(second.items) == 'table' then
+        first.items = type(first.items) == 'table' and first.items or {}
+        for itemID, quantity in pairs(second.items) do add(first.items, itemID, quantity) end
+    end
+    for _, key in ipairs({ 'bosses', 'wins' }) do
+        if type(second[key]) == 'table' and #second[key] > 0 then
+            first[key] = type(first[key]) == 'table' and first[key] or {}
+            for _, row in ipairs(second[key]) do first[key][#first[key] + 1] = row end
+        end
+    end
+    if integer(second.size) and second.size > (integer(first.size) and first.size or 0) then first.size = second.size end
+    first.endAt, first.lastAt, first.enteredAt, first.reset = second.endAt, second.lastAt, second.enteredAt, second.reset
+    first.back = second.back
+end
+local function repair()
+    local db = store()
+    if not db or db.joined then return end
+    local index, last = 1, nil
+    while index <= #db.runs do
+        local run = db.runs[index]
+        if last == nil then last = run.difficulty end
+        local nextIndex
+        for later = index + 1, #db.runs do
+            local other = db.runs[later]
+            if type(other) == 'table' and other.realm == run.realm and other.character == run.character then
+                nextIndex = later; break
+            end
+        end
+        if nextIndex and joinable(run, db.runs[nextIndex], last) then
+            last = db.runs[nextIndex].difficulty
+            join(run, db.runs[nextIndex])
+            local total = Instances.Total(run)
+            if total.cleared then db.cleared[clearKey(run.map, total.wing)] = true end
+            table.remove(db.runs, nextIndex)
+            for key, value in pairs(db.current) do
+                if value == nextIndex then db.current[key] = index elseif value > nextIndex then db.current[key] = value - 1 end
+            end
+        else
+            index, last = index + 1, nil
+        end
+    end
+    db.joined = 1
 end
 
 -- A run left open by a crash (no logout) ends at its last event.
@@ -295,7 +363,7 @@ local function itemOf(text) return tonumber(type(text) == 'string' and text:matc
 local handlers = {}
 
 function handlers.PLAYER_ENTERING_WORLD()
-    if not Instances.started then Instances.started = true; recover() end
+    if not Instances.started then Instances.started = true; pcall(repair); recover() end
     local map, name, kind, difficulty = place()
     if map then enter(map, name, kind, difficulty)
     else leave(inside(), now()) end
