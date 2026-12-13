@@ -250,9 +250,18 @@ local function values(fn, ...)
     end
     return table.concat(parts, ', ')
 end
+-- The bosses of the copy as the lock reports them: one line per boss (name, texture, killed).
+local function encounters()
+    local list = {}
+    local ok, _, _, total = pcall(function() return GetInstanceLockTimeRemaining() end)
+    if ok and public(total) and integer(total) then
+        for index = 1, math.min(total, 30) do list[#list + 1] = values(GetInstanceLockTimeRemainingEncounter, index) end
+    end
+    return list
+end
 local function probe(db, map, at)
     local entry = { at = at, map = map, info = values(GetInstanceInfo), lock = values(GetInstanceLockTimeRemaining),
-        saved = {}, units = {} }
+        encounters = encounters(), saved = {}, units = {} }
     local ok, count = pcall(function() return GetNumSavedInstances and GetNumSavedInstances() end)
     if ok and public(count) and integer(count) then
         for index = 1, math.min(count, 20) do entry.saved[#entry.saved + 1] = values(GetSavedInstanceInfo, index) end
@@ -293,6 +302,18 @@ end
 local function inside()
     local run = current()
     if run and integer(run.enteredAt) then return run end
+end
+
+-- Live check, read again inside: after a boss kill and when the server updates instance info.
+local PROBE_LATER = 20
+local function probeAgain(event)
+    local db = store()
+    local entry = db and type(db.probe) == 'table' and db.probe[#db.probe]
+    if not (entry and inside()) then return end
+    entry.later = entry.later or {}
+    if #entry.later >= PROBE_LATER then return end
+    entry.later[#entry.later + 1] = { at = now(), event = event, lock = values(GetInstanceLockTimeRemaining),
+        encounters = encounters() }
 end
 
 -- A run left open by a crash (no logout) ends at its last event.
@@ -384,7 +405,10 @@ function handlers.ENCOUNTER_END(id, name, _, _, success)
         unknown = not listed or nil }
     local total = Instances.Total(run)
     if total.cleared then store().cleared[clearKey(run.map, total.wing)] = true end
+    pcall(probeAgain, 'ENCOUNTER_END')
 end
+
+function handlers.UPDATE_INSTANCE_INFO() pcall(probeAgain, 'UPDATE_INSTANCE_INFO') end
 
 -- Every kill inside, hidden identities too: the count of the run (Kills.lua names them).
 function handlers.PARTY_KILL()
