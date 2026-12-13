@@ -374,7 +374,10 @@ hooksecurefunc = function(object, method, handler)
     local original = object[method]
     object[method] = function(...) original(...); handler(...) end
 end
-ns.Nav = { Dropdown = function(_, _, _, _, options, get, set) return { options = options, get = get, set = set, Sync = function() end } end,
+ns.Nav = { Dropdown = function(_, _, _, _, options, get, set)
+        local drop = frame(); drop.options, drop.get, drop.set, drop.Sync = options, get, set, function() end
+        return drop
+    end,
     Scrollbar = function(_, _, _, _, scrollTo, wheel)
         local slider = frame()
         slider.OnValueChanged = function(_, value) scrollTo(value) end
@@ -407,7 +410,9 @@ gear.Client.Usable = function() return true end
 local started
 gear.Live = { Status = function() return gear.Live.message end, OnEvent = function() end,
     Cancel = function(message) gear.Live.message = message end,
-    Start = function(slot, stat, armor, ahead) gear.Live.message = nil; started = { slot = slot, stat = stat, armor = armor, ahead = ahead } end }
+    Start = function(slot, stat, armor, ahead, kinds)
+        gear.Live.message = nil; started = { slot = slot, stat = stat, armor = armor, ahead = ahead, kinds = kinds }
+    end }
 assert(loadfile('TitanGatheredForever_EquipAssistant/View.lua'))('TitanGatheredForever_EquipAssistant', ns)
 gear.Initialize()
 gear.frame:OnEvent('AUCTION_HOUSE_SHOW')
@@ -430,9 +435,10 @@ assert(not rawget(panel, 'modes') and not rawget(panel, 'armor') and not rawget(
     'no modes, stat or armor choice, no Search more')
 -- The header says where the help comes from and what it looks for.
 assert(plain(panel.title:GetText()) == 'Gathered Equip Assistant' and plain(panel.subtitle:GetText()) == 'Gear upgrades')
--- Only the slots the character wears something in.
+-- Every slot, Head first; a slot with nothing on it says so (any item there is an upgrade).
 local options = panel.slot.options()
-assert(#options == 1 and options[1].value == 1, 'only equipped slots')
+assert(#options == 17 and options[1].value == 1 and plain(options[1].label) == 'Head', 'every slot')
+assert(options[2].value == 2 and plain(options[2].label) == 'Neck (empty)', plain(options[2].label))
 assert(plain(panel.status:GetText()):find('Pick a slot', 1, true), plain(panel.status:GetText()))
 
 -- Find upgrades without a slot asks for one; with a slot it searches with the worn armor type.
@@ -443,7 +449,59 @@ assert(ns.settings.equipAssistantSlot == 1)
 local criteria = plain(panel.criteria:GetText())
 assert(criteria:find('Head', 1, true) and criteria:find('level 30', 1, true) and criteria:find('more Agility', 1, true) and not criteria:find('DPS', 1, true), criteria)
 panel.find:OnClick()
-assert(started.slot == 1 and started.stat == 'agility' and started.armor == 'match')
+assert(started.slot == 1 and started.stat == 'agility' and started.armor == 'match' and started.kinds == nil)
+-- No weapon type choice outside the main and off hand.
+assert(panel.weapon and not panel.weapon:IsShown(), 'no weapon choice for Head')
+
+-- Main and off hand: the weapon type is a choice among the types the character has learned.
+Enum = { ItemClass = { Armor = 4, Weapon = 2 }, ItemArmorSubclass = { Generic = 0, Shield = 6 },
+    ItemWeaponSubclass = { Axe1H = 0, Axe2H = 1, Mace1H = 4, Mace2H = 5, Polearm = 6, Sword1H = 7, Sword2H = 8,
+        Staff = 10, Unarmed = 13, Dagger = 15 } }
+ns.WeaponMasters = { KnownSkills = function() return { dagger = true, sword1 = true, fist = true, bow = false } end }
+local dagger = item('INVTYPE_WEAPON', 2, 0); dagger.kind, dagger.subType, dagger.name = '2:15', 'Dagger', 'Old dagger'
+gear.Client.Equipped = function() return { [1] = helmet, [16] = dagger }, {} end
+panel.slot.set(16)
+assert(panel.weapon:IsShown(), 'a weapon choice for the main hand')
+local weaponLabels = {}
+for _, option in ipairs(panel.weapon.options()) do weaponLabels[#weaponLabels + 1] = plain(option.label) end
+assert(table.concat(weaponLabels, ', ') == 'Like the worn one (Dagger), Any learned type, One-handed swords, Daggers, Fist weapons',
+    table.concat(weaponLabels, ', '))
+assert(panel.weapon.get() == 'match')
+panel.find:OnClick()
+assert(started.slot == 16 and started.kinds and started.kinds['2:15'] and not started.kinds['2:7'], 'like the worn one')
+panel.weapon.set('sword1')
+assert(ns.settings.equipAssistantPrefs[ns.characterID].weapon16 == 'sword1', 'saved per character and hand')
+assert(plain(panel.criteria:GetText()):find('One-handed swords for level 30', 1, true), plain(panel.criteria:GetText()))
+panel.find:OnClick()
+assert(started.kinds['2:7'] and not started.kinds['2:15'], 'swords only')
+panel.weapon.set('any')
+panel.find:OnClick()
+assert(started.kinds['2:7'] and started.kinds['2:15'] and started.kinds['2:13'] and not started.kinds['2:8'], 'every learned type')
+-- A search for other types than now chosen is searched again.
+local weaponSnapshot = gear.NewSnapshot()
+weaponSnapshot.slot, weaponSnapshot.source, weaponSnapshot.at, weaponSnapshot.kindsKey = 16, 'live', now, '2:15'
+gear.Live.snapshot = weaponSnapshot
+gear.LiveChanged(weaponSnapshot); drain()
+assert(plain(panel.status:GetText()):find('Press Find upgrades', 1, true), plain(panel.status:GetText()))
+panel.weapon.set('match')
+-- Ranged too: the learned bows, crossbows, guns, thrown weapons and wands.
+Enum.ItemWeaponSubclass.Guns, Enum.ItemWeaponSubclass.Thrown = 3, 16
+ns.WeaponMasters = { KnownSkills = function() return { dagger = true, gun = true, thrown = true } end }
+local knife = item('INVTYPE_THROWN', 1, 0); knife.kind, knife.subType = '2:16', 'Thrown'
+gear.Client.Equipped = function() return { [1] = helmet, [18] = knife }, {} end
+panel.slot.set(18)
+assert(panel.weapon:IsShown(), 'a weapon choice for the ranged slot')
+weaponLabels = {}
+for _, option in ipairs(panel.weapon.options()) do weaponLabels[#weaponLabels + 1] = plain(option.label) end
+assert(table.concat(weaponLabels, ', ') == 'Like the worn one (Thrown), Any learned type, Guns, Thrown', table.concat(weaponLabels, ', '))
+panel.weapon.set('gun')
+assert(ns.settings.equipAssistantPrefs[ns.characterID].weapon18 == 'gun')
+panel.find:OnClick()
+assert(started.slot == 18 and started.kinds['2:3'] and not started.kinds['2:16'], 'guns only')
+panel.weapon.set('match')
+gear.Client.Equipped = function() return { [1] = helmet }, {} end
+panel.slot.set(1)
+gear.Live.snapshot = nil
 
 -- Results: only items with more Agility than the worn one, cheapest first, as item, gain and price.
 local snapshot = gear.NewSnapshot()

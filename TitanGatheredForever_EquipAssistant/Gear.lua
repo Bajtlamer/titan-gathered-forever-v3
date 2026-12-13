@@ -330,7 +330,8 @@ local function compare(stat, candidate, current, extra, delta)
     return delta[stat], previous, incoming
 end
 
-function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice)
+-- kinds (Gear.WantedKinds): the weapon types the main or off hand may take; without it a weapon slot keeps the worn type.
+function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds)
     local slots = slotsByEquip[candidate.equip]
     local required = math.max(candidate.required, auctionRequired or 0)
     if not slots or not candidate.usable or required > character.level then return end
@@ -347,7 +348,8 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
             if current == false or (twoHand and offHand == false) then
                 unknown = true
             elseif (not armor or candidate.armor == armor)
-                and not (WEAPON_SLOTS[slot] and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
+                and not (WEAPON_SLOTS[slot] and kinds and not kinds[candidate.kind])
+                and not (WEAPON_SLOTS[slot] and not kinds and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
                 and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
                 local extra = twoHand and offHand or nil
                 local delta, gain, before, after = {}, nil, nil, nil
@@ -387,8 +389,106 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
     return best, unknown
 end
 
+-- A slot with nothing on it: every stat 0, so any item that adds something is an upgrade.
+function Gear.Empty()
+    local stats = { dps = 0, ap = 0, rap = 0, spell = 0 }
+    for _, stat in ipairs(Gear.stats) do stats[stat.value] = 0 end
+    return { empty = true, stats = stats, bonus = {}, other = {} }
+end
+
+-- The weapon types the main hand, off hand and ranged slot can search, by the skill that allows them (WeaponMasters ids;
+-- shield is the Shield skill, wand the Wands skill). hands: 16 main hand, 17 off hand ('dual' only with dual wield), 18
+-- ranged. Held in the off hand needs no skill; a relic only the class that uses it.
+Gear.WEAPON_TYPES = {
+    { id = 'axe1', label = 'One-handed axes', class = 'Weapon', subclass = 'Axe1H', hands = { [16] = true, [17] = 'dual' } },
+    { id = 'axe2', label = 'Two-handed axes', class = 'Weapon', subclass = 'Axe2H', hands = { [16] = true } },
+    { id = 'mace1', label = 'One-handed maces', class = 'Weapon', subclass = 'Mace1H', hands = { [16] = true, [17] = 'dual' } },
+    { id = 'mace2', label = 'Two-handed maces', class = 'Weapon', subclass = 'Mace2H', hands = { [16] = true } },
+    { id = 'sword1', label = 'One-handed swords', class = 'Weapon', subclass = 'Sword1H', hands = { [16] = true, [17] = 'dual' } },
+    { id = 'sword2', label = 'Two-handed swords', class = 'Weapon', subclass = 'Sword2H', hands = { [16] = true } },
+    { id = 'dagger', label = 'Daggers', class = 'Weapon', subclass = 'Dagger', hands = { [16] = true, [17] = 'dual' } },
+    { id = 'fist', label = 'Fist weapons', class = 'Weapon', subclass = 'Unarmed', hands = { [16] = true, [17] = 'dual' } },
+    { id = 'staff', label = 'Staves', class = 'Weapon', subclass = 'Staff', hands = { [16] = true } },
+    { id = 'polearm', label = 'Polearms', class = 'Weapon', subclass = 'Polearm', hands = { [16] = true } },
+    { id = 'shield', label = 'Shields', class = 'Armor', subclass = 'Shield', hands = { [17] = true } },
+    { id = 'held', label = 'Held in off hand', class = 'Armor', subclass = 'Generic', hands = { [17] = true }, always = true },
+    { id = 'bow', label = 'Bows', class = 'Weapon', subclass = 'Bows', hands = { [18] = true } },
+    { id = 'crossbow', label = 'Crossbows', class = 'Weapon', subclass = 'Crossbow', hands = { [18] = true } },
+    { id = 'gun', label = 'Guns', class = 'Weapon', subclass = 'Guns', hands = { [18] = true } },
+    { id = 'thrown', label = 'Thrown', class = 'Weapon', subclass = 'Thrown', hands = { [18] = true } },
+    { id = 'wand', label = 'Wands', class = 'Weapon', subclass = 'Wand', hands = { [18] = true } },
+    { id = 'libram', label = 'Librams', class = 'Armor', subclass = 'Libram', hands = { [18] = true }, onlyClass = 'PALADIN' },
+    { id = 'idol', label = 'Idols', class = 'Armor', subclass = 'Idol', hands = { [18] = true }, onlyClass = 'DRUID' },
+    { id = 'totem', label = 'Totems', class = 'Armor', subclass = 'Totem', hands = { [18] = true }, onlyClass = 'SHAMAN' },
+}
+
+local function kindOf(entry)
+    local enums = Enum
+    local classID = enums and enums.ItemClass and enums.ItemClass[entry.class]
+    local subclasses = enums and (entry.class == 'Weapon' and enums.ItemWeaponSubclass or enums.ItemArmorSubclass)
+    local subclassID = subclasses and subclasses[entry.subclass]
+    if classID and subclassID then return classID .. ':' .. subclassID end
+end
+
+-- The types the slot can search for this character. known: skill id -> true (Client.KnownWeapons), nil when the client
+-- cannot tell (then every type of the slot is offered; the game's usable filter still hides the rest).
+function Gear.WeaponChoices(slot, known, character)
+    local list = {}
+    if slot ~= 16 and slot ~= 17 and slot ~= 18 then return list end
+    for _, entry in ipairs(Gear.WEAPON_TYPES) do
+        local hand = entry.hands[slot]
+        local learned = entry.always or (not entry.onlyClass and (not known or known[entry.id]))
+            or (entry.onlyClass and character and character.class == entry.onlyClass)
+        if hand and learned and (hand ~= 'dual' or (character and character.dualWield)) and kindOf(entry) then
+            list[#list + 1] = { value = entry.id, label = entry.label, kind = kindOf(entry) }
+        end
+    end
+    return list
+end
+
+-- The weapon types a search of the slot takes, as a set of 'classID:subclassID', from the choice: a type id, 'any'
+-- (every type offered) or 'match' (the worn one; every type when the hand is empty). A type no longer offered counts as
+-- 'match'. nil means no restriction (an armor slot, or a weapon slot without any type to offer).
+function Gear.WantedKinds(slot, choice, current, known, character)
+    local worn = type(current) == 'table' and current.kind or nil
+    if slot ~= 16 and slot ~= 17 and slot ~= 18 then return end
+    local choices, kinds = Gear.WeaponChoices(slot, known, character), {}
+    for _, entry in ipairs(choices) do
+        if entry.value == choice then kinds[entry.kind] = true; return kinds end
+    end
+    if choice ~= 'any' and worn then return { [worn] = true } end
+    for _, entry in ipairs(choices) do kinds[entry.kind] = true end
+    if next(kinds) then return kinds end
+end
+
+-- One text for a set of kinds, sorted, to tell whether two searches looked for the same types.
+function Gear.KindsKey(kinds)
+    if type(kinds) ~= 'table' then return kinds end
+    local list = {}
+    for kind in pairs(kinds) do list[#list + 1] = kind end
+    table.sort(list)
+    return table.concat(list, ',')
+end
+
 local Client = {}
 Gear.Client = Client
+
+-- The weapon skills of the character (WeaponMasters reads the spell book and the skill lines) and the Shield skill.
+-- nil when the client cannot tell.
+function Client.KnownWeapons()
+    local masters = ns.WeaponMasters
+    local ok, known = call(masters and masters.KnownSkills)
+    if not ok or type(known) ~= 'table' then return end
+    local result = {}
+    for id, has in pairs(known) do result[id] = has == true end
+    local spell = (C_SpellBook and C_SpellBook.IsSpellKnown) or IsPlayerSpell or IsSpellKnown
+    local shieldOK, shield = call(spell, 9116)
+    result.shield = shieldOK and shield == true
+    local wandOK, wand = call(spell, 5009)
+    local classOK, _, class = call(UnitClass, 'player')
+    result.wand = (wandOK and wand == true) or (classOK and CASTERS[class] == true) or false
+    return result
+end
 
 function Client.EquipLocation(itemID)
     local ok, _, _, _, equip, _, classID, subclassID = call(C_Item and C_Item.GetItemInfoInstant, itemID)
@@ -595,7 +695,8 @@ function Client.Equipped()
         local itemID = public(GetInventoryItemID('player', slot), 'number')
         local link = public(GetInventoryItemLink('player', slot), 'string')
         if link then equipped[slot] = Client.Item(link) or false
-        elseif itemID then equipped[slot] = false end
+        elseif itemID then equipped[slot] = false
+        else equipped[slot] = Gear.Empty() end
         if equipped[slot] == false and itemID then loading[#loading + 1] = itemID end
     end
     return equipped, loading

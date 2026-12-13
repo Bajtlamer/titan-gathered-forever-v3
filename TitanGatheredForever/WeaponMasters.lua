@@ -130,6 +130,8 @@ local function knownSkills()
     return known
 end
 
+WeaponMasters.KnownSkills = knownSkills
+
 -- The rows of a master: { label, status = 'known' | 'learn' | 'class' | 'level' | 'unknown', cost, level }.
 function WeaponMasters.Rows(npcID)
     local master = WeaponMasters.masters[npcID]

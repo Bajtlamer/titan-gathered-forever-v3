@@ -325,7 +325,8 @@ function Scan.DefaultAPI()
 end
 
 -- The button sits in the bottom strip of the auction house, left of the button already at its right end: Gear
--- upgrades on the Buy tab, the game's Cancel Auction on the Auctions tab, otherwise the corner itself.
+-- upgrades on the Buy tab, the game's Cancel Auction on the Auctions tab, otherwise the corner itself. It hides over the
+-- listings of one item (detailView).
 local function neighbour(frame)
     local gear = ns.EquipAssistant and ns.EquipAssistant.button
     local auctions = frame.AuctionsFrame
@@ -357,9 +358,21 @@ function Scan.Details()
     return text, fraction
 end
 
+-- The listings of one item (ItemBuy, CommoditiesBuy) show the game's own price and Buyout in the strip; the button and
+-- its status step away there, and a running scan goes on.
+local function detailView(frame)
+    local modes = _G.AuctionHouseFrameDisplayMode
+    if not (modes and frame and frame.GetDisplayMode) then return false end
+    local ok, mode = pcall(frame.GetDisplayMode, frame)
+    return ok and mode ~= nil and (mode == modes.ItemBuy or mode == modes.CommoditiesBuy)
+end
+
 function Scan.RefreshButton()
     local button, label, bar = Scan.button, Scan.label, Scan.bar
     if not button then return end
+    local hidden = detailView(_G.AuctionHouseFrame)
+    if button.SetShown then button:SetShown(not hidden) end
+    if hidden then return end
     Scan.Place()
     local instance = Scan.instance
     local text, fraction = Scan.Details()

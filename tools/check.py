@@ -64,6 +64,7 @@ commands = [
     [runtime, 'tests/equip_assistant.lua'],
     [runtime, 'tests/equip_live_search.lua'],
     [runtime, 'tests/equip_live_direct.lua'],
+    [runtime, 'tests/equip_weapon_types.lua'],
     [runtime, 'tests/auction_undercut.lua'],
     [runtime, 'tests/auction_history.lua'],
     [runtime, 'tests/legacy_folders.lua'],
