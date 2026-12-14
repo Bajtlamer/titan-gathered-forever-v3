@@ -67,12 +67,28 @@ function Switches.Init(savedDB, characterID, settings)
     entry.carried = true
 end
 
-local function learned(kind)
-    if not ns.Professions or not ns.Professions.Readable or not ns.Professions.Readable() then return nil end
-    for _, row in ipairs(ns.Professions.Rows()) do
-        if row.kind == kind then return true end
+-- The learned professions as a set, read once and kept until the skills change (Invalidate on SKILL_LINES_CHANGED):
+-- the minimap asks for every node five times a second. While the client reports nothing yet (nil) it is asked again
+-- at most once a second.
+local cache
+local function now() return GetTime and GetTime() or 0 end
+function Switches.Invalidate() cache = nil end
+local function learnedSet()
+    if cache and (cache.set or now() - cache.at < 1) then return cache.set end
+    local set
+    local P = ns.Professions
+    if P and P.Readable and P.Readable() then
+        set = {}
+        for _, row in ipairs(P.Rows()) do set[row.kind] = true end
     end
-    return false
+    cache = { set = set, at = now() }
+    return set
+end
+
+local function learned(kind)
+    local set = learnedSet()
+    if not set then return nil end
+    return set[kind] == true
 end
 
 -- Whether the aspect of a profession is shown for the character playing.

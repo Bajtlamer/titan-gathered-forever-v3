@@ -7,8 +7,11 @@ local IDS = { Mining = 186, Herbs = 182, Tailoring = 197, Alchemy = 171, Blacksm
     Engineering = 202, Leatherworking = 165, Skinning = 393, Cooking = 185, Fishing = 356, FirstAid = 129 }
 local learned, readable
 
+local calls, clock = 0, 0
+GetTime = function() return clock end
 local function skillStub()
     C_SkillInfo = { GetSkillLineInfoByID = function(id)
+        calls = calls + 1
         if not readable then return nil end
         for kind, skill in pairs(IDS) do
             if skill == id then
@@ -51,6 +54,7 @@ end)
 test('unreadable skills keep everything on', function()
     local S = fresh().ProfessionSwitches
     readable = false
+    S.Invalidate()
     eq(S.On('module', 'Tailoring'), true)
     eq(S.On('sparkle', 'Skinning'), true)
 end)
@@ -82,11 +86,45 @@ test('old account-wide off carries over once', function()
     eq(S.On('module', 'Alchemy'), true)
 end)
 
-test('learned later turns on', function()
+test('learned later turns on when the skills change', function()
     local S = fresh().ProfessionSwitches
     eq(S.On('module', 'Tailoring'), false)
     learned.Tailoring = 1
+    S.Invalidate()                                            -- SKILL_LINES_CHANGED
     eq(S.On('module', 'Tailoring'), true)
+end)
+
+test('the learned set is read once until the skills change', function()
+    local S = fresh().ProfessionSwitches
+    S.Invalidate()
+    calls = 0
+    for _ = 1, 200 do S.On('spots', 'Mining'); S.On('pins', 'Alchemy') end
+    assert(calls <= 24, 'C_SkillInfo read ' .. calls .. ' times')
+    learned.Alchemy = 1
+    eq(S.On('pins', 'Alchemy'), false)                        -- cached until the event
+    S.Invalidate()
+    eq(S.On('pins', 'Alchemy'), true)
+end)
+
+test('unreadable skills are asked again at most once a second', function()
+    local S = fresh().ProfessionSwitches
+    readable, clock = false, 100
+    S.Invalidate()
+    calls = 0
+    for _ = 1, 200 do eq(S.On('module', 'Tailoring'), true) end
+    assert(calls <= 12, 'C_SkillInfo read ' .. calls .. ' times')
+    readable = true
+    eq(S.On('module', 'Tailoring'), true)                     -- still within the second
+    clock = 101.5
+    eq(S.On('module', 'Tailoring'), false)                    -- read again: not learned
+end)
+
+test('secret skill values count as not readable', function()
+    local ns = fresh()
+    ns.IsPublic = function() return false end
+    ns.ProfessionSwitches.Invalidate()
+    eq(ns.Professions.Readable(), false)
+    eq(ns.ProfessionSwitches.On('module', 'Mining'), true)
 end)
 
 test('per character', function()

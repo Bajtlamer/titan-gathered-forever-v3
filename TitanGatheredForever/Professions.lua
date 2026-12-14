@@ -32,7 +32,8 @@ end
 function ns.Professions.Readable()
     for _, skill in ipairs(skills) do
         local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, skill[1])
-        if ok and type(info) == 'table' then return true end
+        -- secret values count as not reported, as in Rows
+        if ok and type(info) == 'table' and ns.IsPublic(info.name) and ns.IsPublic(info.rank) then return true end
     end
     return false
 end

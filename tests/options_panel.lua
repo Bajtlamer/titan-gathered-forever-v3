@@ -232,6 +232,7 @@ test('a character with no profession still lists every profession, unchecked', f
         return { { id = 'Mining', label = 'Mining', kind = 'profession' }, { id = 'Tailoring', label = 'Tailoring', kind = 'profession' } }
     end
     ns.ProfessionSwitches.Set('module', 'Mining', nil)
+    ns.ProfessionSwitches.Invalidate()                     -- SKILL_LINES_CHANGED
     local page = Options.pages.professions
     page.frame:Show()
     eq(checkFor(page, 'Mining'):GetChecked(), false)
@@ -239,6 +240,7 @@ test('a character with no profession still lists every profession, unchecked', f
     click(checkFor(page, 'Tailoring'))
     eq(ns.ProfessionSwitches.On('module', 'Tailoring'), true)
     ns.Professions.Rows, ns.Catalog.Modules = rows, modules
+    ns.ProfessionSwitches.Invalidate()
     ns.ProfessionSwitches.Set('module', 'Tailoring', nil)
 end)
 

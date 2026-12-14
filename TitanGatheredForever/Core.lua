@@ -578,6 +578,12 @@ frame:SetScript('OnEvent', function(_, event, ...)
         local _, message = ...
         if ns.Chests then ns.Chests.Error(message) end; return
     elseif event == 'SKILL_LINES_CHANGED' then
+        -- the learned professions changed: the profession switches that follow them are read again and shown
+        if ns.ProfessionSwitches then
+            ns.ProfessionSwitches.Invalidate()
+            if ns.UpdateGathering then pcall(ns.UpdateGathering) end
+            if ns.ScheduleRefresh then pcall(ns.ScheduleRefresh) end
+        end
         if ns.Chests then pcall(ns.Chests.SkillChanged) end
         if ns.RankHint then pcall(ns.RankHint.Check) end
     end
