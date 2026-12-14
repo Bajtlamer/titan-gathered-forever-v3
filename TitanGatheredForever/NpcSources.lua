@@ -273,6 +273,36 @@ function Npc.Skills()
     return skills
 end
 
+-- The professions the character has learned, as a set, or nil while the client does not report them yet (then a
+-- "My professions" filter shows every profession). An empty set: the character has no profession.
+function Npc.Mine()
+    local P = ns.Professions
+    if P and P.Readable and not P.Readable() then return nil end
+    local skills = Npc.Skills()
+    if not skills then return nil end
+    local set = {}
+    for kind in pairs(skills) do set[kind] = true end
+    return set
+end
+
+-- Whether a profession passes a profession filter: nil or false (All professions), 'mine' or one profession.
+function Npc.Wanted(filter, kind, mine)
+    if not filter then return true end
+    if filter == 'mine' then
+        if mine == nil then mine = Npc.Mine() end
+        return mine == nil or mine == false or mine[kind] == true
+    end
+    return kind == filter
+end
+
+-- The note of a list that "My professions" left empty because the character has no profession, else nil.
+function Npc.MineHint(shown, mineChosen)
+    if shown > 0 or not mineChosen then return nil end
+    local mine = Npc.Mine()
+    if mine == nil or next(mine) ~= nil then return nil end
+    return 'This character has no profession learned. Choose All professions.'
+end
+
 -- true: the player has the skill, false: not enough skill, nil: unknown requirement or unreadable skills.
 function Npc.CanLearn(skills, kind, required)
     if not skills or type(required) ~= 'number' then return nil end
@@ -668,15 +698,10 @@ end
 -- taught) and next (it teaches the character's next rank of that profession). Rows carry the
 -- place the map would use (zone and coordinates in percent), or nil when the position is unknown.
 function Npc.Trainers(status, kind)
-    local side, mine = playerSide(), nil
-    if kind == 'mine' then
-        mine = Npc.Skills()
-        if mine and next(mine) == nil then mine = nil end           -- not reported yet: every profession
-    end
-    local function wanted(profession)
-        if kind == 'mine' then return mine == nil or mine[profession] ~= nil end
-        return not kind or profession == kind
-    end
+    local side = playerSide()
+    -- My professions: the learned ones; while the client reports none yet, every profession (Npc.Mine)
+    local mine = kind == 'mine' and (Npc.Mine() or false) or nil
+    local function wanted(profession) return Npc.Wanted(kind, profession, mine) end
     local nextRanks = setmetatable({}, { __index = function(t, profession)
         local value = Npc.NextRank(profession) or false
         rawset(t, profession, value); return value
@@ -782,10 +807,11 @@ function Npc.Unlearned(character, vendorOnly, kindFilter)
     for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
     table.sort(ids)
     local skills = Npc.Skills()
+    local mine = kindFilter == 'mine' and (Npc.Mine() or false) or nil
     local playerLevel = UnitLevel and UnitLevel('player')
     if type(playerLevel) ~= 'number' then playerLevel = nil end
     local function add(npcID, npcName, kind, display, skill, price, role, rank, itemID, spellID)
-        if not recipeKinds[kind] or (kindFilter and kind ~= kindFilter) or not installed(kind) then return end
+        if not recipeKinds[kind] or not Npc.Wanted(kindFilter, kind, mine) or not installed(kind) then return end
         if not rank then
             local known = K and K.IsKnown(character, kind, display)
             if known == nil then unreadSet[kind] = true; return end
@@ -824,7 +850,7 @@ function Npc.Unlearned(character, vendorOnly, kindFilter)
         end
         for _, row in ipairs(record.vendor or {}) do
             -- Only the professions in view are looked up: every lookup of an unknown item is a request to the server.
-            local wanted = recipeKinds[row.kind] and (not kindFilter or row.kind == kindFilter)
+            local wanted = recipeKinds[row.kind] and Npc.Wanted(kindFilter, row.kind, mine)
             local name = wanted and Npc.ItemRecipeName(row.itemID)
             if not wanted then -- not listed, nothing to load
             elseif name then add(id, record.name, row.kind, name, row.skill, row.price, 'Vendor', nil, row.itemID)

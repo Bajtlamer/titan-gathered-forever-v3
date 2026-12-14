@@ -1,7 +1,8 @@
 local _, ns = ...
 -- The profit list: every recipe of the recipe book with what its materials cost, what the product sells for and
 -- the profit of one craft, best first. A click opens the reagent window of the recipe.
-local Browser = { offset = 0, total = 0 }
+-- kind: 'mine' (My professions, the default), a profession, or nil for all professions.
+local Browser = { offset = 0, total = 0, kind = 'mine' }
 ns.ProfitBrowser = Browser
 
 local ROWS, ROW_HEIGHT, WHEEL_STEP = 16, 22, 3
@@ -243,7 +244,7 @@ function Browser.Show()
                 Browser.mine, Browser.offset = value, 0; Browser.Refresh()
             end)
         w.kindButton = ns.Nav.Dropdown(w, 175, -65, 150, function()
-            local list = { { value = false, label = 'All professions' } }
+            local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
             for _, kind in ipairs(ns.Profit.Kinds()) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
             return list
         end, function() return Browser.kind or false end, function(value)

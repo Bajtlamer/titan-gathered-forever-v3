@@ -1,5 +1,6 @@
 local _, ns = ...
-local Browser = { offset = 0, total = 0, vendorOnly = false }
+-- kind: 'mine' (My professions, the default), a profession, or nil for all professions.
+local Browser = { offset = 0, total = 0, vendorOnly = false, kind = 'mine' }
 ns.RecipeBrowser = Browser
 
 local ROWS, ROW_HEIGHT, WHEEL_STEP = 16, 22, 3
@@ -163,6 +164,8 @@ function Browser.Refresh()
     ns.Nav.SyncScrollbar(w.slider, Browser.offset, math.max(0, Browser.total - ROWS))
     local notes = {}
     if skillHint then notes[#notes + 1] = skillHint end
+    local mineHint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
+    if mineHint then notes[#notes + 1] = mineHint end
     if #unread > 0 then
         local names = {}
         for _, kind in ipairs(unread) do names[#names + 1] = ns.NpcSources.Label(kind) end
@@ -193,7 +196,7 @@ function Browser.Show()
             Browser.vendorOnly, Browser.offset = value, 0; Browser.Refresh()
         end)
         w.kindButton = ns.Nav.Dropdown(w, 175, -65, 190, function()
-            local list = { { value = false, label = 'All professions' } }
+            local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
             for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.RecipeKinds)) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
             return list
         end, function() return Browser.kind or false end, function(value) Browser.SetKind(value or nil) end)

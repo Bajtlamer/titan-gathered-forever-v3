@@ -1,5 +1,6 @@
 local _, ns = ...
-local Browser = { offset = 0, total = 0, status = 'unvisited' }
+-- kind: 'mine' (My professions, the default), a profession, or nil for all professions.
+local Browser = { offset = 0, total = 0, status = 'unvisited', kind = 'mine' }
 ns.TrainerBrowser = Browser
 
 local ROWS, ROW_HEIGHT, WHEEL_STEP = 16, 22, 3
@@ -149,7 +150,9 @@ function Browser.Refresh()
     local unknown = 0
     for _, row in ipairs(rows) do if not row.x then unknown = unknown + 1 end end
     local lines = {}
-    if unknown > 0 then lines[1] = unknown .. ' trainers have no known position and cannot be shown on the map.' end
+    local hint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
+    if hint then lines[#lines + 1] = hint end
+    if unknown > 0 then lines[#lines + 1] = unknown .. ' trainers have no known position and cannot be shown on the map.' end
     w.footer:SetText(table.concat(lines, '\n'))
 end
 

@@ -111,6 +111,7 @@ test('the window lists recipes, filters, searches and scrolls', function()
     local ns = newNs()
     installFrames()
     local B = ns.ProfitBrowser
+    eq(B.kind, 'mine')                                               -- opens on My professions
     B.Show()
     eq(B.mine, false)                                                -- nothing was read for the character: all recipes
     eq(B.total, 3); eq(rawget(ns, 'x'), nil)

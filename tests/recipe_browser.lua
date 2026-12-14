@@ -317,7 +317,8 @@ test('the list scrolls with the mouse wheel and a scroll bar instead of paging',
     eq(#source.options(), 2); eq(source.get(), false)
     source.set(true); eq(B.offset, 0); eq(B.vendorOnly, true); eq(source.get(), true)
     local kind = sets[2]
-    eq(kind.options()[1].label, 'All professions'); assert(#kind.options() == 13)
+    eq(kind.options()[1].label, 'All professions'); eq(kind.options()[2].label, 'My professions')
+    assert(#kind.options() == 14)
     kind.set('Alchemy'); eq(B.kind, 'Alchemy'); eq(kind.get(), 'Alchemy'); kind.set(false); eq(B.kind, nil)
 end)
 
@@ -327,6 +328,7 @@ test('recipes open up to the skill of the character; a profession not learned sh
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
     eq(B.skillFilter, 'mine')
+    eq(B.kind, 'mine')                                        -- opens on My professions
     local rows = { { kind = 'Mining', skill = 125 }, { kind = 'Mining', skill = 120 }, { kind = 'Tailoring', skill = 50 },
         { kind = 'Mining' } }
     local kept, hidden = B.UpToSkill(rows, { Mining = 120 })

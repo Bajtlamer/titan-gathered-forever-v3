@@ -87,8 +87,10 @@ test('my professions lists the trainers of the professions the character has now
     local ns = newNs()
     ns.Professions = { Rows = function() return { { kind = 'Mining', rank = 10, maxRank = 75 } } end }
     eq(#ns.NpcSources.Trainers('all', 'mine'), 1); eq(ns.NpcSources.Trainers('all', 'mine')[1].kind, 'Mining')
-    ns.Professions = { Rows = function() return {} end }
+    ns.Professions = { Rows = function() return {} end, Readable = function() return false end }
     eq(#ns.NpcSources.Trainers('all', 'mine'), 3)                                  -- professions not reported yet
+    ns.Professions = { Rows = function() return {} end, Readable = function() return true end }
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 0)                                  -- no profession: no trainer (0.6.145)
 end)
 
 test('each trainer row says the highest rank it teaches and whether it is the character next rank', function()
@@ -220,6 +222,12 @@ test('clicking a row opens the map at the trainer and marks it', function()
     B.Refresh(); line = B.window.lines[1]                 -- all zones unknown: sorted by name
     scriptsOf(line).OnClick(line)
     eq(opened[#opened], 1415)
+end)
+
+test('the Trainers window opens on My professions', function()
+    local ns = newNs()
+    assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
+    eq(ns.TrainerBrowser.kind, 'mine')
 end)
 
 for _, entry in ipairs(tests) do
