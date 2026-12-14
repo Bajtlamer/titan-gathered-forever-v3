@@ -404,7 +404,7 @@ test('creatures, rare creatures and quests open up to the level of the character
     kept, hidden = L.UpToLevel(rows, function(row) return row.minLevel end)
     eq(#kept, 3); eq(hidden, 0)
     UnitLevel = nil
-    eq(L.LevelHint('creatures', 0, 1, 20), 'No creatures up to level 20. Choose All levels.')
+    eq(strip(L.LevelHint('creatures', 0, 1, 20)), 'No creatures up to level 20. Choose All levels.')
     eq(L.LevelHint('creatures', 1, 1, 20), nil)
     local labels = {}
     for _, option in ipairs(ns.KillsView.levelFilter.options()) do labels[#labels + 1] = option.label end
@@ -425,7 +425,8 @@ test('the level hint names the level filter after the type filter, and drops are
     eq(#K.Rows(), 0)
     local creatures
     for _, mode in ipairs(K.modes) do if mode.value == 'creatures' then creatures = mode end end
-    eq(creatures.levelHint(), 'No creatures up to level 20. Choose All levels.')   -- not "no creature of this type"
+    eq(strip(creatures.levelHint()), 'No creatures up to level 20. Choose All levels.')   -- not "no creature of this type"
+    assert(creatures.levelHint():find(ns.Style.Value(20), 1, true), 'the level is styled as a value')
     K.kind = 'all'
     eq(#K.Rows(), 1); eq(creatures.levelHint(), nil)
     eq(#K.DropRows(), 2)                                     -- Creature drops has no level filter
@@ -436,7 +437,7 @@ test('the level hint names the level filter after the type filter, and drops are
     Q.status = 'done'
     eq(#Q.Rows(), 0)
     local quests = Q.modes[1]
-    eq(quests.levelHint(), 'No quests up to level 20. Choose All levels.')
+    eq(strip(quests.levelHint()), 'No quests up to level 20. Choose All levels.')
     Q.status = 'all'
     eq(#Q.Rows(), 1); eq(quests.levelHint(), nil)
     ns.QuestIncome = income

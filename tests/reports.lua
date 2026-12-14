@@ -530,6 +530,7 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     -- a choice that is gone falls back to This character, All characters stays
     eq(w.character, false)
     w.character = 'gone'; ns.EconomyView.Refresh(); eq(w.character, 'player')
+    eq(w.scopeNote.text, ns.Style.Label('Recorded history for the selected character'))   -- the totals follow at once
     ns.characterID = previousCharacter
 end)
 test('profession statistics attach below the native window, preserve recipe counts and show scoped history',function()

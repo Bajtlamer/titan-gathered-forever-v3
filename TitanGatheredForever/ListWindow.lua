@@ -50,7 +50,7 @@ function ListWindow.CharacterHint(view, w, mode)
             local ok, rows = pcall(mode.rows, view)
             filter.set(current)
             if ok and type(rows) == 'table' and #rows > 0 then
-                return 'Nothing recorded for this character. Choose All characters.'
+                return ns.Style.Label('Nothing recorded for this character. Choose All characters.')
             end
             return nil
         end
@@ -81,7 +81,8 @@ end
 -- The text of a list the level filter alone emptied, else nil.
 function ListWindow.LevelHint(what, shown, hidden, level)
     if shown > 0 or hidden == 0 or not level then return nil end
-    return 'No ' .. what .. ' up to level ' .. level .. '. Choose All levels.'
+    local Style = ns.Style
+    return Style.Label('No ' .. what .. ' up to level ') .. Style.Value(level) .. Style.Label('. Choose All levels.')
 end
 
 -- The level choice of a view (view.level): 'mine' (the default, up to the character's level) or 'all'.
@@ -191,8 +192,9 @@ function ListWindow.Create(spec)
         end
         local hint = view.total == 0 and needle == '' and mode.levelHint and mode.levelHint() or nil
         if not hint and view.total == 0 and needle == '' and view.all == 0 then hint = ListWindow.CharacterHint(view, w, mode) end
-        w.empty:SetText(view.total > 0 and '' or ns.Style.Label(hint or (needle ~= '' and 'Nothing matches this search.'
-            or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty))))
+        -- the hints come styled (a level is a value); the other texts are labels
+        w.empty:SetText(view.total > 0 and '' or hint or ns.Style.Label(needle ~= '' and 'Nothing matches this search.'
+            or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty)))
         ns.Nav.SyncScrollbar(w.slider, view.offset, math.max(0, view.total - ROWS))
         w.footer:SetText(mode.footer and mode.footer(view, rows, extra) or '')
     end

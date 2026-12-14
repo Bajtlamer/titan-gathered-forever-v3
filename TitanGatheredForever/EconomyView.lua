@@ -103,7 +103,10 @@ function View.Refresh()
     window.choices, window.scopes = characterChoices(db, realm)
     local scope = window.scopes[window.character]
     -- a choice that no longer exists falls back to This character; All characters (false) has no scope and stays
-    if window.character ~= false and not scope then window.character = ns.characterID or false end
+    if window.character ~= false and not scope then
+        window.character = ns.characterID or false
+        scope = window.scopes[window.character]
+    end
     local id, seller
     if scope then id, seller = scope.id, scope.name end
     window.scopeNote:SetText(Style.Label(scope and 'Recorded history for the selected character'
