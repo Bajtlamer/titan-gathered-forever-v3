@@ -40,6 +40,24 @@ function ListWindow.DefaultCharacter(view)
     return setmetatable(view, meta)
 end
 
+-- The text of a list that is empty for the chosen character while other characters have records (the window opens
+-- on This character), else nil. The character filter of a window is marked with character = true.
+function ListWindow.CharacterHint(view, w, mode)
+    for index, filter in ipairs(w.filterSpecs or {}) do
+        local current = filter.character and filter.get()
+        if current and (not filter.modes or filter.modes[view.mode]) then
+            filter.set(false)
+            local ok, rows = pcall(mode.rows, view)
+            filter.set(current)
+            if ok and type(rows) == 'table' and #rows > 0 then
+                return 'Nothing recorded for this character. Choose All characters.'
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
 -- The level of the character playing, or nil when the game does not tell it.
 function ListWindow.PlayerLevel()
     local level = UnitLevel and UnitLevel('player')
@@ -172,6 +190,7 @@ function ListWindow.Create(spec)
             else line:Hide() end
         end
         local hint = view.total == 0 and needle == '' and mode.levelHint and mode.levelHint() or nil
+        if not hint and view.total == 0 and needle == '' and view.all == 0 then hint = ListWindow.CharacterHint(view, w, mode) end
         w.empty:SetText(view.total > 0 and '' or ns.Style.Label(hint or (needle ~= '' and 'Nothing matches this search.'
             or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty))))
         ns.Nav.SyncScrollbar(w.slider, view.offset, math.max(0, view.total - ROWS))

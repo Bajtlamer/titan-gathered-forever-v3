@@ -310,7 +310,7 @@ local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation'
 local function storeOf(mode)
     return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or 'levels'
 end
-local characterFilter = { width = 160, get = function() return View.character end,
+local characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value)
         View.character = value
         if ns.KillsView then ns.KillsView.character = value end

@@ -477,7 +477,7 @@ View.levelFilter = List.LevelFilter(View)
 
 View.statusFilter = { width = 170, options = function() return statusChoices end,
     get = function() return View.status end, set = function(value) View.status = value end }
-View.characterFilter = { width = 160, get = function() return View.character end,
+View.characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value) View.character = value end,
     options = function() return List.Characters(ns.db and ns.db.questIncome, realm()) end }
 

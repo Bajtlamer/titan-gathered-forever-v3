@@ -139,7 +139,7 @@ function View.Footer(_, rows)
         .. money(gained) .. Style.Label(', experience ') .. Style.Value(xp)
 end
 
-local characterFilter = { width = 160, get = function() return View.character end,
+local characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value) View.character = value end,
     options = function()
         local choices, others, seen = {}, {}, {}

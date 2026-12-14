@@ -487,6 +487,11 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(view.total, 1); eq(cellsOf(w, 1)[3], 'Rare elite')
     ns.KillsView.kind = 'all'; ns.KillsView.character = 'Player-1-BBB'; view.Changed()
     eq(view.total, 1)
+    ns.JournalView.character, ns.KillsView.character = 'Player-1-ZZZ', 'Player-1-ZZZ'; view.Changed()   -- an alt with no kills
+    eq(view.total, 0)
+    eq(strip(w.empty:GetText()), 'Nothing recorded for this character. Choose All characters.')
+    eq(ns.KillsView.character, 'Player-1-ZZZ')                     -- the choice is kept
+    ns.KillsView.character = 'Player-1-BBB'
     local choices = ns.ListWindow.Characters(ns.db.kills, 'Realm')
     eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
     -- sorting by the name column
