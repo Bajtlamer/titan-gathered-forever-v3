@@ -134,6 +134,8 @@ function ns.Settings.Initialize(saved)
     if type(saved.professionLog) ~= 'table' then saved.professionLog = {} end
     if type(saved.debugLog) ~= 'table' then saved.debugLog = {} end
     if type(saved.knownRecipes) ~= 'table' then saved.knownRecipes = {} end
+    -- The profession switches of each character (ProfessionSwitches.lua), by character ID.
+    if type(saved.characterSettings) ~= 'table' then saved.characterSettings = {} end
     return saved, settings
 end
 

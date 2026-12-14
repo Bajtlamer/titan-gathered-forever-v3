@@ -18,6 +18,7 @@ Catalog.lua
 Settings.lua
 DebugLog.lua
 Professions.lua
+ProfessionSwitches.lua
 KnownRecipes.lua
 Inventory.lua
 Gathering.lua

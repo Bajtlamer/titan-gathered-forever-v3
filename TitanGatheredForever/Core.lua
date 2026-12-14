@@ -206,6 +206,7 @@ local function start()
     ns.characterID = UnitGUID('player')
     ns.db, ns.settings = ns.Settings.Initialize(TitanGatheredForeverV3DB)
     TitanGatheredForeverV3DB = ns.db
+    ns.ProfessionSwitches.Init(ns.db, ns.characterID, ns.settings)
     ns.Catalog.Rebuild(ns.settings)
     ns.inventory = ns.Inventory.New(inventoryAPI(build), ns.db)
     local characterName = UnitName and UnitName('player')

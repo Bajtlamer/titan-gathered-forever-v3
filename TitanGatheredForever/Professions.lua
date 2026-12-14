@@ -26,3 +26,13 @@ function ns.Professions.Rows()
     end)
     return result
 end
+
+-- Whether the client answers for the profession skill lines at all. Right after login it may answer nothing yet;
+-- then a character with no profession cannot be told from one whose professions are not reported yet.
+function ns.Professions.Readable()
+    for _, skill in ipairs(skills) do
+        local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, skill[1])
+        if ok and type(info) == 'table' then return true end
+    end
+    return false
+end
