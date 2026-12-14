@@ -1,6 +1,8 @@
 # Plan: auction house logic in the Auction items module
 
-Written 2026-11-18 at version 0.5.108. Status: proposed, not scheduled. The user wants the plan to exist but leaves the code as it is for now (auction logic stays in the core). Nothing in this plan is implemented.
+Status: implemented in 0.6.0 (2026-11-28, option B below): the Auction house module carries AuctionScan, AuctionUndercut, AuctionHistory and Sales, and the core runs without it. The text below is the original plan, kept as written.
+
+Written 2026-11-18 at version 0.5.108. Original status: proposed, not scheduled. The user wants the plan to exist but leaves the code as it is for now (auction logic stays in the core). Nothing in this plan is implemented.
 
 ## 1. Why
 
