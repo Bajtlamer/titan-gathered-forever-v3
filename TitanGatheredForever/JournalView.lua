@@ -386,6 +386,7 @@ modes[#modes + 1] = journalModes[2]
 modes[#modes + 1] = journalModes[3]
 modes[#modes + 1] = journalModes[4]
 if ns.KillsView and ns.KillsView.typeFilter then filters[#filters + 1] = ns.KillsView.typeFilter end
+if ns.KillsView and ns.KillsView.levelFilter then filters[#filters + 1] = ns.KillsView.levelFilter end
 
 View.view = List.Create({
     id = 'journal', frameName = 'TitanGatheredForeverJournalWindow', title = 'Titan Gathered Forever Journal', modeWidth = 150,

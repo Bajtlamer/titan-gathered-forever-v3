@@ -139,6 +139,9 @@ function View.Rows()
             row.target = Q.TurnInTarget and Q.TurnInTarget(row.questID) or nil
         end
     end
+    View.levelHidden = 0
+    if View.level == 'mine' then rows, View.levelHidden = List.UpToLevel(rows, function(row) return row.level end) end
+    View.levelShown = #rows                                      -- the hint only when this filter alone empties the list
     if View.status ~= 'all' then
         local kept = {}
         for _, row in ipairs(rows) do
@@ -469,6 +472,7 @@ end
 
 View.status = 'all'
 List.DefaultCharacter(View)
+View.levelFilter = List.LevelFilter(View)
 
 View.statusFilter = { width = 170, options = function() return statusChoices end,
     get = function() return View.status end, set = function(value) View.status = value end }
@@ -493,7 +497,11 @@ View.modes = {
                 .. ' ' .. (List.Zone(row.acceptMapID) or '') .. ' ' .. (row.giver and ns.QuestIncome.GiverName(row.giver) or '')
                 .. ' ' .. (row.turnInName or ''))
         end,
-        tooltip = View.Tooltip, footer = View.Footer, what = 'quests', click = View.RowClick, rightClick = function(row, owner) View.Menu(row, owner) end,
+        tooltip = View.Tooltip, footer = View.Footer, what = 'quests',
+        levelHint = function()
+            if View.level ~= 'mine' then return nil end
+            return List.LevelHint('quests', View.levelShown or 0, View.levelHidden or 0, List.PlayerLevel())
+        end, click = View.RowClick, rightClick = function(row, owner) View.Menu(row, owner) end,
         empty = 'No quests recorded yet.',
         nothing = 'No quest has this status.' },
 }
@@ -510,7 +518,7 @@ ns.Nav.aliases.quests = nil
 
 View.view = List.Create({
     id = 'quests', frameName = 'TitanGatheredForeverQuestsWindow', title = 'Titan Gathered Forever Quests',
-    filters = { View.characterFilter, View.statusFilter }, modes = View.modes,
+    filters = { View.characterFilter, View.statusFilter, View.levelFilter }, modes = View.modes,
 })
 function View.Show() View.view.Show() end
 

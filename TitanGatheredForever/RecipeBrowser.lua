@@ -108,10 +108,34 @@ local function openMap(line)
     if ns.Minimap and ns.Minimap.Update then ns.Minimap.Update() end
 end
 
+-- 'mine' (the default): recipes up to the skill of the character; 'all': every unlearned recipe.
+Browser.skillFilter = 'mine'
+
+-- The rows up to the character's skill (skills: kind -> rank, nil when not readable) and how many were left out.
+-- A profession the character has not learned, or a recipe without a known skill, stays.
+function Browser.UpToSkill(rows, skills)
+    if type(skills) ~= 'table' then return rows, 0 end
+    local kept, hidden = {}, 0
+    for _, row in ipairs(rows) do
+        local rank = skills[row.kind]
+        if rank and type(row.skill) == 'number' and row.skill > rank then hidden = hidden + 1 else kept[#kept + 1] = row end
+    end
+    return kept, hidden
+end
+
+-- The note of a list the skill filter alone emptied, else nil.
+function Browser.SkillHint(shown, hidden)
+    if shown > 0 or hidden == 0 then return nil end
+    return 'No recipes up to your skill. Choose All skills.'
+end
+
 function Browser.Refresh()
     local w = Browser.window
     if not w or not w:IsShown() then return end
     local rows, unread, pending = ns.NpcSources.Unlearned(ns.characterID, Browser.vendorOnly, Browser.kind)
+    local hidden = 0
+    if Browser.skillFilter == 'mine' then rows, hidden = Browser.UpToSkill(rows, ns.NpcSources.Skills()) end
+    local skillHint = Browser.SkillHint(#rows, hidden)
     if Browser.searchText and Browser.searchText ~= '' then
         local needle, kept = Browser.searchText:lower(), {}
         for _, row in ipairs(rows) do
@@ -124,6 +148,7 @@ function Browser.Refresh()
     Browser.offset = Browser.Clamp(Browser.offset, Browser.total)
     w.filter.Sync()
     w.kindButton.Sync()
+    if w.skillButton then w.skillButton.Sync() end
     w.rangeText:SetText(Browser.RangeText(Browser.offset, Browser.total))
     for index = 1, ROWS do
         local line = w.lines[index]
@@ -137,6 +162,7 @@ function Browser.Refresh()
     end
     ns.Nav.SyncScrollbar(w.slider, Browser.offset, math.max(0, Browser.total - ROWS))
     local notes = {}
+    if skillHint then notes[#notes + 1] = skillHint end
     if #unread > 0 then
         local names = {}
         for _, kind in ipairs(unread) do names[#names + 1] = ns.NpcSources.Label(kind) end
@@ -171,7 +197,12 @@ function Browser.Show()
             for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.RecipeKinds)) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
             return list
         end, function() return Browser.kind or false end, function(value) Browser.SetKind(value or nil) end)
-        w.rangeText = text(w, 'GameFontNormalSmall', 380, -70, 300)
+        w.skillButton = ns.Nav.Dropdown(w, 375, -65, 140, function()
+            return { { value = 'mine', label = 'Up to my skill' }, { value = 'all', label = 'All skills' } }
+        end, function() return Browser.skillFilter end, function(value)
+            Browser.skillFilter, Browser.offset = value, 0; Browser.Refresh()
+        end)
+        w.rangeText = text(w, 'GameFontNormalSmall', 525, -70, 160)
         text(w, 'GameFontNormalSmall', 690, -70, 50):SetText('Search')
         local search = CreateFrame('EditBox', nil, w, 'InputBoxTemplate')
         w.search = search

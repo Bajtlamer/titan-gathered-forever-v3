@@ -389,6 +389,30 @@ test('every character choice opens on This character, read when it is first used
     eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
 end)
 
+test('creatures, rare creatures and quests open up to the level of the character', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local L = ns.ListWindow
+    eq(ns.KillsView.level, 'mine'); eq(ns.QuestsView.level, 'mine')
+    UnitLevel = function() return 20 end
+    eq(L.PlayerLevel(), 20)
+    local rows = { { minLevel = 22 }, { minLevel = 20 }, {} }
+    local kept, hidden = L.UpToLevel(rows, function(row) return row.minLevel end)
+    eq(#kept, 2); eq(hidden, 1); eq(kept[1].minLevel, 20); eq(kept[2].minLevel, nil)
+    UnitLevel = function() return nil end                  -- level not readable: every row
+    kept, hidden = L.UpToLevel(rows, function(row) return row.minLevel end)
+    eq(#kept, 3); eq(hidden, 0)
+    UnitLevel = nil
+    eq(L.LevelHint('creatures', 0, 1, 20), 'No creatures up to level 20. Choose All levels.')
+    eq(L.LevelHint('creatures', 1, 1, 20), nil)
+    local labels = {}
+    for _, option in ipairs(ns.KillsView.levelFilter.options()) do labels[#labels + 1] = option.label end
+    eq(table.concat(labels, ','), 'Up to my level,All levels')
+    eq(ns.KillsView.levelFilter.modes.creatures, true); eq(ns.KillsView.levelFilter.modes.rares, true)
+    eq(ns.KillsView.levelFilter.modes.drops, nil)
+end)
+
 test('the Kills tab lists creatures sorted by your kills, with search, filters and no buttons', function()
     local ns = newNs()
     local tip = installFrames()
@@ -936,7 +960,8 @@ test('views are chosen in a combo box; the Journal tab lists levels, deaths and 
     kills.SetMode('rares')
     eq(kills.total, 1); eq(cellsOf(w, 1)[1], 'Thuros'); eq(cellsOf(w, 1)[7], '50.0, 50.0')
     eq(w.filters[3].shown, false); eq(w.filters[2].shown, true)    -- the type filter belongs to the other views
-    eq(w.filters[4], nil)                                          -- the status filter is the Quests tab's
+    eq(w.filters[4].shown, true)                                   -- the level filter of creatures and rare creatures
+    eq(w.filters[5], nil)                                          -- the status filter is the Quests tab's
     eq(w.headers.rares.shown, true); eq(w.headers.creatures.shown, false)
     ns.db.levels = { Realm = { ['Player-1-AAA'] = { [10] = { played = 3700, kill = 100, quest = 50, other = 5, kills = 4,
         quests = 1, deaths = 0, partial = true } } } }

@@ -101,8 +101,18 @@ function View.Tie(a, b)
     return (a.itemID or 0) < (b.itemID or 0)
 end
 
+-- Up to the level of the character unless All levels is chosen; the count left out gives the empty-list hint.
+local function byLevel(rows, levelOf)
+    View.levelHidden = 0
+    if View.level ~= 'mine' then return rows end
+    local kept, hidden = List.UpToLevel(rows, levelOf)
+    View.levelHidden, View.levelShown = hidden, #kept          -- the hint only when this filter alone empties the list
+    return kept
+end
+
 function View.Rows()
     local rows, restricted = ns.Kills.Rows(ns.db and ns.db.kills, realm(), View.character or nil)
+    rows = byLevel(rows, function(row) return row.minLevel end)
     if View.kind ~= 'all' then
         local kept = {}
         for _, row in ipairs(rows) do
@@ -221,7 +231,8 @@ end
 -- Rare creatures ------------------------------------------------------------------------------------------------------
 
 function View.RareRows()
-    return ns.Kills.Rares(ns.db and ns.db.rares, ns.db and ns.db.kills, realm(), View.character or nil)
+    return byLevel(ns.Kills.Rares(ns.db and ns.db.rares, ns.db and ns.db.kills, realm(), View.character or nil),
+        function(row) return row.level end)
 end
 
 function View.RareCells(row)
@@ -272,6 +283,13 @@ end
 
 View.kind = 'all'
 ns.ListWindow.DefaultCharacter(View)
+View.levelFilter = ns.ListWindow.LevelFilter(View, { creatures = true, rares = true })
+local function levelHint(what)
+    return function()
+        if View.level ~= 'mine' then return nil end
+        return ns.ListWindow.LevelHint(what, View.levelShown or 0, View.levelHidden or 0, ns.ListWindow.PlayerLevel())
+    end
+end
 
 -- The kill views live in the Journal tab (JournalView builds the window); this file gives their columns and filters.
 View.typeFilter = { width = 175, options = function() return typeChoices end, modes = { creatures = true, drops = true },
@@ -292,7 +310,7 @@ View.modes = {
             return string.lower(View.Name(row) .. ' ' .. (typeLabel(row) or '') .. ' ' .. (List.Zone(row.mapID) or '')
                 .. ' ' .. (row.npcID or ''))
         end,
-        tooltip = View.Tooltip, footer = View.Footer, what = 'creatures',
+        tooltip = View.Tooltip, footer = View.Footer, what = 'creatures', levelHint = levelHint('creatures'),
         empty = 'No kills recorded yet. Kills are counted from now on.',
         nothing = 'No creature of this type was killed.' },
     { value = 'drops', label = 'Creature drops',
@@ -322,7 +340,7 @@ View.modes = {
         search = function(row)
             return string.lower(View.Name(row) .. ' ' .. (List.Zone(row.mapID) or '') .. ' ' .. row.npcID)
         end,
-        tooltip = View.RareTooltip, click = View.RareClick, what = 'rare creatures',
+        tooltip = View.RareTooltip, click = View.RareClick, what = 'rare creatures', levelHint = levelHint('rare creatures'),
         empty = 'No rare creature seen yet. They are recorded when one comes into view.' },
 }
 View.store = { creatures = 'kills', drops = 'kills', rares = 'kills' }

@@ -40,6 +40,40 @@ function ListWindow.DefaultCharacter(view)
     return setmetatable(view, meta)
 end
 
+-- The level of the character playing, or nil when the game does not tell it.
+function ListWindow.PlayerLevel()
+    local level = UnitLevel and UnitLevel('player')
+    if type(level) == 'number' and level > 0 then return level end
+    return nil
+end
+
+-- The rows up to the level of the character (levelOf(row) gives a row's level; a row without one stays) and how
+-- many were left out. Without a readable level every row stays.
+function ListWindow.UpToLevel(rows, levelOf)
+    local limit = ListWindow.PlayerLevel()
+    if not limit then return rows, 0 end
+    local kept, hidden = {}, 0
+    for _, row in ipairs(rows) do
+        local level = levelOf(row)
+        if type(level) == 'number' and level > limit then hidden = hidden + 1 else kept[#kept + 1] = row end
+    end
+    return kept, hidden
+end
+
+-- The text of a list the level filter alone emptied, else nil.
+function ListWindow.LevelHint(what, shown, hidden, level)
+    if shown > 0 or hidden == 0 or not level then return nil end
+    return 'No ' .. what .. ' up to level ' .. level .. '. Choose All levels.'
+end
+
+-- The level choice of a view (view.level): 'mine' (the default, up to the character's level) or 'all'.
+function ListWindow.LevelFilter(view, modes)
+    view.level = 'mine'
+    return { width = 130, modes = modes,
+        options = function() return { { value = 'mine', label = 'Up to my level' }, { value = 'all', label = 'All levels' } } end,
+        get = function() return view.level end, set = function(value) view.level = value end }
+end
+
 -- Choices for a character combo box over a store keyed by realm, then character ID: this character, all
 -- characters, then the others of the realm by name.
 function ListWindow.Characters(store, realm)
@@ -137,8 +171,9 @@ function ListWindow.Create(spec)
                 line:Show()
             else line:Hide() end
         end
-        w.empty:SetText(view.total > 0 and '' or ns.Style.Label(needle ~= '' and 'Nothing matches this search.'
-            or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty)))
+        local hint = view.total == 0 and needle == '' and mode.levelHint and mode.levelHint() or nil
+        w.empty:SetText(view.total > 0 and '' or ns.Style.Label(hint or (needle ~= '' and 'Nothing matches this search.'
+            or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty))))
         ns.Nav.SyncScrollbar(w.slider, view.offset, math.max(0, view.total - ROWS))
         w.footer:SetText(mode.footer and mode.footer(view, rows, extra) or '')
     end

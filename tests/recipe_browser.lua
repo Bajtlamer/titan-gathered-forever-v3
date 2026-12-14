@@ -321,6 +321,22 @@ test('the list scrolls with the mouse wheel and a scroll bar instead of paging',
     kind.set('Alchemy'); eq(B.kind, 'Alchemy'); eq(kind.get(), 'Alchemy'); kind.set(false); eq(B.kind, nil)
 end)
 
+test('recipes open up to the skill of the character; a profession not learned shows all', function()
+    local ns = fresh()
+    installFrames()
+    assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
+    local B = ns.RecipeBrowser
+    eq(B.skillFilter, 'mine')
+    local rows = { { kind = 'Mining', skill = 125 }, { kind = 'Mining', skill = 120 }, { kind = 'Tailoring', skill = 50 },
+        { kind = 'Mining' } }
+    local kept, hidden = B.UpToSkill(rows, { Mining = 120 })
+    eq(#kept, 3); eq(hidden, 1); eq(kept[1].skill, 120); eq(kept[2].kind, 'Tailoring'); eq(kept[3].skill, nil)
+    kept, hidden = B.UpToSkill(rows, nil)                    -- skills not readable: every recipe
+    eq(#kept, 4); eq(hidden, 0)
+    eq(B.SkillHint(0, 2), 'No recipes up to your skill. Choose All skills.')
+    eq(B.SkillHint(1, 2), nil); eq(B.SkillHint(0, 0), nil)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end
