@@ -195,12 +195,14 @@ local function trained(kind)
     return skills[kind] ~= nil
 end
 
--- A type is marked when its module is loaded, its switch is on (sparkleHerbs, sparkleMining, sparkleSkinning) and the
+-- A type is marked when its module is loaded, its switch of the character is on (ProfessionSwitches, sparkle) and the
 -- character has the profession.
 function Sparkle.Marks(kind)
     if type(ns.settings) ~= 'table' then return false end
     if not ICONS[kind] or not hasModule(kind) then return false end
-    if ns.settings['sparkle' .. kind] == false then return false end
+    if ns.ProfessionSwitches then
+        if not ns.ProfessionSwitches.On('sparkle', kind) then return false end
+    elseif ns.settings['sparkle' .. kind] == false then return false end
     return trained(kind)
 end
 

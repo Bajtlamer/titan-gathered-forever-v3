@@ -576,8 +576,11 @@ test('right-click menu toggles actual settings', function()
     local toggle = s.menu.checkboxes['Show items with zero counts']
     eq(toggle.selected(), false); toggle.callback(); eq(ns.settings.showZero, true)
     local category = s.menu.checkboxes['Tailoring']
-    eq(category.selected(), true); category.callback(); eq(ns.settings.categories.Tailoring, false)
-    eq(ns.Catalog.Get(4306), nil)
+    eq(category.selected(), true); category.callback()
+    eq(ns.ProfessionSwitches.Hand().module.Tailoring, false); eq(ns.settings.categories.Tailoring, nil)
+    eq(category.selected(), false)
+    assert(ns.Catalog.Get(4306), 'the catalogue stays complete: the switch hides display only')
+    eq(ns.Catalog.Shown('Tailoring'), false)
     assert(ns.Catalog.Get(2589))
     eq(s.menu.checkboxes.Other, nil)
     assert(s.menu.checkboxes['Auction items'])
@@ -593,7 +596,8 @@ test('trainer and recipe vendor menu toggles update their settings and redraw pi
     trainers.callback(); vendors.callback()
     eq(ns.settings.mapTrainers, true); eq(ns.settings.mapRecipeVendors, true)
     local alchemy = s.menu.checkboxes['Alchemy pins']
-    eq(alchemy.selected(), true); alchemy.callback(); eq(ns.settings.mapNpcProfessions.Alchemy, false)
+    eq(alchemy.selected(), true); alchemy.callback(); eq(ns.ProfessionSwitches.Hand().pins.Alchemy, false)
+    eq(alchemy.selected(), false); eq(ns.settings.mapNpcProfessions.Alchemy, nil)
     assert(not s.menu.checkboxes['Record trainers and vendors when I open their window'], 'collection has no switch')
 end)
 
@@ -771,6 +775,7 @@ test('summary restores learned skills, rarity names and colored section separato
     local s, ns = fixture(); s:Start()
     s.skills[186] = { name = 'Mining', rank = 75, maxRank = 150 }
     s.skills[185] = { name = 'Cooking', rank = 1, maxRank = 75 }
+    s.skills[197] = { name = 'Tailoring', rank = 10, maxRank = 75 }   -- cloth is listed for a tailor (0.6.145)
     s:Event('SKILL_LINES_CHANGED'); s:Flush()
     s.broker.OnEnter({})
     assert(contains(ns.Titan.tooltip.lines, 'Mining 75/150'))
@@ -948,9 +953,9 @@ test('shared material checkboxes and bulk actions affect spots from either profe
     s.menu.buttons['Gathering map/Map materials/First Aid/Show all materials']()
     eq(#ns.gathering:List(1), 2)
     eq(#ns.db.gathering.maps[1], 3)
-    ns.settings.mapProfessions.Tailoring = false
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', false)               -- the spots switch of the character (0.6.145)
     eq(#ns.gathering:List(1), 1); eq(ns.gathering:List(1)[1].kind, 'FirstAid')
-    ns.settings.mapProfessions.FirstAid = false
+    ns.ProfessionSwitches.Set('spots', 'FirstAid', false)
     eq(#ns.gathering:List(1), 0)
 end)
 
@@ -1385,11 +1390,11 @@ test('inventory refresh updates an open planner without creating a bank observat
     ns.settings.showBank=false;s:Event('BAG_UPDATE_DELAYED');s:Flush();assert(refreshed>0)
     eq(ns.inventory:Get(2672).bankState,'unknown');eq(ns.inventory.character.bank,nil)
 end)
-test('profession disabling immediately clears an open recipe plan',function()
+test('a profession switched off keeps an open recipe plan (the switch hides display only, 0.6.145)',function()
     local s,ns=productionFixture();local displayed=ns.Crafting.Plan(2536,1);assert(not displayed.error)
     ns.CraftingView={Refresh=function()displayed=ns.Crafting.Plan(2536,1)end}
     s.broker.OnClick({},'RightButton');s.menu.checkboxes.Cooking.callback()
-    assert(displayed.error);eq(#displayed.rows,0)
+    eq(ns.Catalog.Shown('Cooking'),false);assert(not displayed.error);assert(#displayed.rows>0)
 end)
 test('native selection follows highest learned rank while explicit recipe IDs stay exact',function()
     local s,ns=productionFixture()

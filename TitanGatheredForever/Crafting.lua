@@ -55,7 +55,6 @@ end
 function Crafting.Plan(recipeID,operations)
     local recipe=Crafting.Read(recipeID)
     -- Reading stays independent of settings; a hidden profession only hides its plan.
-    if recipe and ns.settings.categories[recipe.kind]==false then recipe=nil end
     if not recipe then return {rows={},issues={},error='Recipe unavailable, unsupported, or profession addon/category disabled.'}end
     return Crafting.Compute(recipe,ns.inventory,ns.settings.showBank,operations or 1)
 end

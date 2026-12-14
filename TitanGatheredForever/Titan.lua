@@ -169,8 +169,8 @@ function Titan.MapMenu(owner, world)
                 local key = ns.Sources.ToggleKey(kind)
                 if key then plain(spots, category.label, key, function() ns.UpdateGathering() end)
                 else
-                    spots:CreateCheckbox(category.label, function() return ns.settings.mapProfessions[kind] ~= false end,
-                        function() ns.settings.mapProfessions[kind] = ns.settings.mapProfessions[kind] == false; ns.UpdateGathering() end)
+                    spots:CreateCheckbox(category.label, function() return ns.ProfessionSwitches.On('spots', kind) end,
+                        function() ns.ProfessionSwitches.Set('spots', kind, not ns.ProfessionSwitches.On('spots', kind)); ns.UpdateGathering() end)
                 end
             end
         end
@@ -186,8 +186,8 @@ function Titan.MapMenu(owner, world)
         professions:SetScrollMode(300)
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
             local id = kind
-            professions:CreateCheckbox(ns.NpcSources.Label(id), function() return ns.settings.mapNpcProfessions[id] ~= false end,
-                function() ns.settings.mapNpcProfessions[id] = ns.settings.mapNpcProfessions[id] == false; redraw() end)
+            professions:CreateCheckbox(ns.NpcSources.Label(id), function() return ns.ProfessionSwitches.On('pins', id) end,
+                function() ns.ProfessionSwitches.Set('pins', id, not ns.ProfessionSwitches.On('pins', id)); redraw() end)
         end
         plain(root, 'Flight points', 'flightPoints', function() ns.FlightPaths.Update() end)
         switch(root, 'Boat and zeppelin routes', 'transportRoutes', function() ns.Transport.Update() end)
@@ -268,8 +268,13 @@ function Titan.Menu(owner)
             local skill = learned[key]
             local label = ns.Style.Text(ns.Style.gold, module.label)
             if skill then label = label .. ' ' .. ns.Style.Skill(skill.rank, skill.maxRank) end
-            parent:CreateCheckbox(label, function() return ns.settings.categories[key] ~= false end, function()
-                ns.settings.categories[key] = ns.settings.categories[key] == false
+            local profession = ns.Catalog.professionKinds[key]
+            parent:CreateCheckbox(label, function()
+                if profession then return ns.ProfessionSwitches.On('module', key) end
+                return ns.settings.categories[key] ~= false
+            end, function()
+                if profession then ns.ProfessionSwitches.Set('module', key, not ns.ProfessionSwitches.On('module', key))
+                else ns.settings.categories[key] = ns.settings.categories[key] == false end
                 ns.Catalog.Rebuild(ns.settings)
                 ns.UpdateGathering()
                 ns.Reports.Refresh()
@@ -376,8 +381,8 @@ function Titan.Menu(owner)
         npcProfessions:SetScrollMode(300)
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
             local id = kind
-            npcProfessions:CreateCheckbox(ns.NpcSources.Label(id) .. ' pins', function() return ns.settings.mapNpcProfessions[id] ~= false end, function()
-                ns.settings.mapNpcProfessions[id] = ns.settings.mapNpcProfessions[id] == false; redrawNpcs()
+            npcProfessions:CreateCheckbox(ns.NpcSources.Label(id) .. ' pins', function() return ns.ProfessionSwitches.On('pins', id) end, function()
+                ns.ProfessionSwitches.Set('pins', id, not ns.ProfessionSwitches.On('pins', id)); redrawNpcs()
             end)
         end
         npcs:CreateButton('Unlearned recipes...', function() ns.RecipeBrowser.Show() end)
@@ -403,8 +408,8 @@ function Titan.Menu(owner)
                 local key = ns.Sources.ToggleKey(kind)
                 if key then mapToggle(spots, category.label .. ' spots', key)
                 else
-                    spots:CreateCheckbox(category.label .. ' spots', function() return ns.settings.mapProfessions[kind] ~= false end,
-                        function() ns.settings.mapProfessions[kind] = ns.settings.mapProfessions[kind] == false; ns.UpdateGathering() end)
+                    spots:CreateCheckbox(category.label .. ' spots', function() return ns.ProfessionSwitches.On('spots', kind) end,
+                        function() ns.ProfessionSwitches.Set('spots', kind, not ns.ProfessionSwitches.On('spots', kind)); ns.UpdateGathering() end)
                 end
             end
             local materials = gathering:CreateButton('Map materials')

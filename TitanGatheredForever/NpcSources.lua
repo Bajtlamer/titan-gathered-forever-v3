@@ -211,14 +211,18 @@ end
 function Npc.Visible(node)
     if node.npcID and Npc.IsHighlighted(node.npcID) then return true end
     local settings = ns.settings or {}
-    local filter = settings.mapNpcProfessions or {}
+    -- the profession filter of the pins is per character (ProfessionSwitches, aspect pins)
+    local function shown(kind)
+        if ns.ProfessionSwitches then return ns.ProfessionSwitches.On('pins', kind) end
+        return (settings.mapNpcProfessions or {})[kind] ~= false
+    end
     if node.kind == 'Trainer' then
-        return settings.mapTrainers ~= false and filter[node.profession] ~= false
+        return settings.mapTrainers ~= false and shown(node.profession)
     end
     if node.kind == 'Repair' then return settings.mapRepairVendors ~= false and Npc.SideOK(node.npcID) end
     if settings.mapRecipeVendors == false then return false end
     for kind in pairs(node.professions or {}) do
-        if filter[kind] ~= false then return true end
+        if shown(kind) then return true end
     end
     return false
 end

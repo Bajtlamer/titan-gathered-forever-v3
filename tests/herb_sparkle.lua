@@ -578,6 +578,17 @@ test('a type switched off hides its sparkle at once and brings the game icon bac
     CreateFrame = nil
 end)
 
+test('the sparkle follows the sparkle switch of the character', function()
+    local ns, H = oreWorld({ Mining = 50, Herbs = 1 })
+    local off = {}
+    ns.ProfessionSwitches = { On = function(aspect, kind) eq(aspect, 'sparkle'); return not off[kind] end }
+    ns.settings.sparkleMining = false                        -- the old account-wide key is no longer read
+    eq(H.Marks('Mining'), true)
+    off.Mining = true
+    eq(H.Marks('Mining'), false); eq(H.Marks('Herbs'), true)
+    CreateFrame = nil
+end)
+
 test('without the Mining module ore never sparkles, and the feature runs with any one module', function()
     local ns, H = oreWorld({ Mining = 50 })
     ns.Catalog.modules.Mining = nil

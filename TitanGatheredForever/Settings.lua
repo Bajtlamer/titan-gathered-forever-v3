@@ -189,6 +189,9 @@ local MACHINE = { herbSparkleSaved = true }
 function ns.Settings.Export(settings)
     local out, copy = {}, {}
     for key, value in pairs(settings) do if not MACHINE[key] then copy[key] = value end end
+    -- the profession switches of the character exporting, applied to the character importing
+    local hand = ns.ProfessionSwitches and ns.ProfessionSwitches.Hand()
+    if type(hand) == 'table' then copy.professionSwitches = hand end
     encode(copy, out, 0)
     local body = table.concat(out)
     return HEADER .. checksum(body) .. ':' .. body
@@ -251,6 +254,9 @@ function ns.Settings.Import(settings, text)
     local imported, reason = ns.Settings.Decode(text)
     if not imported then return false, reason end
     for key in pairs(MACHINE) do imported[key] = nil end
+    local hand = imported.professionSwitches
+    imported.professionSwitches = nil
+    if ns.ProfessionSwitches then ns.ProfessionSwitches.ApplyHand(hand) end
     local _, clean = ns.Settings.Initialize({ schema = 1, settings = imported })
     local kept = {}
     for key in pairs(MACHINE) do kept[key] = settings[key] end

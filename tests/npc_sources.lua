@@ -106,6 +106,19 @@ test('toggles and profession filter control visibility', function()
     assert(nodes[1] ~= nil)
 end)
 
+test('the pins follow the profession switches of the character', function()
+    local ns = fresh()
+    local on = { Alchemy = true, Cooking = true }
+    ns.ProfessionSwitches = { On = function(aspect, kind) eq(aspect, 'pins'); return on[kind] == true end }
+    ns.settings.mapNpcProfessions.Alchemy = false            -- the old account-wide key is no longer read
+    eq(#ns.NpcSources.List(1429), 2)
+    on.Alchemy = false
+    local visible = ns.NpcSources.List(1429)
+    eq(#visible, 1); eq(visible[1].kind, 'RecipeVendor')
+    on.Cooking = false
+    eq(#ns.NpcSources.List(1429), 0)
+end)
+
 local GOLD = '|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t'
 local SILVER = '|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t'
 local COPPER = '|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t'
