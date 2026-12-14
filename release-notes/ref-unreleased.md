@@ -2,6 +2,24 @@
 
 Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.145
+
+Every window opens on the character you play: its own data, its own professions and content up to its own level, and unknown values read n/a. It also fixes two bugs: My professions in the Trainers list showed every trainer to a character without a profession, and a profession switched off stopped the recording of its trainers, recipe vendors and auction prices. Each fix is described under Fixed below.
+
+### Changed
+
+- **This character by default.** Every character choice opens on This character and lists it first: Journal (levels, deaths, reputation, chests, creatures, creature drops, rare creatures), Quests, Instances and Economy now too; Trends, the statistics windows, Export and Profession statistics already did. All characters is one click away; the choice is not kept between sessions.
+- **n/a for unknown values.** Prices, reagent counts, recipe skills, quest titles, sale dates, boss totals and the instance type of a source read "n/a" instead of "unknown" or "?". Chat answers to a mistyped command and the statistics export file are unchanged.
+- **Profession switches per character.** The switches of the profession modules (material list and reports), the gathering spots, the trainer and vendor pins and the sparkle belong to each character. Without a hand choice a switch follows the professions the character has learned: only those are on at a character's first login with this version, and a profession learned later turns on by itself. A switch you had turned off before stays off on every character. The Options panel and the Titan menu change the switches of the character playing; the settings export carries them to the character that imports them.
+- **Switches hide display only.** A profession switched off no longer leaves the catalogue: item tooltips (uses, recipe counts, chances), the crafting plan, Unlearned recipes, Trainers, Crafting profit and the auction reagents keep every installed profession.
+- **Up to my level by default.** Creatures, Rare creatures and Quests open on "Up to my level" (All levels beside it), Unlearned recipes on "Up to my skill" (All skills). A row without a known level stays; a list the filter alone empties says so.
+- **My professions by default.** Trainers, Unlearned recipes and Crafting profit open on My professions (Unlearned recipes and Crafting profit gain the choice).
+
+### Fixed
+
+- **My professions listed every trainer to a character without a profession.** An empty list of professions was taken for "not reported yet". The two are told apart now: before the game reports the professions every trainer is listed, and a character with no profession sees none, with a note.
+- **A profession switched off stopped recording.** Its trainers and recipe vendors were not recorded when their window opened, and the auction scan kept only a short price for its reagents. Recording no longer depends on any switch.
+
 ## Release 0.6.144 tooling (release files)
 
 ### Changed
