@@ -413,6 +413,36 @@ test('creatures, rare creatures and quests open up to the level of the character
     eq(ns.KillsView.levelFilter.modes.drops, nil)
 end)
 
+test('the level hint names the level filter after the type filter, and drops are never cut by level', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local K = ns.KillsView
+    ns.Kills = { Rows = function() return { { npcID = 1, minLevel = 30, classification = 'elite' },
+        { npcID = 2, minLevel = 10 } } end, Drops = function(rows) return rows end }
+    UnitLevel = function() return 20 end
+    K.kind = 'special'
+    eq(#K.Rows(), 0)
+    local creatures
+    for _, mode in ipairs(K.modes) do if mode.value == 'creatures' then creatures = mode end end
+    eq(creatures.levelHint(), 'No creatures up to level 20. Choose All levels.')   -- not "no creature of this type"
+    K.kind = 'all'
+    eq(#K.Rows(), 1); eq(creatures.levelHint(), nil)
+    eq(#K.DropRows(), 2)                                     -- Creature drops has no level filter
+    local Q = ns.QuestsView
+    local income = ns.QuestIncome
+    ns.QuestIncome = { Rows = function() return { { questID = 1, status = 'done', abandons = 0 },
+        { questID = 2, status = 'open', abandons = 0 } } end, Level = function(id) return id == 1 and 30 or 5 end }
+    Q.status = 'done'
+    eq(#Q.Rows(), 0)
+    local quests = Q.modes[1]
+    eq(quests.levelHint(), 'No quests up to level 20. Choose All levels.')
+    Q.status = 'all'
+    eq(#Q.Rows(), 1); eq(quests.levelHint(), nil)
+    ns.QuestIncome = income
+    UnitLevel = nil
+end)
+
 test('the Kills tab lists creatures sorted by your kills, with search, filters and no buttons', function()
     local ns = newNs()
     local tip = installFrames()

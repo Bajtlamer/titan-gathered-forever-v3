@@ -101,18 +101,19 @@ function View.Tie(a, b)
     return (a.itemID or 0) < (b.itemID or 0)
 end
 
--- Up to the level of the character unless All levels is chosen; the count left out gives the empty-list hint.
+-- Up to the level of the character unless All levels is chosen. It runs after the other filters, so the count it
+-- left out tells whether the level filter is what emptied the list (the empty-list hint).
 local function byLevel(rows, levelOf)
-    View.levelHidden = 0
+    View.levelHidden, View.levelShown = 0, #rows
     if View.level ~= 'mine' then return rows end
     local kept, hidden = List.UpToLevel(rows, levelOf)
-    View.levelHidden, View.levelShown = hidden, #kept          -- the hint only when this filter alone empties the list
+    View.levelHidden, View.levelShown = hidden, #kept
     return kept
 end
 
-function View.Rows()
+-- The creatures of the chosen character and type; anyLevel skips the level filter (Creature drops has none).
+function View.Rows(anyLevel)
     local rows, restricted = ns.Kills.Rows(ns.db and ns.db.kills, realm(), View.character or nil)
-    rows = byLevel(rows, function(row) return row.minLevel end)
     if View.kind ~= 'all' then
         local kept = {}
         for _, row in ipairs(rows) do
@@ -123,6 +124,7 @@ function View.Rows()
         end
         rows = kept
     end
+    if anyLevel ~= true then rows = byLevel(rows, function(row) return row.minLevel end) end
     return rows, restricted
 end
 
@@ -188,7 +190,7 @@ end
 -- Drops ---------------------------------------------------------------------------------------------------------------
 
 function View.DropRows()
-    local rows = View.Rows()
+    local rows = View.Rows(true)
     return ns.Kills.Drops(rows)
 end
 

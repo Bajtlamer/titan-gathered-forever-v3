@@ -139,9 +139,6 @@ function View.Rows()
             row.target = Q.TurnInTarget and Q.TurnInTarget(row.questID) or nil
         end
     end
-    View.levelHidden = 0
-    if View.level == 'mine' then rows, View.levelHidden = List.UpToLevel(rows, function(row) return row.level end) end
-    View.levelShown = #rows                                      -- the hint only when this filter alone empties the list
     if View.status ~= 'all' then
         local kept = {}
         for _, row in ipairs(rows) do
@@ -149,6 +146,10 @@ function View.Rows()
         end
         rows = kept
     end
+    -- the level filter runs last, so its count tells whether it is what emptied the list (the empty-list hint)
+    View.levelHidden = 0
+    if View.level == 'mine' then rows, View.levelHidden = List.UpToLevel(rows, function(row) return row.level end) end
+    View.levelShown = #rows
     return rows
 end
 
