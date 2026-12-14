@@ -163,7 +163,7 @@ function VendorReady.TooltipSection(tooltip, result)
     end
     for _, row in ipairs(result.buy) do
         local price = row.unit and (ns.Economy.Coin(math.max(1, math.floor(row.unit + 0.5))) .. Style.Label(' each'))
-            or Style.Label('price unknown')
+            or Style.Label('price n/a')
         tooltip:AddDoubleLine(Style.ItemLabel(row.itemID) .. Style.Label(' x') .. Style.Value(row.need), price)
         -- the vendor and the zone are data (white), the rest a label (gold)
         local notes = {}

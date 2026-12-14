@@ -80,7 +80,7 @@ function View.Headline(plan)
     local Style = ns.Style
     local operations, counts = plan.operations, plan.counts
     if plan.unknown then
-        return Style.Text(Style.gray, 'Some counts are unknown: open your bags and the bank once.')
+        return Style.Text(Style.gray, 'Some counts are n/a: open your bags and the bank once.')
     elseif plan.craftable and plan.craftable >= operations then
         if counts.bank > 0 then
             return Style.Text(Style.yellow, string.format('Enough for %d crafts, but %d %s in the bank.',
@@ -176,7 +176,7 @@ function View.Where(row, character)
     if row.state == 'bank' then
         return Style.Text(Style.yellow, string.format('In the bank: take %d', row.fromBank))
     end
-    if row.state == 'unknown' then return Style.Text(Style.gray, 'Count unknown') end
+    if row.state == 'unknown' then return Style.Text(Style.gray, 'Count n/a') end
     local vendor = ns.NpcSources and ns.NpcSources.VendorsFor(row.itemID)[1]
     local _, cheapest = ns.Economy.UnitCost(row.itemID)
     if vendor and cheapest ~= 'auction' then

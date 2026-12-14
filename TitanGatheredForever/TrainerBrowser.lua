@@ -35,7 +35,7 @@ function Browser.FillPathTooltip(tooltip, row)
     local Style, label = ns.Style, ns.NpcSources.Label(row.kind)
     tooltip:AddLine(Style.Text(Style.green, row.name))
     if row.via == 'quest' then
-        tooltip:AddLine(Style.Label('Quest: ') .. Style.Value(row.title or '?'))
+        tooltip:AddLine(Style.Label('Quest: ') .. Style.Value(row.title or 'n/a'))
     else
         tooltip:AddLine(Style.Label('Book: ') .. Style.Value(ns.NpcSources.RANK_BOOK_NAMES[row.itemID] or ('Item ' .. tostring(row.itemID))))
     end

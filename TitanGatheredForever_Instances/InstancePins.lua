@@ -103,7 +103,7 @@ function Pins.FillTooltip(tip, node)
         local total = ns.Instances.Total(last)
         line('Last run', Style.Date(date('%Y-%m-%d', last.startAt or 0)) .. Style.Label(', ')
             .. Style.Value(List.Duration(last.inside or 0)) .. Style.Label(', bosses ')
-            .. Style.Value(total.killed .. '/' .. (total.total or '?')))
+            .. Style.Value(total.killed .. '/' .. (total.total or 'n/a')))
         if summary.fastest then
             line('Fastest full clear', Style.Value(List.Duration(summary.fastest.inside))
                 .. Style.Label(' on ') .. Style.Date(date('%Y-%m-%d', summary.fastest.startAt or 0)))

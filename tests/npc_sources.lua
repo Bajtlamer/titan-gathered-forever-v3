@@ -155,7 +155,7 @@ test('vendor tooltip lists recipes with skill and price and marks unconfirmed da
     eq(t.lines[4], '---')                               -- separator between the header and the list
     eq(t.doubles[1][1], '<white>Recipe: Item100</> <gray>(225)</>')   -- list entry, skill in brackets after the name
     eq(t.doubles[1][2], '1' .. GOLD .. ' 20' .. SILVER)               -- right side: price only
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     eq(t.doubles[2][2], '<gray>price n/a</>')
     eq(#t.lines, 4)
     eq(t.smallLines, 4)   -- role, status and the two list rows are small; the NPC name and the rule are not
@@ -191,12 +191,12 @@ test('recipes of a profession that was never read say the learned status is unkn
     local t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
     eq(t.doubles[1][1], '<gray>Recipe: Item100</> <gray>(225)</> <green>learned</>')
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     assert(t.lines[#t.lines]:find('(Cooking)', 1, true) and not t.lines[#t.lines]:find('Alchemy', 1, true))   -- only Cooking was never read
     ns.KnownRecipes = { IsKnown = function() return nil end }
     t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
-    assert(t.lines[#t.lines]:find('Learned status unknown', 1, true) and t.lines[#t.lines]:find('Alchemy', 1, true))
+    assert(t.lines[#t.lines]:find('Learned status n/a', 1, true) and t.lines[#t.lines]:find('Alchemy', 1, true))
 end)
 
 test('rank spells are known by the skill cap and never ask for a profession window', function()
@@ -309,7 +309,7 @@ test('a required skill above the player rank is red and unknown requirements sta
     local t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
     eq(t.doubles[1][1], '<white>Recipe: Item100</> <red>(225)</>')   -- needs 225, the player has 60
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'Trainer', npcID = 1 })
     eq(t.doubles[1][1], '<white>Elixir of Minor Defense</> <gray>(1)</>')

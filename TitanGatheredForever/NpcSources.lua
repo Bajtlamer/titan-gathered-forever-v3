@@ -529,7 +529,7 @@ function Npc.FillTooltip(tooltip, node)
         local skillColor = can == false and Style.red or Style.gray
         -- A recipe the player already knows is dimmed and tagged, so the rest are the ones still worth learning.
         local left = Style.Text(known == true and Style.gray or Style.white, name) .. ' '
-            .. Style.Text(skillColor, '(' .. (row.skill or '?') .. ')')
+            .. Style.Text(skillColor, '(' .. (row.skill or 'n/a') .. ')')
         if known == true then left = left .. ' ' .. Style.Text(Style.green, 'learned') end
         local amount = row.itemID and row.price or row.cost
         local right
@@ -563,7 +563,7 @@ function Npc.FillTooltip(tooltip, node)
     end
     if #unreadKinds > 0 then
         table.sort(unreadKinds)
-        tooltip:AddLine(Style.Text(Style.gray, 'Learned status unknown: open the profession window once ('
+        tooltip:AddLine(Style.Text(Style.gray, 'Learned status n/a: open the profession window once ('
             .. table.concat(unreadKinds, ', ') .. ').'))
         small(tooltip)
     end
