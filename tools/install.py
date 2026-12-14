@@ -2,6 +2,7 @@
 """Preview or install a runtime-only candidate into an explicit Interface/AddOns."""
 import argparse
 import importlib.util
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -13,6 +14,25 @@ spec.loader.exec_module(packager)
 state_spec = importlib.util.spec_from_file_location('addon_install_state', Path(__file__).with_name('install_state.py'))
 state_tools = importlib.util.module_from_spec(state_spec)
 state_spec.loader.exec_module(state_tools)
+
+# How many earlier installs stay in Interface/.tgf-v3-backups (the newest ones); older ones are removed after a
+# successful install. Only the installer's own candidate-* folders are touched.
+BACKUPS_KEPT = 3
+
+
+def prune_backups(backups, keep=BACKUPS_KEPT):
+    """Remove all but the newest `keep` candidate-* folders; return the removed paths."""
+    backups = Path(backups)
+    if not backups.is_dir() or backups.is_symlink():
+        return []
+    candidates = [p for p in backups.iterdir()
+                  if p.name.startswith('candidate-') and p.is_dir() and not p.is_symlink()]
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    removed = candidates[keep:]
+    for folder in removed:
+        shutil.rmtree(folder)
+    return removed
+
 
 def legacy_names(names):
     result = {}
@@ -128,6 +148,7 @@ def install(root, destination, apply=False, names=None, skip=()):
                         f'Automatic recovery failed. Retained original folders: {backup}. '
                         f'Recovery error: {recovery_error}') from recovery_error
                 raise
+        result['pruned'] = prune_backups(backups)
     finally:
         lock.rmdir()
     return result

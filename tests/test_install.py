@@ -38,6 +38,25 @@ class InstallTests(unittest.TestCase):
         saved.mkdir(parents=True)
         (saved / 'TitanGatheredForever.lua').write_text('saved data')
 
+    def test_only_the_newest_backups_are_kept(self):
+        import os
+        backups = self.base / 'Interface/.tgf-v3-backups'
+        backups.mkdir()
+        for index in range(6):
+            folder = backups / f'candidate-{index}'
+            folder.mkdir()
+            (folder / 'file').write_text('x')
+            os.utime(folder, (1000 + index, 1000 + index))
+        other = backups / 'kept-by-hand'
+        other.mkdir()
+        os.utime(other, (1, 1))
+        removed = self.installer.prune_backups(backups, keep=3)
+        self.assertEqual(sorted(p.name for p in removed), ['candidate-0', 'candidate-1', 'candidate-2'])
+        self.assertEqual(sorted(p.name for p in backups.iterdir()),
+                         ['candidate-3', 'candidate-4', 'candidate-5', 'kept-by-hand'])
+        self.assertEqual(self.installer.BACKUPS_KEPT, 3)
+        self.assertEqual(self.installer.prune_backups(self.base / 'missing', keep=3), [])
+
     def test_the_standalone_module_installs_alone_and_leaves_everything_else_untouched(self):
         self.existing()
         name = 'TitanGatheredForever_Discovery'

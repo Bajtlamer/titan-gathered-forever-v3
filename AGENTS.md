@@ -46,6 +46,7 @@ The user explicitly authorizes installing every completed addon update and new v
 - When the owner removed a module folder on purpose (to test the core without it), pass `--skip <folder>` to the installer so it stays removed.
 - Run `python3 tools/check.py`, preview with `python3 tools/install.py --addons-dir '/Applications/World of Warcraft/_forever_/Interface/AddOns'`, then apply the same command with `--apply` after checks pass.
 - Use the installer so the previous candidate is backed up and unrelated addons, enablement and SavedVariables are preserved. Do not edit live files directly or change them while implementation is incomplete.
+- The installer keeps the three newest backups in `Interface/.tgf-v3-backups` (`BACKUPS_KEPT` in tools/install.py) and removes older `candidate-*` folders after a successful install; nothing else is stored there.
 - Verify the installed runtime files against the source candidate after installation. If they already match exactly, report the verified state instead of making an identical installation.
 - Respect sandbox approval requirements. Report installation failures or missing destinations clearly; do not claim a source-only update is installed.
 - Tell the user to run `/reload` for Lua-only updates or fully restart WoW when new files/assets or manifests require it. Do not close or restart their game automatically.
