@@ -131,7 +131,7 @@ end
 function View.Tooltip(tip, row)
     tip:AddLine(Style.Value(View.Name(row)))
     if row.npcID then line(tip, 'Creature ID', Style.Value(row.npcID))
-    else line(tip, 'Creature ID', Style.Label('not known, named by the experience message')) end
+    else line(tip, 'Creature ID', Style.Label('n/a, named by the experience message')) end
     if typeLabel(row) then line(tip, 'Type', Style.Value(typeLabel(row))) end
     if View.Level(row) then line(tip, 'Level seen', Style.Value(View.Level(row))) end
     line(tip, 'Your killing blows', Style.Value(row.kills))

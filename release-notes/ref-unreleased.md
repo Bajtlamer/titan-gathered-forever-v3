@@ -2,6 +2,15 @@
 
 Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.146
+
+Owner's live check of 0.6.145 on a character with no profession. It fixes two bugs, both described under Fixed below: My professions listed every recipe and trainer on a character with no profession, and several windows still showed "Unavailable" or "-" for a value that is not known.
+
+### Fixed
+
+- **My professions on a character with no profession listed everything.** WoW Forever answers nothing for a profession the character has not learned, so a character with none looked like one whose professions were not reported yet. The loaded skill list (languages, weapons) now tells the two apart: Crafting profit, Unlearned recipes and Trainers list nothing for such a character and say "This character has no profession learned. Choose All professions."
+- **"Unavailable" and "-" for unknown values.** The Economy window, the auction undercut and price history lines, Crafting profit (materials, craft count, auction, vendor, profit), the reagent window (auction price, bank count) and a hidden kill's creature ID read "n/a" now. A dash still marks a known zero (nothing missing).
+
 ## Source 0.6.145
 
 Every window opens on the character you play: its own data, its own professions and content up to its own level, and unknown values read n/a. It also fixes two bugs: My professions in the Trainers list showed every trainer to a character without a profession, and a profession switched off stopped the recording of its trainers, recipe vendors and auction prices. Each fix is described under Fixed below.

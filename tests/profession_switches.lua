@@ -43,6 +43,21 @@ test('readable when the client answers for a skill line', function()
     eq(ns.Professions.Readable(), false)
 end)
 
+test('a character with no profession: the client answers nothing for profession lines, the skill list is loaded', function()
+    local ns = fresh()
+    learned = {}
+    C_SkillInfo = { GetSkillLineInfoByID = function() return nil end }      -- what 1.60.1 does for unlearned lines
+    GetNumSkillLines = function() return 6 end                             -- languages, weapons, defense
+    ns.ProfessionSwitches.Invalidate()
+    eq(ns.Professions.Readable(), true)
+    eq(ns.ProfessionSwitches.On('module', 'Alchemy'), false)
+    GetNumSkillLines = function() return 0 end                             -- nothing loaded yet
+    ns.ProfessionSwitches.Invalidate()
+    eq(ns.Professions.Readable(), false)
+    GetNumSkillLines = nil
+    skillStub()
+end)
+
 test('learned professions are on, others off', function()
     local S = fresh().ProfessionSwitches
     eq(S.On('module', 'Mining'), true)

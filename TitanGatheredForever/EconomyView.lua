@@ -38,7 +38,7 @@ local function money(value)
 end
 
 local function observed(value, known, invoices, format)
-    if known == 0 then return Style.Label('Unavailable') end
+    if known == 0 then return Style.Label('n/a') end
     return (known < invoices and Style.Label('At least ') or '') .. format(value)
 end
 
@@ -118,8 +118,8 @@ function View.Refresh()
     local vendors, auctions, quests, loot, combined = unpack(window.rows)
     local merchant = ns.VendorSales.Totals(db.vendorSales, realm, id)
     -- A sale is what the player put up and sold, one stack or a hundred: the number of sales, not of items.
-    vendors.count:SetText(merchant.sales > 0 and Style.Value(merchant.sales) or Style.Label('Unavailable'))
-    vendors.income:SetText(merchant.sales > 0 and money(merchant.soldCopper) or Style.Label('Unavailable'))
+    vendors.count:SetText(merchant.sales > 0 and Style.Value(merchant.sales) or Style.Label('n/a'))
+    vendors.income:SetText(merchant.sales > 0 and money(merchant.soldCopper) or Style.Label('n/a'))
     vendors.coverage:SetText(Style.Label(merchant.sales > 0 and 'Verified merchant sales' or 'No verified merchant sales recorded'))
     window.vendorBuybacks:SetText(merchant.buybacks > 0 and (Style.Value(merchant.buybackUnits)
         .. Style.Label(merchant.buybackUnits == 1 and ' unit for ' or ' units for ') .. money(merchant.buybackCopper))
@@ -137,22 +137,22 @@ function View.Refresh()
     else
         coverage = 'Confirmed seller invoices'
     end
-    auctions.count:SetText(total.invoices > 0 and Style.Value(total.invoices) or Style.Label('Unavailable'))
+    auctions.count:SetText(total.invoices > 0 and Style.Value(total.invoices) or Style.Label('n/a'))
     auctions.income:SetText(observed(total.net, total.netCount, total.invoices, money))
     auctions.coverage:SetText(Style.Label(coverage))
     local reward, turnIns = ns.QuestIncome.Total(db.questIncome, realm, id)
-    quests.income:SetText(reward and money(reward) or Style.Label('Unavailable'))
+    quests.income:SetText(reward and money(reward) or Style.Label('n/a'))
     quests.coverage:SetText(turnIns and (Style.Value(turnIns)
         .. Style.Label(turnIns == 1 and ' verified turn-in' or ' verified turn-ins'))
         or Style.Label('No verified quest rewards recorded'))
     local looted, pickups = ns.LootIncome.Total(db.lootIncome, realm, id)
-    loot.income:SetText(looted and money(looted) or Style.Label('Unavailable'))
+    loot.income:SetText(looted and money(looted) or Style.Label('n/a'))
     loot.coverage:SetText(pickups and (Style.Value(pickups)
         .. Style.Label(pickups == 1 and ' verified coin pickup' or ' verified coin pickups'))
         or Style.Label('No verified coin pickups recorded'))
     local known = merchant.sales > 0 or total.netCount > 0 or looted ~= nil or reward ~= nil
     local combinedIncome = merchant.soldCopper + total.net + (looted or 0) + (reward or 0)
-    combined.income:SetText(known and (Style.Label('At least ') .. money(combinedIncome)) or Style.Label('Unavailable'))
+    combined.income:SetText(known and (Style.Label('At least ') .. money(combinedIncome)) or Style.Label('n/a'))
     window.invoiceCount:SetText(Style.Value(total.invoices))
     window.gross:SetText(observed(total.gross, total.grossCount, total.invoices, money))
     window.fees:SetText(observed(total.fees, total.netCount, total.invoices, money))
@@ -195,7 +195,7 @@ function View.Show()
             text(window, columns[1].x, y - 13, columns[1].width, Style.Label(label))
             window.rows[i] = {
                 count = text(window, columns[2].x, y - 13, columns[2].width),
-                income = text(window, columns[3].x, y - 13, columns[3].width, Style.Label('Unavailable')),
+                income = text(window, columns[3].x, y - 13, columns[3].width, Style.Label('n/a')),
                 coverage = text(window, columns[4].x, y - 13, columns[4].width),
             }
         end

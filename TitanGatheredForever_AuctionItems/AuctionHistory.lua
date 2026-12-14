@@ -89,7 +89,7 @@ function History.Sales(entries, realm, itemID, now, character)
 end
 
 local function money(price)
-    return price and Style.Value(ns.Economy.Coin(price)) or Style.Label('Unavailable')
+    return price and Style.Value(ns.Economy.Coin(price)) or Style.Label('n/a')
 end
 
 local function text(parent, point, x, y, value, font)

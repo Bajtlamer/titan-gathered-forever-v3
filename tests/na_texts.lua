@@ -24,6 +24,18 @@ local cases = {
     { 'TitanGatheredForever_AuctionItems/Sales.lua', "(entry.itemName or '?')", "(entry.itemName or 'n/a')" },
     { 'TitanGatheredForever_Instances/InstancePins.lua', "(total.total or '?')", "(total.total or 'n/a')" },
     { 'TitanGatheredForever_Discovery/Core/View.lua', "tostring(pair[2] or '?')", "tostring(pair[2] or 'n/a')" },
+    { 'TitanGatheredForever/EconomyView.lua', "Style.Label('Unavailable')", "Style.Label('n/a')" },
+    { 'TitanGatheredForever_AuctionItems/AuctionUndercut.lua', "Style.Label('Unavailable')", "Style.Label('n/a')" },
+    { 'TitanGatheredForever_AuctionItems/AuctionHistory.lua', "Style.Label('Unavailable')", "Style.Label('n/a')" },
+    { 'TitanGatheredForever/ProfitBrowser.lua', "local unknown = Style.Text(Style.gray, '-')", "local unknown = Style.Text(Style.gray, 'n/a')" },
+    { 'TitanGatheredForever/ProfitBrowser.lua', "if row.now == nil then return Style.Text(Style.gray, '-') end",
+        "if row.now == nil then return Style.Text(Style.gray, 'n/a') end" },
+    { 'TitanGatheredForever/CraftingView.lua', "if not price then return ns.Style.Text(ns.Style.gray, '-') end",
+        "if not price then return ns.Style.Text(ns.Style.gray, 'n/a') end" },
+    { 'TitanGatheredForever/CraftingView.lua', "row.bank:SetText(data.bank and tostring(data.bank) or '-')",
+        "row.bank:SetText(data.bank and tostring(data.bank) or ns.Style.Text(ns.Style.gray, 'n/a'))" },
+    { 'TitanGatheredForever/KillsView.lua', "Style.Label('not known, named by the experience message')",
+        "Style.Label('n/a, named by the experience message')" },
 }
 
 local failed = 0

@@ -187,7 +187,7 @@ test('the narrow panel has separate lines for costs, vendor comparison, deposit 
     eq(threshold, '<red>A sale does not beat a vendor')
     head, cost, vendor, deposit, threshold = U.InfoText(E.Posting(1000, 1, nil, nil))
     eq(head, '<gold>AH sold: <white>950c'); eq(cost, ''); eq(vendor, '')
-    eq(deposit, '<gold>Unsold deposit: <gold>Unavailable'); eq(threshold, '')
+    eq(deposit, '<gold>Unsold deposit: <gold>n/a'); eq(threshold, '')
     head, cost, vendor, deposit, threshold = U.InfoText(nil)
     eq(head, ''); eq(cost, ''); eq(vendor, ''); eq(deposit, ''); eq(threshold, '')
 end)

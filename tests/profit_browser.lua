@@ -67,11 +67,11 @@ test('rows show the materials, the auction after the fee, the vendor, where to s
     local rows = ns.Profit.Rows('C1', {})
     local cells = B.Cells(rows[1])                                   -- Potion A: profit 700, one per craft assumed
     eq(cells[1], 'Potion A'); eq(cells[2], 'Alchemy'); eq(cells[3], '250c'); eq(cells[4], '950c')
-    eq(cells[5], '3'); eq(cells[6], '<gray>-</>'); eq(cells[7], 'Auction'); eq(cells[8], '<green>+700c</>*')
+    eq(cells[5], '3'); eq(cells[6], '<gray>n/a</>'); eq(cells[7], 'Auction'); eq(cells[8], '<green>+700c</>*')
     cells = B.Cells(rows[2])                                         -- Potion B: a loss
     eq(cells[1], 'Potion B'); eq(cells[8], '<red>-24c</>*')
     cells = B.Cells(rows[3])                                         -- Bandage: a material has no price
-    eq(cells[1], 'Bandage'); eq(cells[3], '<gray>-</>'); eq(cells[4], '<gray>-</>'); eq(cells[5], '<gray>-</>')
+    eq(cells[1], 'Bandage'); eq(cells[3], '<gray>n/a</>'); eq(cells[4], '<gray>n/a</>'); eq(cells[5], '<gray>n/a</>')
     eq(cells[6], '200c'); eq(cells[7], 'Vendor'); eq(cells[8], '<gray>n/a</>')
     ns.db.recipeMakes[101] = { 1, 1 }                                -- seen in the reagent window: no star any more
     rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[8], '<green>+700c</>')
@@ -183,6 +183,15 @@ test('the footer asks for a scan when there are no prices and says which profess
     assert(not strip(text):find('* assumes one item per craft', 1, true))
     assert(strip(text):find('The recipe table is a mirror of client tables', 1, true))
     ns.db.recipeMakes[101] = nil
+    -- My professions on a character with no profession: the list is empty and says why
+    ns.NpcSources.MineHint = function(shown, chosen)
+        return shown == 0 and chosen and 'This character has no profession learned. Choose All professions.' or nil
+    end
+    ns.NpcSources.Mine = function() return {} end
+    B.kind = 'mine'; B.Refresh()
+    eq(B.total, 0)
+    assert(strip(text):find('This character has no profession learned. Choose All professions.', 1, true))
+    ns.NpcSources.MineHint, ns.NpcSources.Mine, B.kind = nil, nil, nil
     ns.db.recipeExtra = { [900] = { out = 5001, profession = 'Alchemy', reagents = { { 2, 1 } } } }
     ns.KnownRecipes.Record('C1', 'Alchemy', {}, 1, { 101, 900 }); B.Refresh()
     assert(strip(text):find('1 of these recipes are not in the recipe table; they were taken from your profession windows.', 1, true))
@@ -215,7 +224,7 @@ test('the craft cell shows the crafts now and, in gold, the crafts after a vendo
     local B = ns.ProfitBrowser
     local rows = ns.Profit.Rows('C1', {})
     local row = rows[1]
-    eq(B.Cells(row)[9], '<gray>-</>'); eq(B.SortValue(row, 9), nil)
+    eq(B.Cells(row)[9], '<gray>n/a</>'); eq(B.SortValue(row, 9), nil)
     eq(B.Band(row), nil)
     row.now = 3; eq(B.Cells(row)[9], '<green>3</>'); eq(B.SortValue(row, 9), 3); eq(B.Band(row), 'craftable')
     row.now, row.after = 0, 14; eq(B.Cells(row)[9], '0 <gold>(14)</>'); eq(B.SortValue(row, 9), 14); eq(B.Band(row), 'vendor')

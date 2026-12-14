@@ -52,7 +52,7 @@ test('reagents are sorted with the missing ones first and show need, bags, bank 
  ns.CraftingView.Show(2536,3);local w=ns.CraftingView.window
  assert(w and w:IsShown());eq(#w.rows,18);eq(#UISpecialFrames,1)
  eq(w.rows[1].data.itemID,1001);eq(w.rows[1].data.state,'missing')   -- 1 in the bags, 3 needed
- eq(w.rows[1].need.text,'3');eq(w.rows[1].bags.text,'1');eq(w.rows[1].bank.text,'-');eq(plain(w.rows[1].missing.text),'2')
+ eq(w.rows[1].need.text,'3');eq(w.rows[1].bags.text,'1');eq(plain(w.rows[1].bank.text),'n/a');eq(plain(w.rows[1].missing.text),'2')
  assert(plain(w.rows[1].where.text):find('1 of 1 samples',1,true))   -- the observed source
  eq(w.rows[2].data.itemID,1002);eq(plain(w.rows[2].where.text),'No recorded source')
  eq(w.rows[3].data.state,'ready');eq(plain(w.rows[3].where.text),'Ready');eq(w.rows[3].missing.text,'-')
@@ -149,7 +149,7 @@ test('the auction column shows the scanned unit price and the line adds up what 
  ns.db={auction={at=1,entries=9,items={[1001]={min=40,qty=5,n=1},[1002]={min=100,qty=9,n=3},[1003]={min=7,qty=1,n=1}}}}
  ns.CraftingView.Show(2536,3);local w=ns.CraftingView.window
  eq(plain(w.rows[1].auction.text),'40'..COPPER);eq(plain(w.rows[2].auction.text),'1'..SILVER)      -- 100 copper is 1 silver
- eq(plain(w.rows[3].auction.text),'7'..COPPER);eq(plain(w.rows[4].auction.text),'-')        -- 1003 is ready but still priced; 1004 has no price
+ eq(plain(w.rows[3].auction.text),'7'..COPPER);eq(plain(w.rows[4].auction.text),'n/a')        -- 1003 is ready but still priced; 1004 has no price
  assert(plain(w.counts.text):find('Missing at auction: 1'..SILVER..' 80'..COPPER,1,true))              -- 2 x 40 and 1 x 100
  assert(not plain(w.counts.text):find('priced',1,true))
  ns.db.auction.items[1002]=nil;ns.CraftingView.Refresh()

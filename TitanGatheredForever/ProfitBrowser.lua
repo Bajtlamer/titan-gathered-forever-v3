@@ -24,7 +24,7 @@ function Browser.Cells(row)
     local Style = ns.Style
     local product = row.product
     local paint = row.profit == nil and Style.gray or (row.profit >= 0 and Style.green or Style.red)
-    local unknown = Style.Text(Style.gray, '-')
+    local unknown = Style.Text(Style.gray, 'n/a')
     local materials = unknown
     if product and (product.materials > 0 or product.unpriced == 0) then
         materials = coin(product.materials) .. (product.unpriced > 0 and Style.Text(Style.gray, '+') or '')
@@ -58,7 +58,7 @@ end
 -- is not known.
 function Browser.CraftCell(row)
     local Style = ns.Style
-    if row.now == nil then return Style.Text(Style.gray, '-') end
+    if row.now == nil then return Style.Text(Style.gray, 'n/a') end
     local now = row.now > 0 and Style.Text(Style.green, row.now) or tostring(row.now)
     if row.after then return now .. ' ' .. Style.Text(Style.gold, '(' .. row.after .. ')') end
     return now
@@ -149,6 +149,8 @@ end
 
 local function footer(info, rows, scanned)
     local notes = {}
+    local mineHint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
+    if mineHint then notes[#notes + 1] = mineHint end
     if #ns.Profit.Kinds() == 0 then
         notes[#notes + 1] = 'No profession addon with recipes is installed (or all are switched off): there is nothing to list.'
     end

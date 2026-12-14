@@ -489,8 +489,8 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     ns.db.vendorSales = {}
     ns.db.questIncome = {}
     ns.EconomyView.Refresh()
-    eq(w.rows[4].income.text, ns.Style.Label('Unavailable'))
-    eq(w.rows[5].income.text, ns.Style.Label('Unavailable'))
+    eq(w.rows[4].income.text, ns.Style.Label('n/a'))
+    eq(w.rows[5].income.text, ns.Style.Label('n/a'))
     ns.characterID = 'player'
     ns.db.characters = { player = { economyName = 'Seller' } }
     ns.db.production = { characters = { alt = { name = 'Crafter - ' } } }
@@ -522,7 +522,7 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     local sales = ns.Sales
     ns.Sales = nil
     ns.EconomyView.Refresh()
-    eq(w.rows[2].count.text, ns.Style.Label('Unavailable'))
+    eq(w.rows[2].count.text, ns.Style.Label('n/a'))
     eq(w.rows[2].coverage.text, ns.Style.Label('Needs the Auction house module'))
     eq(w.invoiceCount.text, ns.Style.Value(0))
     eq(w.rows[5].income.text, ns.Style.Label('At least ') .. ns.Style.Value('178c'))
