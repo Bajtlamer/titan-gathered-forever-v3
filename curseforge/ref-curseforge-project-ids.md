@@ -33,7 +33,7 @@ Project IDs (CurseForge modId) of the WoW addons of the member Bajtlamer, read o
 | Titan Gathered Forever: First Aid | `titan-gathered-forever-first-aid` | 1811046 |
 | Titan Gathered Forever: Fishing | `titan-gathered-forever-fishing` | 1811051 |
 | Titan Gathered Forever: Herbalism | `titan-gathered-forever-herbalism` | 1811057 |
-| Titan Gathered Forever: Instances | `titan-gathered-forever-instances` (not yet confirmed) | 1873433 |
+| Titan Gathered Forever: Instances | `titan-gathered-forever-instances` (approved 2026-12-14; slug not yet confirmed) | 1873433 |
 | Titan Gathered Forever: Leatherworking | `titan-gathered-forever-leatherworking` | 1811063 |
 | Titan Gathered Forever: Mining | `titan-gathered-forever-mining` | 1811065 |
 | Titan Gathered Forever: Quests | `titan-gathered-forever-quests` | 1842179 |
