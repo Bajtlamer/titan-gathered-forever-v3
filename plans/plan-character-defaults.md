@@ -95,7 +95,13 @@ A new level filter, default on, in the lists that carry a level:
 
 Not changed: Crafting profit, whose default "My recipes" already lists only learned recipes; Instances, for which the addon holds no level range of the instances; Equip Assistant, which already starts at the current level; the Journal Levels, Deaths, Reputation and Chests views, which are history.
 
-### 4.5 Version, notes, tests
+### 4.5 My professions by default in the window filters
+
+Added by the owner on 2026-12-14 (screenshot of the Trainers window). Every window profession filter starts on "My professions": Trainers (already has the choice, default today All professions), Unlearned recipes, Crafting profit, the Reports windows (Lifetime materials, Observed chances, Crafting and cooking, Profession actions) and the Profession statistics panel. Windows without the choice get it, between "All professions" and the single professions. The choice stays session-only. In the Reports "Gathered" views that show one profession at a time, the first learned gathering profession is preselected.
+
+Bug found on the way (Fixed): with My professions the Trainers list showed the trainers of every profession whenever the character had no profession learned, because an empty skill list was taken for "not reported yet" (NpcSources.lua:668). My professions now tells the two apart with `Professions.Readable()`: skills not readable yet still show every profession; a character with no profession shows no rows and the hint "This character has no profession learned. Choose All professions."
+
+### 4.6 Version, notes, tests
 
 - Version 0.6.145 for the whole set (core and modules), with release notes in release-notes/ref-unreleased.md: each change under Changed, no Fixed entries unless a bug is found on the way.
 - Lua tests for each part: the default of every character choice; the n/a texts; the per-character switches (learned on, unlearned off, old off carried over, learned later on, hand choice wins, on while skills cannot be read); recording with a switch off (trainers, vendors, auction scan); the accessor used by the readers; the level filter (above level hidden, unknown shown, All levels shows all).
@@ -269,7 +275,23 @@ Rules: a recipe is hidden when its skill is above the character's current skill 
 - [ ] **Step 4: Run** `python3 tools/check.py`. Expected: PASS.
 - [ ] **Step 5: Commit** `Filter lists up to the character's level by default`.
 
-### Task 6: Version, notes, install
+### Task 6: My professions by default, and its Trainers bug
+
+**Files:**
+- Modify: `NpcSources.lua:661-674` (Npc.Trainers 'mine'), `TrainerBrowser.lua:174-180` (default `Browser.kind = 'mine'`), `RecipeBrowser.lua:169-173` and its rows builder in `NpcSources.lua`, `ProfitBrowser.lua:245-251` and `Profit.lua` rows, `Reports.lua:523-538`, `ProfessionStats.lua:244-253, 658, 704-710`
+- Test: `tests/npc_sources.lua`, `tests/recipe_browser.lua`, `tests/profit_browser.lua`, `tests/reports.lua`, `tests/profession_button.lua` or the ProfessionStats test that exists
+
+**Interfaces:**
+- Consumes: `ns.Professions.Readable()` (Task 1), `ns.NpcSources.Skills()`.
+- Produces: one helper `ns.Professions.Mine() -> table|nil`: the set `{ [kind] = true }` of learned kinds when readable (empty table when none learned), nil when not readable. Every 'mine' filter uses it: nil shows all professions, an empty set shows no rows.
+
+- [ ] **Step 1: Write the failing tests:** `Npc.Trainers('all','mine')` with readable skills and nothing learned returns no rows (before: every trainer); with Mining learned only Mining trainers; with unreadable skills every trainer. Each window's initial profession filter is 'mine' (Trainers `Browser.kind`, Unlearned recipes, Crafting profit, each Reports window `w.filter`, ProfessionStats `panel.kind`); the Unlearned recipes, Crafting profit, Reports and Profession statistics lists offer "My professions" second; a Reports Gathered view preselects the first learned gathering profession; the empty hint text is exact.
+- [ ] **Step 2: Run.** Expected: FAIL.
+- [ ] **Step 3: Implement** `Professions.Mine`, the 'mine' value in each filter and the defaults.
+- [ ] **Step 4: Run** `python3 tools/check.py`. Expected: PASS.
+- [ ] **Step 5: Commit** `Open the profession filters on My professions`.
+
+### Task 7: Version, notes, install
 
 **Files:**
 - Modify: `TitanGatheredForever/TitanGatheredForever.toc`, `tools/generate_catalog.py` (VERSION), generated manifests (`python3 tools/generate_catalog.py`), `TitanGatheredForever_Discovery/TitanGatheredForever_Discovery.toc`, `release-notes/ref-unreleased.md`, `README.md` (settings and filters sections), `ref-wow-forever-progress.md`
