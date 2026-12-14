@@ -468,7 +468,7 @@ function View.Objectives(questID, index)
 end
 
 View.status = 'all'
-View.character = false
+List.DefaultCharacter(View)
 
 View.statusFilter = { width = 170, options = function() return statusChoices end,
     get = function() return View.status end, set = function(value) View.status = value end }

@@ -353,10 +353,14 @@ local function installFrames()
 end
 
 -- The core loads first, then the Quests module (its files run on the shared namespace).
-local function loadViews(ns)
+-- The views open on This character (0.6.145); these tests look at all characters unless keepDefault is set.
+local function loadViews(ns, keepDefault)
     for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua',
         'JournalView.lua', 'JournalPins.lua', 'Quests/QuestsView.lua' }) do
         assert(loadfile(path(file)))('TitanGatheredForever', ns)
+    end
+    if not keepDefault then
+        ns.JournalView.character, ns.KillsView.character, ns.QuestsView.character = false, false, false
     end
 end
 
@@ -365,6 +369,25 @@ local function cellsOf(window, index)
     for i, cell in ipairs(window.lines[index].cells) do out[i] = strip(cell:GetText()) end
     return out
 end
+
+test('every character choice opens on This character, read when it is first used', function()
+    local ns = newNs()
+    installFrames()
+    ns.characterID = nil                                   -- the views load before the character is known
+    loadViews(ns, true)
+    ns.characterID = 'Player-1-AAA'
+    eq(ns.JournalView.character, 'Player-1-AAA')
+    eq(ns.KillsView.character, 'Player-1-AAA')
+    eq(ns.QuestsView.character, 'Player-1-AAA')
+    ns.QuestsView.character = false                         -- a choice of the player stays
+    eq(ns.QuestsView.character, false)
+    ns.characterID = nil
+    eq(ns.JournalView.character, false)                    -- no character known: All characters
+    ns.characterID = 'Player-1-AAA'
+    ns.db.characters['Player-1-BBB'] = { economyName = 'Alt' }
+    local choices = ns.ListWindow.Characters({ Realm = { ['Player-1-BBB'] = {} } }, 'Realm')
+    eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
+end)
 
 test('the Kills tab lists creatures sorted by your kills, with search, filters and no buttons', function()
     local ns = newNs()
@@ -411,7 +434,7 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     ns.KillsView.kind = 'all'; ns.KillsView.character = 'Player-1-BBB'; view.Changed()
     eq(view.total, 1)
     local choices = ns.ListWindow.Characters(ns.db.kills, 'Realm')
-    eq(choices[1].label, 'All characters'); eq(choices[2].label, 'This character'); eq(choices[3].label, 'Alt')
+    eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
     -- sorting by the name column
     ns.KillsView.character = false
     view.sorter.buttons[1].scripts.OnClick()

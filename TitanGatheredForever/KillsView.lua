@@ -271,7 +271,7 @@ function View.RareClick(row)
 end
 
 View.kind = 'all'
-View.character = false
+ns.ListWindow.DefaultCharacter(View)
 
 -- The kill views live in the Journal tab (JournalView builds the window); this file gives their columns and filters.
 View.typeFilter = { width = 175, options = function() return typeChoices end, modes = { creatures = true, drops = true },

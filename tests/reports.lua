@@ -432,6 +432,8 @@ test('every report copes with a player who has no profession addon installed',fu
  ns.Catalog.Modules,ns.Catalog.Hidden=modules,hiddenKind;ns.Yields,ns.Economy=nil,nil
 end)
 test('Economy shows confirmed receipts for the empty Forever realm key and labels missing coverage', function()
+    local previousCharacter = ns.characterID
+    ns.characterID = nil                                             -- no character known: the window opens on All characters
     GetRealmName = function() return '' end
     ns.Economy = { Coin = function(copper) return copper .. 'c' end }
     ns.db = { sales = { entries = {
@@ -525,7 +527,10 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     eq(w.invoiceCount.text, ns.Style.Value(0))
     eq(w.rows[5].income.text, ns.Style.Label('At least ') .. ns.Style.Value('178c'))
     ns.Sales = sales
-    ns.characterID = nil
+    -- a choice that is gone falls back to This character, All characters stays
+    eq(w.character, false)
+    w.character = 'gone'; ns.EconomyView.Refresh(); eq(w.character, 'player')
+    ns.characterID = previousCharacter
 end)
 test('profession statistics attach below the native window, preserve recipe counts and show scoped history',function()
     local base=CreateFrame

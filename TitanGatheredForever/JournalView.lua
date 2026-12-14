@@ -303,7 +303,7 @@ function View.ChestFooter(_, rows)
         .. Style.Label('. Money: ') .. ns.Economy.Coin(copper)
 end
 
-View.character = false
+List.DefaultCharacter(View)
 
 -- One character choice for every view of the tab; each view lists the characters of its own records.
 local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation', chests = 'chests' }

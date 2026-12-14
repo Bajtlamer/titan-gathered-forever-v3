@@ -71,7 +71,7 @@ local function characterChoices(db, realm)
         local choice = { value = id, label = name or id }
         if id == ns.characterID then
             choice.label = 'This character'
-            choices[#choices + 1] = choice
+            table.insert(choices, 1, choice)
         else
             others[#others + 1] = choice
         end
@@ -102,7 +102,8 @@ function View.Refresh()
     local ledger = db.sales
     window.choices, window.scopes = characterChoices(db, realm)
     local scope = window.scopes[window.character]
-    if not scope then window.character = false end
+    -- a choice that no longer exists falls back to This character; All characters (false) has no scope and stays
+    if window.character ~= false and not scope then window.character = ns.characterID or false end
     local id, seller
     if scope then id, seller = scope.id, scope.name end
     window.scopeNote:SetText(Style.Label(scope and 'Recorded history for the selected character'
@@ -170,7 +171,7 @@ function View.Show()
         window:RegisterForDrag('LeftButton')
         ns.Nav.Frame(window, 'economy')
         window.TitleText:SetText('Titan Gathered Forever Economy')
-        window.character = false
+        window.character = ns.characterID or false                -- opens on This character
         window.choices = {}
         window.characterPicker = ns.Nav.Dropdown(window, 30, -42, 228, function() return window.choices end,
             function() return window.character end, function(value)
