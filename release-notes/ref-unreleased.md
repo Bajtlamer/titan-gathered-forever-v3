@@ -52,6 +52,11 @@ Every window opens on the character you play: its own data, its own professions 
 
 - **My professions listed every trainer to a character without a profession.** An empty list of professions was taken for "not reported yet". The two are told apart now: before the game reports the professions every trainer is listed, and a character with no profession sees none, with a note.
 - **A profession switched off stopped recording.** Its trainers and recipe vendors were not recorded when their window opened, and the auction scan kept only a short price for its reagents. Recording no longer depends on any switch.
+## Tooling: installer backups
+
+### Changed
+
+- **The local installer keeps three backups.** `tools/install.py` keeps the three newest earlier installs in `Interface/.tgf-v3-backups` and removes older ones after a successful install (431 old copies, about 720 MB, were removed once).
 
 ## Release 0.6.144 tooling (release files)
 
