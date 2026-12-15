@@ -101,7 +101,18 @@ function View.Tie(a, b)
     return (a.itemID or 0) < (b.itemID or 0)
 end
 
-function View.Rows()
+-- Up to the level of the character unless All levels is chosen. It runs after the other filters, so the count it
+-- left out tells whether the level filter is what emptied the list (the empty-list hint).
+local function byLevel(rows, levelOf)
+    View.levelHidden, View.levelShown = 0, #rows
+    if View.level ~= 'mine' then return rows end
+    local kept, hidden = List.UpToLevel(rows, levelOf)
+    View.levelHidden, View.levelShown = hidden, #kept
+    return kept
+end
+
+-- The creatures of the chosen character and type; anyLevel skips the level filter (Creature drops has none).
+function View.Rows(anyLevel)
     local rows, restricted = ns.Kills.Rows(ns.db and ns.db.kills, realm(), View.character or nil)
     if View.kind ~= 'all' then
         local kept = {}
@@ -113,13 +124,14 @@ function View.Rows()
         end
         rows = kept
     end
+    if anyLevel ~= true then rows = byLevel(rows, function(row) return row.minLevel end) end
     return rows, restricted
 end
 
 function View.Tooltip(tip, row)
     tip:AddLine(Style.Value(View.Name(row)))
     if row.npcID then line(tip, 'Creature ID', Style.Value(row.npcID))
-    else line(tip, 'Creature ID', Style.Label('not known, named by the experience message')) end
+    else line(tip, 'Creature ID', Style.Label('n/a, named by the experience message')) end
     if typeLabel(row) then line(tip, 'Type', Style.Value(typeLabel(row))) end
     if View.Level(row) then line(tip, 'Level seen', Style.Value(View.Level(row))) end
     line(tip, 'Your killing blows', Style.Value(row.kills))
@@ -178,7 +190,7 @@ end
 -- Drops ---------------------------------------------------------------------------------------------------------------
 
 function View.DropRows()
-    local rows = View.Rows()
+    local rows = View.Rows(true)
     return ns.Kills.Drops(rows)
 end
 
@@ -221,7 +233,8 @@ end
 -- Rare creatures ------------------------------------------------------------------------------------------------------
 
 function View.RareRows()
-    return ns.Kills.Rares(ns.db and ns.db.rares, ns.db and ns.db.kills, realm(), View.character or nil)
+    return byLevel(ns.Kills.Rares(ns.db and ns.db.rares, ns.db and ns.db.kills, realm(), View.character or nil),
+        function(row) return row.level end)
 end
 
 function View.RareCells(row)
@@ -271,7 +284,14 @@ function View.RareClick(row)
 end
 
 View.kind = 'all'
-View.character = false
+ns.ListWindow.DefaultCharacter(View)
+View.levelFilter = ns.ListWindow.LevelFilter(View, { creatures = true, rares = true })
+local function levelHint(what)
+    return function()
+        if View.level ~= 'mine' then return nil end
+        return ns.ListWindow.LevelHint(what, View.levelShown or 0, View.levelHidden or 0, ns.ListWindow.PlayerLevel())
+    end
+end
 
 -- The kill views live in the Journal tab (JournalView builds the window); this file gives their columns and filters.
 View.typeFilter = { width = 175, options = function() return typeChoices end, modes = { creatures = true, drops = true },
@@ -292,7 +312,7 @@ View.modes = {
             return string.lower(View.Name(row) .. ' ' .. (typeLabel(row) or '') .. ' ' .. (List.Zone(row.mapID) or '')
                 .. ' ' .. (row.npcID or ''))
         end,
-        tooltip = View.Tooltip, footer = View.Footer, what = 'creatures',
+        tooltip = View.Tooltip, footer = View.Footer, what = 'creatures', levelHint = levelHint('creatures'),
         empty = 'No kills recorded yet. Kills are counted from now on.',
         nothing = 'No creature of this type was killed.' },
     { value = 'drops', label = 'Creature drops',
@@ -322,7 +342,7 @@ View.modes = {
         search = function(row)
             return string.lower(View.Name(row) .. ' ' .. (List.Zone(row.mapID) or '') .. ' ' .. row.npcID)
         end,
-        tooltip = View.RareTooltip, click = View.RareClick, what = 'rare creatures',
+        tooltip = View.RareTooltip, click = View.RareClick, what = 'rare creatures', levelHint = levelHint('rare creatures'),
         empty = 'No rare creature seen yet. They are recorded when one comes into view.' },
 }
 View.store = { creatures = 'kills', drops = 'kills', rares = 'kills' }

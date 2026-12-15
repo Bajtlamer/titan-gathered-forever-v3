@@ -1,7 +1,8 @@
 local _, ns = ...
 -- The profit list: every recipe of the recipe book with what its materials cost, what the product sells for and
 -- the profit of one craft, best first. A click opens the reagent window of the recipe.
-local Browser = { offset = 0, total = 0 }
+-- kind: 'mine' (My professions, the default), a profession, or nil for all professions.
+local Browser = { offset = 0, total = 0, kind = 'mine' }
 ns.ProfitBrowser = Browser
 
 local ROWS, ROW_HEIGHT, WHEEL_STEP = 16, 22, 3
@@ -23,7 +24,7 @@ function Browser.Cells(row)
     local Style = ns.Style
     local product = row.product
     local paint = row.profit == nil and Style.gray or (row.profit >= 0 and Style.green or Style.red)
-    local unknown = Style.Text(Style.gray, '-')
+    local unknown = Style.Text(Style.gray, 'n/a')
     local materials = unknown
     if product and (product.materials > 0 or product.unpriced == 0) then
         materials = coin(product.materials) .. (product.unpriced > 0 and Style.Text(Style.gray, '+') or '')
@@ -57,7 +58,7 @@ end
 -- is not known.
 function Browser.CraftCell(row)
     local Style = ns.Style
-    if row.now == nil then return Style.Text(Style.gray, '-') end
+    if row.now == nil then return Style.Text(Style.gray, 'n/a') end
     local now = row.now > 0 and Style.Text(Style.green, row.now) or tostring(row.now)
     if row.after then return now .. ' ' .. Style.Text(Style.gold, '(' .. row.after .. ')') end
     return now
@@ -140,14 +141,10 @@ function Browser.Toggle()
     if Browser.window and Browser.window:IsShown() then Browser.window:Hide() else Browser.Show() end
 end
 
--- Whether any profession was read for this character; if not, "My recipes" would be empty, so all recipes are shown.
-local function hasRead()
-    local saved = ns.db and ns.db.knownRecipes and ns.db.knownRecipes[ns.characterID]
-    return type(saved) == 'table' and next(saved) ~= nil
-end
-
 local function footer(info, rows, scanned)
     local notes = {}
+    local mineHint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
+    if mineHint then notes[#notes + 1] = mineHint end
     if #ns.Profit.Kinds() == 0 then
         notes[#notes + 1] = 'No profession addon with recipes is installed (or all are switched off): there is nothing to list.'
     end
@@ -189,7 +186,7 @@ end
 function Browser.Refresh()
     local w = Browser.window
     if not w or not w:IsShown() then return end
-    if Browser.mine == nil then Browser.mine = hasRead() end
+    if Browser.mine == nil then Browser.mine = true end          -- My recipes by default, read or not
     if Browser.minAuctions == nil then Browser.minAuctions = Browser.THIN end
     Browser.rows, Browser.info = ns.Profit.Rows(ns.characterID, { mine = Browser.mine, kind = Browser.kind,
         search = Browser.searchText, minAuctions = Browser.minAuctions, craft = Browser.craft })
@@ -243,7 +240,7 @@ function Browser.Show()
                 Browser.mine, Browser.offset = value, 0; Browser.Refresh()
             end)
         w.kindButton = ns.Nav.Dropdown(w, 175, -65, 150, function()
-            local list = { { value = false, label = 'All professions' } }
+            local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
             for _, kind in ipairs(ns.Profit.Kinds()) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
             return list
         end, function() return Browser.kind or false end, function(value)

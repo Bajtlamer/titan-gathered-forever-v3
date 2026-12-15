@@ -53,6 +53,12 @@ test('a profession filter and a search limit the rows', function()
     local ns = fresh()
     eq(#ns.Profit.Rows('C1', { kind = 'Alchemy' }), 2)
     eq(#ns.Profit.Rows('C1', { kind = 'FirstAid' }), 1)               -- the book says First Aid, the kind is FirstAid
+    eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 0)                   -- My professions with none listed: nothing
+    ns.NpcSources.Mine = function() return { FirstAid = true } end
+    eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 1)
+    ns.NpcSources.Mine = function() return {} end
+    eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 0)                   -- no profession learned
+    ns.NpcSources.Mine = nil
     eq(ns.Profit.Rows('C1', { search = 'potion b' })[1].recipeID, 102)
     eq(#ns.Profit.Rows('C1', { search = 'alchemy' }), 2)              -- the profession is searched too
     eq(#ns.Profit.Rows('C1', { search = 'zzz' }), 0)

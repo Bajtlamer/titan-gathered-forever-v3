@@ -55,7 +55,7 @@ function Hint.SourcePhrase(sources)
             .. Style.Label(' from ') .. place(first) .. more
     end
     if first.role == 'Quest' then
-        return Style.Label(': the quest ') .. Style.Value(first.title or '?') .. Style.Label(' from ') .. place(first) .. more
+        return Style.Label(': the quest ') .. Style.Value(first.title or 'n/a') .. Style.Label(' from ') .. place(first) .. more
     end
     return Style.Label(' at ') .. place(first) .. more
 end

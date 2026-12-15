@@ -51,5 +51,7 @@ assert(ns.Catalog.Get(2589).recipeCounts.Tailoring == originalCounts, 'Shared us
 ns.settings.categories = {}
 for _, module in ipairs(ns.Catalog.Modules()) do ns.settings.categories[module.id] = false end
 ns.Catalog.Rebuild(ns.settings)
-assert(next(ns.Items) == nil and next(ns.Recipes) == nil)
+-- since 0.6.145 a profession switch hides display only: the professions stay, the additional Auction items go
+assert(ns.Catalog.Get(2589) and ns.Catalog.Get(765), 'A profession switch removed catalogue data')
+assert(not ns.Catalog.Get(264019), 'The Auction items switch no longer removes its group')
 print('PASS 7 optional-addon loading scenarios (core only, subset, gathering, fishing, auction isolation, union, disabled index)')

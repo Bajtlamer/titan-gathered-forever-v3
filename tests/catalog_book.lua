@@ -26,18 +26,37 @@ test('only the books of the installed profession addons are in the recipe book',
     eq(ns.Catalog.Installed('Fishing'), true)
 end)
 
-test('a profession that is switched off is not installed for the books, the products and the kinds', function()
+test('a profession switched off for the character stays in the catalogue and is only not shown', function()
     local ns = fresh()
+    local off = {}
+    ns.ProfessionSwitches = { On = function(aspect, kind) return not (aspect == 'module' and off[kind]) end }
     module(ns, 'Engineering', 'Engineering', { [10] = { 500, { { 1, 2 } } } })
-    module(ns, 'Alchemy', 'Alchemy', { [20] = { 600, { { 2, 1 } } } })
-    eq(ns.Catalog.Installed('Alchemy'), true); eq(ns.Catalog.Installed('Mining'), false)
-    ns.settings.categories.Alchemy = false
-    ns.Catalog.Rebuild(ns.settings)                                         -- the settings change rebuilds the catalogue
-    eq(ns.Catalog.Installed('Alchemy'), false); eq(ns.Catalog.Book()[20], nil); eq(ns.Catalog.IsProduct(600), false)
-    eq(ns.Catalog.IsProduct(500), true)
-    local kinds = ns.Catalog.InstalledKinds(); eq(#kinds, 1); eq(kinds[1], 'Engineering')
-    ns.settings.categories.Alchemy = nil; ns.Catalog.Rebuild(ns.settings)
-    eq(#ns.Catalog.InstalledKinds(), 2); eq(ns.Catalog.IsProduct(600), true)
+    module(ns, 'Alchemy', 'Alchemy', { [20] = { 600, { { 2, 1 } } } }, { [7] = { professions = { 'Alchemy' }, recipes = {}, uses = {} } })
+    module(ns, 'Herbs', 'Herbalism', nil, { [7] = { professions = { 'Herbalism' }, recipes = {}, uses = {} },
+        [8] = { professions = { 'Herbalism' }, recipes = {}, uses = {} } })
+    off.Alchemy = true
+    ns.settings.categories.Alchemy = false                                  -- the old account-wide switch no longer hides it
+    ns.Catalog.Rebuild(ns.settings)
+    eq(ns.Catalog.Installed('Alchemy'), true); eq(ns.Catalog.Shown('Alchemy'), false); eq(ns.Catalog.Shown('Engineering'), true)
+    eq(ns.Catalog.Hidden('Alchemy'), true); eq(ns.Catalog.Hidden('Engineering'), false)
+    eq(ns.Catalog.Book()[20][1], 600); eq(ns.Catalog.IsProduct(600), true)   -- tooltips and crafting stay complete
+    eq(#ns.Catalog.InstalledKinds(), 3)
+    eq(ns.Items[7].modules.Alchemy, true); eq(ns.Items[7].modules.Herbs, true)
+    -- the material list keeps an item while any of its modules is shown, under the label of a shown module
+    local list = ns.Catalog.List(ns.settings); eq(#list, 2); eq(list[1], 7); eq(list[2], 8)
+    eq(ns.Catalog.Group(ns.Items[7]), 'Herbalism')
+    off.Herbs = true
+    eq(#ns.Catalog.List(ns.settings), 0)
+    eq(ns.Items[8] ~= nil, true)
+end)
+
+test('an additional module keeps its account-wide switch', function()
+    local ns = fresh()
+    ns.Catalog.RegisterModule({ id = 'Rare', label = 'Rare', kind = 'additional', items = { [9] = { professions = {}, recipes = {}, uses = {} } }, recipes = {} })
+    eq(ns.Items[9] ~= nil, true)
+    ns.settings.categories.Rare = false
+    ns.Catalog.Rebuild(ns.settings)
+    eq(ns.Items[9], nil); eq(ns.Catalog.Installed('Rare'), false)
 end)
 
 test('products are the outputs of the installed books and of the recipes taken from the profession windows', function()

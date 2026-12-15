@@ -46,6 +46,12 @@ local function tableSwitch(label, tableKey, id, after)
         function(value) ns.settings[tableKey][id] = value; after() end)
 end
 
+-- A profession switch of the character playing (ProfessionSwitches): module, spots, pins or sparkle.
+local function professionSwitch(label, aspect, kind, after)
+    return check(label, function() return ns.ProfessionSwitches.On(aspect, kind) end,
+        function(value) ns.ProfessionSwitches.Set(aspect, kind, value); after() end)
+end
+
 local function listSetting(label, key)
     return onWhenTrue(label, key, function() ns.Sources.SettingsChanged(); refreshList() end)
 end
@@ -58,14 +64,17 @@ local function professionRows(rows)
         local label = module.label
         local skill = learned[module.id]
         if skill then label = label .. '  ' .. ns.Style.Skill(skill.rank, skill.maxRank) end
-        rows[#rows + 1] = tableSwitch(label, 'categories', module.id, function()
+        local function after()
             ns.Catalog.Rebuild(ns.settings)
             ns.UpdateGathering()
             ns.Reports.Refresh()
             refreshList()
-        end)
+        end
+        if ns.Catalog.professionKinds[module.id] then rows[#rows + 1] = professionSwitch(label, 'module', module.id, after)
+        else rows[#rows + 1] = tableSwitch(label, 'categories', module.id, after) end
     end
     rows[#rows + 1] = header('Profession modules')
+    rows[#rows + 1] = note('Profession switches of this character.')
     if #modules == 0 then rows[#rows + 1] = note('Enable a Titan Gathered Forever profession addon in the AddOns screen.') end
     for _, module in ipairs(modules) do if module.kind == 'profession' then add(module) end end
     local additional
@@ -86,7 +95,7 @@ local function gatheringRows(rows)
         local kind = category.id
         local key = ns.Sources.ToggleKey(kind)
         if key then rows[#rows + 1] = onWhenTrue(category.label .. ' spots', key, function() ns.UpdateGathering() end)
-        else rows[#rows + 1] = tableSwitch(category.label .. ' spots', 'mapProfessions', kind, function() ns.UpdateGathering() end) end
+        else rows[#rows + 1] = professionSwitch(category.label .. ' spots', 'spots', kind, function() ns.UpdateGathering() end) end
     end
     if ns.HerbSparkle then
         rows[#rows + 1] = header('Gathering sparkle')
@@ -97,7 +106,7 @@ local function gatheringRows(rows)
         local modules = ns.Catalog and ns.Catalog.modules or {}
         for _, kind in ipairs({ { 'Herbs', 'Herbs' }, { 'Mining', 'Ore' }, { 'Skinning', 'Skinnable corpses' } }) do
             if modules[kind[1]] then
-                rows[#rows + 1] = onUnlessOff(kind[2], 'sparkle' .. kind[1], function() ns.HerbSparkle.Update() end)
+                rows[#rows + 1] = professionSwitch(kind[2], 'sparkle', kind[1], function() ns.HerbSparkle.Update() end)
                 if kind[1] == 'Skinning' then
                     rows[#rows + 1] = note('Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.')
                 end
@@ -331,7 +340,7 @@ Options.PAGES = {
             table.insert(rows, #rows, onUnlessOff('Show dungeon and raid entrances', 'mapInstances', redrawPins))
         end
         for _, kind in ipairs(ns.NpcSources.InstalledKinds(ns.NpcSources.Kinds)) do
-            rows[#rows + 1] = tableSwitch(ns.NpcSources.Label(kind) .. ' pins', 'mapNpcProfessions', kind, redrawPins)
+            rows[#rows + 1] = professionSwitch(ns.NpcSources.Label(kind) .. ' pins', 'pins', kind, redrawPins)
         end
         rows[#rows + 1] = header('Pin placement')
         rows[#rows + 1] = check('Swap map axes (use if pins look mirrored)', function() return ns.settings.npcAxisSwap == true end,

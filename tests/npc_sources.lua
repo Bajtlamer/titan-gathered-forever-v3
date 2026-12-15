@@ -34,6 +34,29 @@ local function fresh()
     return ns
 end
 
+test('My professions: only the professions the game lists for the character, none means no row', function()
+    local ns = fresh()
+    ns.NpcSeed.npcs[3] = { n = 'Cook', m = 0, x = 12, y = 22, p = 'Cooking', t = { { 2538, 'Charred Wolf Meat', 10, 1, 0 } } }
+    local learned = {}
+    ns.Professions = { Rows = function() return learned end }
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 0)               -- before: every trainer
+    local mine = ns.NpcSources.Mine(); eq(next(mine), nil)
+    learned = { { kind = 'Cooking', rank = 10 } }
+    local rows = ns.NpcSources.Trainers('all', 'mine'); eq(#rows, 1); eq(rows[1].kind, 'Cooking')
+    learned = {}
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 0); eq(next(ns.NpcSources.Mine()), nil)   -- never "all" for My professions
+    learned = { { kind = 'Cooking', rank = 10 } }
+    eq(ns.NpcSources.Wanted('mine', 'Cooking'), true); eq(ns.NpcSources.Wanted('mine', 'Alchemy'), false)
+    eq(ns.NpcSources.Wanted(nil, 'Alchemy'), true); eq(ns.NpcSources.Wanted('Alchemy', 'Alchemy'), true)
+    local unlearned = ns.NpcSources.Unlearned('C1', false, 'mine')
+    for _, row in ipairs(unlearned) do eq(row.kind, 'Cooking') end
+    eq(ns.NpcSources.MineHint(0, true), nil)                    -- Cooking is learned: the list is empty for another reason
+    learned = {}
+    eq(ns.NpcSources.MineHint(0, true), 'This character has no profession learned. Choose All professions.')
+    eq(ns.NpcSources.MineHint(0, false), nil)
+    eq(ns.NpcSources.MineHint(1, true), nil)
+end)
+
 test('seed only record is unconfirmed and unknown values stay unknown', function()
     local ns = fresh()
     local trainer = ns.NpcSources.Record(1)
@@ -106,6 +129,19 @@ test('toggles and profession filter control visibility', function()
     assert(nodes[1] ~= nil)
 end)
 
+test('the pins follow the profession switches of the character', function()
+    local ns = fresh()
+    local on = { Alchemy = true, Cooking = true }
+    ns.ProfessionSwitches = { On = function(aspect, kind) eq(aspect, 'pins'); return on[kind] == true end }
+    ns.settings.mapNpcProfessions.Alchemy = false            -- the old account-wide key is no longer read
+    eq(#ns.NpcSources.List(1429), 2)
+    on.Alchemy = false
+    local visible = ns.NpcSources.List(1429)
+    eq(#visible, 1); eq(visible[1].kind, 'RecipeVendor')
+    on.Cooking = false
+    eq(#ns.NpcSources.List(1429), 0)
+end)
+
 local GOLD = '|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t'
 local SILVER = '|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t'
 local COPPER = '|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t'
@@ -142,7 +178,7 @@ test('vendor tooltip lists recipes with skill and price and marks unconfirmed da
     eq(t.lines[4], '---')                               -- separator between the header and the list
     eq(t.doubles[1][1], '<white>Recipe: Item100</> <gray>(225)</>')   -- list entry, skill in brackets after the name
     eq(t.doubles[1][2], '1' .. GOLD .. ' 20' .. SILVER)               -- right side: price only
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     eq(t.doubles[2][2], '<gray>price n/a</>')
     eq(#t.lines, 4)
     eq(t.smallLines, 4)   -- role, status and the two list rows are small; the NPC name and the rule are not
@@ -178,12 +214,12 @@ test('recipes of a profession that was never read say the learned status is unkn
     local t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
     eq(t.doubles[1][1], '<gray>Recipe: Item100</> <gray>(225)</> <green>learned</>')
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     assert(t.lines[#t.lines]:find('(Cooking)', 1, true) and not t.lines[#t.lines]:find('Alchemy', 1, true))   -- only Cooking was never read
     ns.KnownRecipes = { IsKnown = function() return nil end }
     t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
-    assert(t.lines[#t.lines]:find('Learned status unknown', 1, true) and t.lines[#t.lines]:find('Alchemy', 1, true))
+    assert(t.lines[#t.lines]:find('Learned status n/a', 1, true) and t.lines[#t.lines]:find('Alchemy', 1, true))
 end)
 
 test('rank spells are known by the skill cap and never ask for a profession window', function()
@@ -296,7 +332,7 @@ test('a required skill above the player rank is red and unknown requirements sta
     local t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'RecipeVendor', npcID = 2 })
     eq(t.doubles[1][1], '<white>Recipe: Item100</> <red>(225)</>')   -- needs 225, the player has 60
-    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(?)</>')
+    eq(t.doubles[2][1], '<white>Recipe: Item101</> <gray>(n/a)</>')
     t = tip()
     ns.NpcSources.FillTooltip(t, { kind = 'Trainer', npcID = 1 })
     eq(t.doubles[1][1], '<white>Elixir of Minor Defense</> <gray>(1)</>')

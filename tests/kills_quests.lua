@@ -353,10 +353,14 @@ local function installFrames()
 end
 
 -- The core loads first, then the Quests module (its files run on the shared namespace).
-local function loadViews(ns)
+-- The views open on This character (0.6.145); these tests look at all characters unless keepDefault is set.
+local function loadViews(ns, keepDefault)
     for _, file in ipairs({ 'Navigation.lua', 'ColumnSort.lua', 'ListWindow.lua', 'KillsView.lua',
         'JournalView.lua', 'JournalPins.lua', 'Quests/QuestsView.lua' }) do
         assert(loadfile(path(file)))('TitanGatheredForever', ns)
+    end
+    if not keepDefault then
+        ns.JournalView.character, ns.KillsView.character, ns.QuestsView.character = false, false, false
     end
 end
 
@@ -365,6 +369,80 @@ local function cellsOf(window, index)
     for i, cell in ipairs(window.lines[index].cells) do out[i] = strip(cell:GetText()) end
     return out
 end
+
+test('every character choice opens on This character, read when it is first used', function()
+    local ns = newNs()
+    installFrames()
+    ns.characterID = nil                                   -- the views load before the character is known
+    loadViews(ns, true)
+    ns.characterID = 'Player-1-AAA'
+    eq(ns.JournalView.character, 'Player-1-AAA')
+    eq(ns.KillsView.character, 'Player-1-AAA')
+    eq(ns.QuestsView.character, 'Player-1-AAA')
+    ns.QuestsView.character = false                         -- a choice of the player stays
+    eq(ns.QuestsView.character, false)
+    ns.characterID = nil
+    eq(ns.JournalView.character, false)                    -- no character known: All characters
+    ns.characterID = 'Player-1-AAA'
+    ns.db.characters['Player-1-BBB'] = { economyName = 'Alt' }
+    local choices = ns.ListWindow.Characters({ Realm = { ['Player-1-BBB'] = {} } }, 'Realm')
+    eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
+end)
+
+test('creatures, rare creatures and quests open up to the level of the character', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local L = ns.ListWindow
+    eq(ns.KillsView.level, 'mine'); eq(ns.QuestsView.level, 'mine')
+    UnitLevel = function() return 20 end
+    eq(L.PlayerLevel(), 20)
+    local rows = { { minLevel = 22 }, { minLevel = 20 }, {} }
+    local kept, hidden = L.UpToLevel(rows, function(row) return row.minLevel end)
+    eq(#kept, 2); eq(hidden, 1); eq(kept[1].minLevel, 20); eq(kept[2].minLevel, nil)
+    UnitLevel = function() return nil end                  -- level not readable: every row
+    kept, hidden = L.UpToLevel(rows, function(row) return row.minLevel end)
+    eq(#kept, 3); eq(hidden, 0)
+    UnitLevel = nil
+    eq(strip(L.LevelHint('creatures', 0, 1, 20)), 'No creatures up to level 20. Choose All levels.')
+    eq(L.LevelHint('creatures', 1, 1, 20), nil)
+    local labels = {}
+    for _, option in ipairs(ns.KillsView.levelFilter.options()) do labels[#labels + 1] = option.label end
+    eq(table.concat(labels, ','), 'Up to my level,All levels')
+    eq(ns.KillsView.levelFilter.modes.creatures, true); eq(ns.KillsView.levelFilter.modes.rares, true)
+    eq(ns.KillsView.levelFilter.modes.drops, nil)
+end)
+
+test('the level hint names the level filter after the type filter, and drops are never cut by level', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local K = ns.KillsView
+    ns.Kills = { Rows = function() return { { npcID = 1, minLevel = 30, classification = 'elite' },
+        { npcID = 2, minLevel = 10 } } end, Drops = function(rows) return rows end }
+    UnitLevel = function() return 20 end
+    K.kind = 'special'
+    eq(#K.Rows(), 0)
+    local creatures
+    for _, mode in ipairs(K.modes) do if mode.value == 'creatures' then creatures = mode end end
+    eq(strip(creatures.levelHint()), 'No creatures up to level 20. Choose All levels.')   -- not "no creature of this type"
+    assert(creatures.levelHint():find(ns.Style.Value(20), 1, true), 'the level is styled as a value')
+    K.kind = 'all'
+    eq(#K.Rows(), 1); eq(creatures.levelHint(), nil)
+    eq(#K.DropRows(), 2)                                     -- Creature drops has no level filter
+    local Q = ns.QuestsView
+    local income = ns.QuestIncome
+    ns.QuestIncome = { Rows = function() return { { questID = 1, status = 'done', abandons = 0 },
+        { questID = 2, status = 'open', abandons = 0 } } end, Level = function(id) return id == 1 and 30 or 5 end }
+    Q.status = 'done'
+    eq(#Q.Rows(), 0)
+    local quests = Q.modes[1]
+    eq(strip(quests.levelHint()), 'No quests up to level 20. Choose All levels.')
+    Q.status = 'all'
+    eq(#Q.Rows(), 1); eq(quests.levelHint(), nil)
+    ns.QuestIncome = income
+    UnitLevel = nil
+end)
 
 test('the Kills tab lists creatures sorted by your kills, with search, filters and no buttons', function()
     local ns = newNs()
@@ -410,8 +488,13 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(view.total, 1); eq(cellsOf(w, 1)[3], 'Rare elite')
     ns.KillsView.kind = 'all'; ns.KillsView.character = 'Player-1-BBB'; view.Changed()
     eq(view.total, 1)
+    ns.JournalView.character, ns.KillsView.character = 'Player-1-ZZZ', 'Player-1-ZZZ'; view.Changed()   -- an alt with no kills
+    eq(view.total, 0)
+    eq(strip(w.empty:GetText()), 'Nothing recorded for this character. Choose All characters.')
+    eq(ns.KillsView.character, 'Player-1-ZZZ')                     -- the choice is kept
+    ns.KillsView.character = 'Player-1-BBB'
     local choices = ns.ListWindow.Characters(ns.db.kills, 'Realm')
-    eq(choices[1].label, 'All characters'); eq(choices[2].label, 'This character'); eq(choices[3].label, 'Alt')
+    eq(choices[1].label, 'This character'); eq(choices[2].label, 'All characters'); eq(choices[3].label, 'Alt')
     -- sorting by the name column
     ns.KillsView.character = false
     view.sorter.buttons[1].scripts.OnClick()
@@ -913,7 +996,8 @@ test('views are chosen in a combo box; the Journal tab lists levels, deaths and 
     kills.SetMode('rares')
     eq(kills.total, 1); eq(cellsOf(w, 1)[1], 'Thuros'); eq(cellsOf(w, 1)[7], '50.0, 50.0')
     eq(w.filters[3].shown, false); eq(w.filters[2].shown, true)    -- the type filter belongs to the other views
-    eq(w.filters[4], nil)                                          -- the status filter is the Quests tab's
+    eq(w.filters[4].shown, true)                                   -- the level filter of creatures and rare creatures
+    eq(w.filters[5], nil)                                          -- the status filter is the Quests tab's
     eq(w.headers.rares.shown, true); eq(w.headers.creatures.shown, false)
     ns.db.levels = { Realm = { ['Player-1-AAA'] = { [10] = { played = 3700, kill = 100, quest = 50, other = 5, kills = 4,
         quests = 1, deaths = 0, partial = true } } } }

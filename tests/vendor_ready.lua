@@ -138,7 +138,7 @@ test('the tooltip section lists what to buy with prices, the source and the tota
     local text = table.concat(lines, '\n')
     assert(text:find('buy from a vendor', 1, true), text)
     assert(text:find('Item 2320', 1, true) and text:find('5', 1, true), text)
-    assert(text:find('price unknown', 1, true) and not text:find('12c', 1, true), text)   -- no Classic price
+    assert(text:find('price n/a', 1, true) and not text:find('12c', 1, true), text)   -- no Classic price
     assert(text:find('Classic data', 1, true), text)
     assert(text:find('Take from the bank', 1, true), text)
     assert(text:find('Item 2320 | |cgold x|r|cwhite2|r', 1, true) or text:find('Item 2320|cgold x|r|cwhite2|r', 1, true), text)

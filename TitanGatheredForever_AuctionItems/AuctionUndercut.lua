@@ -190,7 +190,7 @@ function Undercut.InfoText(post)
     end
     local profit = post.profit and (Style.Label('Gain vs cost: ') .. signed(post.profit)) or ''
     local gain = post.gain and (Style.Label('Gain vs vendor: ') .. signed(post.gain)) or ''
-    local loss = Style.Label('Unsold deposit: ') .. (post.loss and signed(-post.loss) or Style.Label('Unavailable'))
+    local loss = Style.Label('Unsold deposit: ') .. (post.loss and signed(-post.loss) or Style.Label('n/a'))
     local threshold = ''
     if post.needed == 'never' then
         threshold = Style.Text(Style.red, 'A sale does not beat a vendor')

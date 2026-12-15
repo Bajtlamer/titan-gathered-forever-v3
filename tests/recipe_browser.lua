@@ -153,6 +153,7 @@ test('clicking a row opens the map at the first source and marks every source', 
     assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local line = B.window.lines[1]                      -- Lesser Healing Potion: trainer 1 and vendor 2
     eq(line.row.name, 'Lesser Healing Potion')
@@ -202,6 +203,7 @@ test('browser cells, hover tooltip and profession filter', function()
     local cells = ns.RecipeBrowser.Cells(rows[1])
     eq(cells[1], 'Lesser Healing Potion'); eq(cells[2], 'Alchemy'); eq(cells[3], '50'); eq(cells[4], 'Trainer')
     eq(cells[5], '<green>Alchemy Trainer</> (+1)'); eq(cells[6], '5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t')
+    ns.RecipeBrowser.kind = nil                         -- All professions
     ns.RecipeBrowser.Show()
     ns.RecipeBrowser.Refresh()
     -- Hovering the NPC column of a row shows where the NPCs are; leaving hides the tooltip.
@@ -244,6 +246,7 @@ test('a click on a column header sorts the list, a second click reverses it, and
     assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local w = B.window
     eq(w.lines[1].row.name, 'Spell 01')                                    -- the order before any click is unchanged
@@ -271,6 +274,7 @@ test('a saved order is applied when the window opens and a row without a value i
     assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     eq(B.window.lines[1].row.name, 'Lesser Healing Potion')                -- skill 50
     eq(B.window.lines[2].row.name, 'Elixir of Wisdom')                     -- no skill known: last, also when descending
@@ -286,6 +290,7 @@ test('the list scrolls with the mouse wheel and a scroll bar instead of paging',
     ns.Nav.Dropdown = function(parent, x, y, width, options, get, set) sets[#sets + 1] = { options = options, get = get, set = set }; return realDropdown(parent, x, y, width, options, get, set) end
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local w = B.window
     eq(B.total, 40); eq(B.offset, 0)
@@ -317,8 +322,26 @@ test('the list scrolls with the mouse wheel and a scroll bar instead of paging',
     eq(#source.options(), 2); eq(source.get(), false)
     source.set(true); eq(B.offset, 0); eq(B.vendorOnly, true); eq(source.get(), true)
     local kind = sets[2]
-    eq(kind.options()[1].label, 'All professions'); assert(#kind.options() == 13)
+    eq(kind.options()[1].label, 'All professions'); eq(kind.options()[2].label, 'My professions')
+    assert(#kind.options() == 14)
     kind.set('Alchemy'); eq(B.kind, 'Alchemy'); eq(kind.get(), 'Alchemy'); kind.set(false); eq(B.kind, nil)
+end)
+
+test('recipes open up to the skill of the character; a profession not learned shows all', function()
+    local ns = fresh()
+    installFrames()
+    assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
+    local B = ns.RecipeBrowser
+    eq(B.skillFilter, 'mine')
+    eq(B.kind, 'mine')                                        -- opens on My professions
+    local rows = { { kind = 'Mining', skill = 125 }, { kind = 'Mining', skill = 120 }, { kind = 'Tailoring', skill = 50 },
+        { kind = 'Mining' } }
+    local kept, hidden = B.UpToSkill(rows, { Mining = 120 })
+    eq(#kept, 3); eq(hidden, 1); eq(kept[1].skill, 120); eq(kept[2].kind, 'Tailoring'); eq(kept[3].skill, nil)
+    kept, hidden = B.UpToSkill(rows, nil)                    -- skills not readable: every recipe
+    eq(#kept, 4); eq(hidden, 0)
+    eq(B.SkillHint(0, 2), 'No recipes up to your skill. Choose All skills.')
+    eq(B.SkillHint(1, 2), nil); eq(B.SkillHint(0, 0), nil)
 end)
 
 for _, entry in ipairs(tests) do

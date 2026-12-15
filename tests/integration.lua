@@ -10,7 +10,12 @@ end
 local function fixture(interface, saved, noBroker, noModules, noAuction)
     local state = { timers = {}, frames = {}, requested = {}, clock = 100, menu = nil, deathRecap = nil,
                     itemNames = { [2589] = 'Localized Cloth', [765] = 'Localized Herb' },
-                    slots = {}, tabs = { { ID = 6 } }, bankReads = 0, skills = {},
+                    slots = {}, tabs = { { ID = 6 } }, bankReads = 0,
+                    -- the character has First Aid (the fixture's module) and the gathering professions the
+                    -- scenarios register (0.6.146: only learned professions are listed)
+                    skills = { [129] = { name = 'First Aid', rank = 1, maxRank = 75 },
+                        [186] = { name = 'Mining', rank = 1, maxRank = 75 }, [182] = { name = 'Herbalism', rank = 1, maxRank = 75 },
+                        [393] = { name = 'Skinning', rank = 1, maxRank = 75 }, [356] = { name = 'Fishing', rank = 1, maxRank = 75 } },
                     loot = { { itemID = 2770, sources = { 'GameObject-0-1-2-3-1731-9', 1 } } },
                     bags = { [0] = { { itemID = 2589, stackCount = 3 }, { itemID = 765, stackCount = 2 } },
                              [6] = { { itemID = 2589, stackCount = 7 } } }, bankAccessible = true }
@@ -153,7 +158,7 @@ local function fixture(interface, saved, noBroker, noModules, noAuction)
     end }
     local ns = {}
     for _, path in ipairs({ 'Localization/enUS.lua', 'Style.lua', 'Data/Metadata.lua', 'Data/NpcSeed.lua', 'Catalog.lua',
-                            'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
+                            'Settings.lua', 'DebugLog.lua', 'Professions.lua', 'ProfessionSwitches.lua', 'KnownRecipes.lua', 'Inventory.lua', 'Gathering.lua', 'History.lua', 'Actions.lua', 'PvP.lua', 'Production.lua', 'Crafting.lua', 'Export.lua', 'Observations.lua', 'Sources.lua', 'NpcSources.lua', 'WeaponMasters.lua', 'NpcObserver.lua', 'PinStyle.lua', 'IconConfig.lua', 'FlightPaths.lua', 'Transport.lua', 'Map.lua', 'Minimap.lua',
                             'Tooltips.lua', 'GatherTooltip.lua', 'Reports.lua', 'CraftingView.lua', 'ProfessionButton.lua', 'RecipeRows.lua', 'RankHint.lua', 'SellMarks.lua', 'VendorReady.lua', 'ProfessionStats.lua', 'Movable.lua', 'LegacyFolders.lua', 'Economy.lua', 'Daily.lua', 'Trends.lua', 'TrendsView.lua', 'LootIncome.lua', 'VendorSales.lua', 'QuestIncome.lua', 'Kills.lua', 'Journal.lua', 'EconomyView.lua', 'Yields.lua', 'RecipeBrowser.lua', 'MinimapButton.lua', 'Titan.lua', 'OptionsPanel.lua', 'Core.lua' }) do
         if not (_G.TGF_TEST_SKIP and _G.TGF_TEST_SKIP[path]) then
             assert(loadfile('TitanGatheredForever/' .. path))('TitanGatheredForever', ns)
@@ -492,6 +497,8 @@ test('unvisited bank omits redundant total and zero bank count', function()
     assert(not contains(tip.lines, 'Bank: 0'))
     assert(not contains(tip.lines, 'Total:'))
     assert(not contains(tip.lines, 'unknown'))
+    s.skills[197] = { name = 'Tailoring', rank = 10, maxRank = 75 }   -- cloth is listed for a tailor only
+    s:Event('SKILL_LINES_CHANGED'); s:Flush()
     s.broker.OnEnter({})
     assert(contains(ns.Titan.tooltip.lines, 'Localized Cloth 3'))
     assert(not contains(ns.Titan.tooltip.lines, 'unknown'))
@@ -576,8 +583,14 @@ test('right-click menu toggles actual settings', function()
     local toggle = s.menu.checkboxes['Show items with zero counts']
     eq(toggle.selected(), false); toggle.callback(); eq(ns.settings.showZero, true)
     local category = s.menu.checkboxes['Tailoring']
-    eq(category.selected(), true); category.callback(); eq(ns.settings.categories.Tailoring, false)
-    eq(ns.Catalog.Get(4306), nil)
+    eq(category.selected(), false)                                  -- Tailoring is not learned: off for this character
+    category.callback()
+    eq(ns.ProfessionSwitches.Hand().module.Tailoring, true); eq(ns.settings.categories.Tailoring, nil)
+    eq(category.selected(), true); eq(ns.Catalog.Shown('Tailoring'), true)
+    category.callback()
+    eq(ns.ProfessionSwitches.Hand().module.Tailoring, false); eq(category.selected(), false)
+    assert(ns.Catalog.Get(4306), 'the catalogue stays complete: the switch hides display only')
+    eq(ns.Catalog.Shown('Tailoring'), false)
     assert(ns.Catalog.Get(2589))
     eq(s.menu.checkboxes.Other, nil)
     assert(s.menu.checkboxes['Auction items'])
@@ -593,7 +606,9 @@ test('trainer and recipe vendor menu toggles update their settings and redraw pi
     trainers.callback(); vendors.callback()
     eq(ns.settings.mapTrainers, true); eq(ns.settings.mapRecipeVendors, true)
     local alchemy = s.menu.checkboxes['Alchemy pins']
-    eq(alchemy.selected(), true); alchemy.callback(); eq(ns.settings.mapNpcProfessions.Alchemy, false)
+    eq(alchemy.selected(), false)                                  -- Alchemy is not learned: its pins start off
+    alchemy.callback(); eq(ns.ProfessionSwitches.Hand().pins.Alchemy, true)
+    eq(alchemy.selected(), true); eq(ns.settings.mapNpcProfessions.Alchemy, nil)
     assert(not s.menu.checkboxes['Record trainers and vendors when I open their window'], 'collection has no switch')
 end)
 
@@ -771,6 +786,7 @@ test('summary restores learned skills, rarity names and colored section separato
     local s, ns = fixture(); s:Start()
     s.skills[186] = { name = 'Mining', rank = 75, maxRank = 150 }
     s.skills[185] = { name = 'Cooking', rank = 1, maxRank = 75 }
+    s.skills[197] = { name = 'Tailoring', rank = 10, maxRank = 75 }   -- cloth is listed for a tailor (0.6.145)
     s:Event('SKILL_LINES_CHANGED'); s:Flush()
     s.broker.OnEnter({})
     assert(contains(ns.Titan.tooltip.lines, 'Mining 75/150'))
@@ -931,6 +947,7 @@ end
 
 test('shared material checkboxes and bulk actions affect spots from either profession', function()
     local s, ns = fixture(); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand
     ns.gathering:Record('FirstAid', 2589, { mapID=1, x=.1, y=.2 })
     ns.gathering:Record('Tailoring', 2589, { mapID=1, x=.7, y=.8 })
     ns.gathering:Record('Tailoring', 4306, { mapID=1, x=.3, y=.4 })
@@ -948,15 +965,16 @@ test('shared material checkboxes and bulk actions affect spots from either profe
     s.menu.buttons['Gathering map/Map materials/First Aid/Show all materials']()
     eq(#ns.gathering:List(1), 2)
     eq(#ns.db.gathering.maps[1], 3)
-    ns.settings.mapProfessions.Tailoring = false
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', false)               -- the spots switch of the character (0.6.145)
     eq(#ns.gathering:List(1), 1); eq(ns.gathering:List(1)[1].kind, 'FirstAid')
-    ns.settings.mapProfessions.FirstAid = false
+    ns.ProfessionSwitches.Set('spots', 'FirstAid', false)
     eq(#ns.gathering:List(1), 0)
 end)
 
 test('shared material migration preserves hidden choices and later edits across reloads', function()
     local saved = { schema=1, settings={ mapItems={ FirstAid={[2589]=true}, Tailoring={[2589]=false} } } }
     local s, ns = fixture(nil, saved); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand, kept in the saved data
     ns.gathering:Record('FirstAid', 2589, { mapID=1, x=.1, y=.2 })
     ns.gathering:Record('Tailoring', 2589, { mapID=1, x=.7, y=.8 })
     eq(#ns.gathering:List(1), 0)
@@ -973,6 +991,7 @@ end)
 
 test('hidden shared materials still record observations and history for later display', function()
     local s, ns = fixture(); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand
     clothMenu(s, 'Tailoring').callback()
     s.loot = { { itemID=2589, sources={'Creature-0-1-2-3-123-55',2} } }
     s:Event('LOOT_READY'); s:Event('LOOT_SLOT_CLEARED',1); s:Event('LOOT_CLOSED')
@@ -1385,11 +1404,14 @@ test('inventory refresh updates an open planner without creating a bank observat
     ns.settings.showBank=false;s:Event('BAG_UPDATE_DELAYED');s:Flush();assert(refreshed>0)
     eq(ns.inventory:Get(2672).bankState,'unknown');eq(ns.inventory.character.bank,nil)
 end)
-test('profession disabling immediately clears an open recipe plan',function()
+test('a profession switched off keeps an open recipe plan (the switch hides display only, 0.6.145)',function()
     local s,ns=productionFixture();local displayed=ns.Crafting.Plan(2536,1);assert(not displayed.error)
     ns.CraftingView={Refresh=function()displayed=ns.Crafting.Plan(2536,1)end}
+    eq(ns.Catalog.Shown('Cooking'),false)                       -- Cooking is not learned: not shown, the plan still works
     s.broker.OnClick({},'RightButton');s.menu.checkboxes.Cooking.callback()
-    assert(displayed.error);eq(#displayed.rows,0)
+    eq(ns.Catalog.Shown('Cooking'),true);assert(not displayed.error);assert(#displayed.rows>0)
+    s.menu.checkboxes.Cooking.callback()
+    eq(ns.Catalog.Shown('Cooking'),false);assert(not displayed.error);assert(#displayed.rows>0)
 end)
 test('native selection follows highest learned rank while explicit recipe IDs stay exact',function()
     local s,ns=productionFixture()

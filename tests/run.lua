@@ -22,11 +22,14 @@ test('catalogue matches numeric identity and ignores names', function()
     equal(#ns.Catalog.List(), 1)
     equal(#ns.Catalog.Get(2589).recipes, 2)
     equal(#ns.Catalog.Get(2589).professions, 2)
+    -- since 0.6.145 a profession switch hides display only: the catalogue keeps every installed profession
     ns.Catalog.Rebuild({ categories = { FirstAid = false, Tailoring = false } })
+    equal(#ns.Catalog.Get(2589).professions, 2)
+    ns.ProfessionSwitches = { On = function(_, kind) return kind ~= 'FirstAid' and kind ~= 'Tailoring' end }
     equal(#ns.Catalog.List(), 0)
-    ns.Catalog.Rebuild({ categories = { FirstAid = false } })
+    ns.ProfessionSwitches = { On = function(_, kind) return kind ~= 'FirstAid' end }
     equal(#ns.Catalog.List(), 1)
-    equal(#ns.Catalog.Get(2589).professions, 1)
+    equal(ns.Catalog.Group(ns.Catalog.Get(2589)), 'Tailoring')
 end)
 
 local function fixture(saved, guid)

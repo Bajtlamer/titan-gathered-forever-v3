@@ -26,8 +26,75 @@ function ListWindow.CharacterName(id)
     if type(record) == 'table' and type(record.economyName) == 'string' then return record.economyName end
 end
 
--- Choices for a character combo box over a store keyed by realm, then character ID: all characters, this
--- character, then the others of the realm by name.
+-- The character choice of a view (view.character) opens on This character: until the player picks one, it reads
+-- the character playing (All characters, false, while none is known). The views load before the character is.
+function ListWindow.DefaultCharacter(view)
+    view.character = nil
+    local meta = getmetatable(view) or {}
+    local index = meta.__index
+    meta.__index = function(t, key)
+        if key == 'character' then return ns.characterID or false end
+        if type(index) == 'function' then return index(t, key) end
+        if type(index) == 'table' then return index[key] end
+    end
+    return setmetatable(view, meta)
+end
+
+-- The text of a list that is empty for the chosen character while other characters have records (the window opens
+-- on This character), else nil. The character filter of a window is marked with character = true.
+function ListWindow.CharacterHint(view, w, mode)
+    for index, filter in ipairs(w.filterSpecs or {}) do
+        local current = filter.character and filter.get()
+        if current and (not filter.modes or filter.modes[view.mode]) then
+            filter.set(false)
+            local ok, rows = pcall(mode.rows, view)
+            filter.set(current)
+            if ok and type(rows) == 'table' and #rows > 0 then
+                return ns.Style.Label('Nothing recorded for this character. Choose All characters.')
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
+-- The level of the character playing, or nil when the game does not tell it.
+function ListWindow.PlayerLevel()
+    local level = UnitLevel and UnitLevel('player')
+    if type(level) == 'number' and level > 0 then return level end
+    return nil
+end
+
+-- The rows up to the level of the character (levelOf(row) gives a row's level; a row without one stays) and how
+-- many were left out. Without a readable level every row stays.
+function ListWindow.UpToLevel(rows, levelOf)
+    local limit = ListWindow.PlayerLevel()
+    if not limit then return rows, 0 end
+    local kept, hidden = {}, 0
+    for _, row in ipairs(rows) do
+        local level = levelOf(row)
+        if type(level) == 'number' and level > limit then hidden = hidden + 1 else kept[#kept + 1] = row end
+    end
+    return kept, hidden
+end
+
+-- The text of a list the level filter alone emptied, else nil.
+function ListWindow.LevelHint(what, shown, hidden, level)
+    if shown > 0 or hidden == 0 or not level then return nil end
+    local Style = ns.Style
+    return Style.Label('No ' .. what .. ' up to level ') .. Style.Value(level) .. Style.Label('. Choose All levels.')
+end
+
+-- The level choice of a view (view.level): 'mine' (the default, up to the character's level) or 'all'.
+function ListWindow.LevelFilter(view, modes)
+    view.level = 'mine'
+    return { width = 130, modes = modes,
+        options = function() return { { value = 'mine', label = 'Up to my level' }, { value = 'all', label = 'All levels' } } end,
+        get = function() return view.level end, set = function(value) view.level = value end }
+end
+
+-- Choices for a character combo box over a store keyed by realm, then character ID: this character, all
+-- characters, then the others of the realm by name.
 function ListWindow.Characters(store, realm)
     local choices = { { value = false, label = 'All characters' } }
     local ids = {}
@@ -36,7 +103,7 @@ function ListWindow.Characters(store, realm)
     if ns.characterID then ids[ns.characterID] = true end
     local others = {}
     for id in pairs(ids) do
-        if id == ns.characterID then choices[#choices + 1] = { value = id, label = 'This character' }
+        if id == ns.characterID then table.insert(choices, 1, { value = id, label = 'This character' })
         else others[#others + 1] = { value = id, label = ListWindow.CharacterName(id) or tostring(id) } end
     end
     table.sort(others, function(a, b) return a.label < b.label end)
@@ -123,7 +190,10 @@ function ListWindow.Create(spec)
                 line:Show()
             else line:Hide() end
         end
-        w.empty:SetText(view.total > 0 and '' or ns.Style.Label(needle ~= '' and 'Nothing matches this search.'
+        local hint = view.total == 0 and needle == '' and mode.levelHint and mode.levelHint() or nil
+        if not hint and view.total == 0 and needle == '' and view.all == 0 then hint = ListWindow.CharacterHint(view, w, mode) end
+        -- the hints come styled (a level is a value); the other texts are labels
+        w.empty:SetText(view.total > 0 and '' or hint or ns.Style.Label(needle ~= '' and 'Nothing matches this search.'
             or (view.all > 0 and (mode.nothing or 'Nothing to show with these choices.') or mode.empty)))
         ns.Nav.SyncScrollbar(w.slider, view.offset, math.max(0, view.total - ROWS))
         w.footer:SetText(mode.footer and mode.footer(view, rows, extra) or '')

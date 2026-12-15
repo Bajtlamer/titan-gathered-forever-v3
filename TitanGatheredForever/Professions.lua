@@ -26,3 +26,4 @@ function ns.Professions.Rows()
     end)
     return result
 end
+

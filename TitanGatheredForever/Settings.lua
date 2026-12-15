@@ -134,6 +134,8 @@ function ns.Settings.Initialize(saved)
     if type(saved.professionLog) ~= 'table' then saved.professionLog = {} end
     if type(saved.debugLog) ~= 'table' then saved.debugLog = {} end
     if type(saved.knownRecipes) ~= 'table' then saved.knownRecipes = {} end
+    -- The profession switches of each character (ProfessionSwitches.lua), by character ID.
+    if type(saved.characterSettings) ~= 'table' then saved.characterSettings = {} end
     return saved, settings
 end
 
@@ -187,6 +189,9 @@ local MACHINE = { herbSparkleSaved = true }
 function ns.Settings.Export(settings)
     local out, copy = {}, {}
     for key, value in pairs(settings) do if not MACHINE[key] then copy[key] = value end end
+    -- the profession switches of the character exporting, applied to the character importing
+    local hand = ns.ProfessionSwitches and ns.ProfessionSwitches.Hand()
+    if type(hand) == 'table' then copy.professionSwitches = hand end
     encode(copy, out, 0)
     local body = table.concat(out)
     return HEADER .. checksum(body) .. ':' .. body
@@ -249,6 +254,9 @@ function ns.Settings.Import(settings, text)
     local imported, reason = ns.Settings.Decode(text)
     if not imported then return false, reason end
     for key in pairs(MACHINE) do imported[key] = nil end
+    local hand = imported.professionSwitches
+    imported.professionSwitches = nil
+    if ns.ProfessionSwitches then ns.ProfessionSwitches.ApplyHand(hand) end
     local _, clean = ns.Settings.Initialize({ schema = 1, settings = imported })
     local kept = {}
     for key in pairs(MACHINE) do kept[key] = settings[key] end

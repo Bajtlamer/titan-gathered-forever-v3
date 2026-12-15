@@ -2,6 +2,45 @@
 
 Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.147
+
+Owner's live check of 0.6.146 on a character with no profession. It fixes one bug, described under Fixed below: My professions still listed every recipe and trainer, and Crafting profit read every recipe (a lag) on opening. It also opens Crafting profit on My recipes.
+
+### Changed
+
+- **My recipes by default in Crafting profit.** It opens on My recipes whether or not a profession was read; a profession not read yet is named in the note.
+
+### Fixed
+
+- **My professions listed everything on a character with no profession.** 0.6.146 told such a character from one whose skills were not loaded yet through the skill list, which WoW Forever 1.60.1 does not have (GetNumSkillLines is missing, as the saved weapon probe shows). My professions and the profession switches now use exactly the professions the game lists for the character: with none, nothing of a profession is listed or shown, and the lists say "This character has no profession learned. Choose All professions." An empty answer is asked again after a second, so skills that load after login are seen. Crafting profit no longer prices recipes of professions the character does not have, which removes the lag on opening.
+
+## Source 0.6.146
+
+Owner's live check of 0.6.145 on a character with no profession. It fixes two bugs, both described under Fixed below: My professions listed every recipe and trainer on a character with no profession, and several windows still showed "Unavailable" or "-" for a value that is not known.
+
+### Fixed
+
+- **My professions on a character with no profession listed everything.** WoW Forever answers nothing for a profession the character has not learned, so a character with none looked like one whose professions were not reported yet. The loaded skill list (languages, weapons) now tells the two apart: Crafting profit, Unlearned recipes and Trainers list nothing for such a character and say "This character has no profession learned. Choose All professions."
+- **"Unavailable" and "-" for unknown values.** The Economy window, the auction undercut and price history lines, Crafting profit (materials, craft count, auction, vendor, profit), the reagent window (auction price, bank count) and a hidden kill's creature ID read "n/a" now. A dash still marks a known zero (nothing missing).
+
+## Source 0.6.145
+
+Every window opens on the character you play: its own data, its own professions and content up to its own level, and unknown values read n/a. It also fixes two bugs: My professions in the Trainers list showed every trainer to a character without a profession, and a profession switched off stopped the recording of its trainers, recipe vendors and auction prices. Each fix is described under Fixed below.
+
+### Changed
+
+- **This character by default.** Every character choice opens on This character and lists it first: Journal (levels, deaths, reputation, chests, creatures, creature drops, rare creatures), Quests, Instances and Economy now too; Trends, the statistics windows, Export and Profession statistics already did. All characters is one click away; the choice is not kept between sessions.
+- **n/a for unknown values.** Prices, reagent counts, recipe skills, quest titles, sale dates, boss totals and the instance type of a source read "n/a" instead of "unknown" or "?". Chat answers to a mistyped command and the statistics export file are unchanged.
+- **Profession switches per character.** The switches of the profession modules (material list and reports), the gathering spots, the trainer and vendor pins and the sparkle belong to each character. Without a hand choice a switch follows the professions the character has learned: only those are on at a character's first login with this version, and a profession learned later turns on by itself. A switch you had turned off before stays off on every character. The Options panel and the Titan menu change the switches of the character playing; the settings export carries them to the character that imports them.
+- **Switches hide display only.** A profession switched off no longer leaves the catalogue: item tooltips (uses, recipe counts, chances), the crafting plan, Unlearned recipes, Trainers, Crafting profit and the auction reagents keep every installed profession.
+- **Up to my level by default.** Creatures, Rare creatures and Quests open on "Up to my level" (All levels beside it), Unlearned recipes on "Up to my skill" (All skills). A row without a known level stays; a list the filter alone empties says so.
+- **My professions by default.** Trainers, Unlearned recipes and Crafting profit open on My professions (Unlearned recipes and Crafting profit gain the choice).
+
+### Fixed
+
+- **My professions listed every trainer to a character without a profession.** An empty list of professions was taken for "not reported yet". The two are told apart now: before the game reports the professions every trainer is listed, and a character with no profession sees none, with a note.
+- **A profession switched off stopped recording.** Its trainers and recipe vendors were not recorded when their window opened, and the auction scan kept only a short price for its reagents. Recording no longer depends on any switch.
+
 ## Release 0.6.144 tooling (release files)
 
 ### Changed

@@ -41,10 +41,13 @@ ns = {
     Map = { Update = count('map') }, Minimap = { Update = count('minimap') },
     Transport = { Update = count('transport') }, FlightPaths = { Update = count('flights') },
     Titan = { SORTS = { { id = 'id', label = 'Item ID' }, { id = 'name', label = 'Name' } }, Refresh = count('titan') },
-    Catalog = { modules = { Herbs = {}, Mining = {}, Skinning = {} }, Rebuild = count('catalog'), Modules = function()
+    Catalog = { professionKinds = { Mining = true, Herbs = true, Skinning = true, Cooking = true, Tailoring = true },
+        modules = { Herbs = {}, Mining = {}, Skinning = {} }, Rebuild = count('catalog'), Modules = function()
         return { { id = 'Mining', label = 'Mining', kind = 'profession' }, { id = 'Auction', label = 'Auction items', kind = 'other' } }
     end },
-    Professions = { Rows = function() return { { kind = 'Mining', rank = 75, maxRank = 150 } } end },
+    Professions = { Rows = function() return { { kind = 'Mining', rank = 75, maxRank = 150 } } end,
+        Readable = function() return true end },
+    characterID = 'C1',
     Style = { Skill = function(rank, max) return rank .. '/' .. max end, ItemName = function(id) return 'Item ' .. id end },
     Sources = {
         Categories = function() return { { id = 'Mining', label = 'Mining' }, { id = 'Herbs', label = 'Herbalism' }, { id = 'PvP', label = 'PvP' } } end,
@@ -64,6 +67,9 @@ ns = {
     IsPublic = function() return true end,
 }
 assert(loadfile('TitanGatheredForever/Settings.lua'))('TitanGatheredForever', ns)
+assert(loadfile('TitanGatheredForever/ProfessionSwitches.lua'))('TitanGatheredForever', ns)
+local savedDB = { characterSettings = {} }
+ns.ProfessionSwitches.Init(savedDB, 'C1', ns.settings)
 assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
 assert(loadfile('TitanGatheredForever/OptionsPanel.lua'))('TitanGatheredForever', ns)
 local Options = ns.Options
@@ -139,8 +145,10 @@ test('a page reads the settings when shown and a switch writes them with the sam
     page.frame:Show()
     eq(checkFor(page, 'Show recipe vendors'):GetChecked(), true)
     local cooking = checkFor(page, 'Cooking pins')
+    eq(cooking:GetChecked(), false)                 -- Cooking is not learned: its pins start off for this character
     click(cooking)
-    eq(ns.settings.mapNpcProfessions.Cooking, false)
+    eq(ns.ProfessionSwitches.On('pins', 'Cooking'), true); eq(ns.settings.mapNpcProfessions.Cooking, nil)
+    eq(checkFor(page, 'Mining pins'):GetChecked(), true)
     click(checkFor(page, 'Swap map axes (use if pins look mirrored)'))
     eq(ns.settings.npcAxisSwap, true)
 end)
@@ -187,10 +195,11 @@ test('the Gathering spots page switches the herb sparkle', function()
     height.set(120)
     eq(ns.settings.herbSparkleHeight, 120); eq(calls.sparkleUpdate, 1)
     click(checkFor(page, 'Ore'))
-    eq(ns.settings.sparkleMining, false); eq(calls.sparkleUpdate, 2)
+    eq(ns.ProfessionSwitches.On('sparkle', 'Mining'), false); eq(calls.sparkleUpdate, 2)
+    eq(checkFor(page, 'Skinnable corpses'):GetChecked(), false)     -- not learned
     click(checkFor(page, 'Skinnable corpses'))
-    eq(ns.settings.sparkleSkinning, false)
-    eq(checkFor(page, 'Herbs'):GetChecked(), true)
+    eq(ns.ProfessionSwitches.On('sparkle', 'Skinning'), true)
+    eq(checkFor(page, 'Herbs'):GetChecked(), false)
     local skinNote = false
     for _, row in ipairs(page.spec.rows(page)) do
         if row.kind == 'note' and row.text == 'Skinnable corpses need Enemy Unit Nameplate on (Options, Nameplates): the game gives a corpse its label only then.' then skinNote = true end
@@ -199,14 +208,40 @@ test('the Gathering spots page switches the herb sparkle', function()
     eq(pcall(checkFor, page, 'Other objects: chests, mailboxes, quest objects and the like'), false)
 end)
 
-test('profession modules switch the catalogue like the menu', function()
+test('profession modules switch the character, additional items the account', function()
     local page = Options.pages.professions
     page.frame:Show()
+    local note = false
+    for _, row in ipairs(page.spec.rows(page)) do
+        if row.kind == 'note' and row.text == 'Profession switches of this character.' then note = true end
+    end
+    eq(note, true)
+    eq(checkFor(page, 'Mining  75/150'):GetChecked(), true)
     click(checkFor(page, 'Mining  75/150'))
-    eq(ns.settings.categories.Mining, false)
+    eq(ns.ProfessionSwitches.On('module', 'Mining'), false); eq(ns.settings.categories.Mining, nil)
     eq(calls.catalog, 1); eq(calls.reports, 1)
     click(checkFor(page, 'Auction items'))
     eq(ns.settings.categories.Auction, false)
+end)
+
+test('a character with no profession still lists every profession, unchecked', function()
+    local rows = ns.Professions.Rows
+    ns.Professions.Rows = function() return {} end
+    local modules = ns.Catalog.Modules
+    ns.Catalog.Modules = function()
+        return { { id = 'Mining', label = 'Mining', kind = 'profession' }, { id = 'Tailoring', label = 'Tailoring', kind = 'profession' } }
+    end
+    ns.ProfessionSwitches.Set('module', 'Mining', nil)
+    ns.ProfessionSwitches.Invalidate()                     -- SKILL_LINES_CHANGED
+    local page = Options.pages.professions
+    page.frame:Show()
+    eq(checkFor(page, 'Mining'):GetChecked(), false)
+    eq(checkFor(page, 'Tailoring'):GetChecked(), false)
+    click(checkFor(page, 'Tailoring'))
+    eq(ns.ProfessionSwitches.On('module', 'Tailoring'), true)
+    ns.Professions.Rows, ns.Catalog.Modules = rows, modules
+    ns.ProfessionSwitches.Invalidate()
+    ns.ProfessionSwitches.Set('module', 'Tailoring', nil)
 end)
 
 test('map materials follow the profession picked in the combo box', function()
@@ -286,6 +321,7 @@ test('Backup exports the settings as one text and imports them back', function()
     local page = Options.pages.backup
     page.frame:Show()
     ns.settings.transportPattern = 'solid'
+    ns.ProfessionSwitches.Set('module', 'Tailoring', true)
     buttonFor(page, 'Export settings').scripts.OnClick()
     local box = shown(page, 'input')[2]
     local text = box:GetText()
@@ -299,9 +335,13 @@ test('Backup exports the settings as one text and imports them back', function()
     assert(page.status:find('not a Titan Gathered settings export'))
     box:SetText(text); box.scripts.OnTextChanged(box, true)
     local same = ns.settings
+    ns.ProfessionSwitches.Set('module', 'Tailoring', false)
     buttonFor(page, 'Import settings').scripts.OnClick()
     eq(ns.settings, same)
+    eq(ns.ProfessionSwitches.On('module', 'Tailoring'), true)   -- the hand choices travel with the export
+    ns.ProfessionSwitches.Set('module', 'Tailoring', nil)
     eq(ns.settings.transportPattern, 'solid')
+    eq(ns.settings.professionSwitches, nil)
     eq(page.reload, true)
     buttonFor(page, 'Reload interface')
     page.frame:Show()

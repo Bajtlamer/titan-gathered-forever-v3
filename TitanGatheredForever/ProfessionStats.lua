@@ -205,7 +205,7 @@ local function applyLayout(panel)
 end
 
 local function installed(kind)
-    if ns.Catalog.Installed then return ns.Catalog.Installed(kind) end
+    if ns.Catalog.Shown then return ns.Catalog.Shown(kind) end
     return ns.Catalog.modules[kind] ~= nil
 end
 

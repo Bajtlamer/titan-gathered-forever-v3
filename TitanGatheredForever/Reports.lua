@@ -13,7 +13,7 @@ function Reports.Source(row)
     end
     local source=labels[row.kind]or row.kind
     if row.kind~='Fishing' and row.sourceName and row.sourceName~='' then source=source..' - '..row.sourceName end
-    local context=row.instanceType and row.instanceType~='none'and (' ('..row.instanceType..')')or''
+    local context=row.instanceType and row.instanceType~='none'and (' ('..(row.instanceType=='unknown'and'n/a'or row.instanceType)..')')or''
     return source..' - '..Reports.Zone(row.mapID)..context
 end
 function Reports.Matches(itemID,filter,kind)
