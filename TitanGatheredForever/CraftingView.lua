@@ -80,7 +80,7 @@ function View.Headline(plan)
     local Style = ns.Style
     local operations, counts = plan.operations, plan.counts
     if plan.unknown then
-        return Style.Text(Style.gray, 'Some counts are unknown: open your bags and the bank once.')
+        return Style.Text(Style.gray, 'Some counts are n/a: open your bags and the bank once.')
     elseif plan.craftable and plan.craftable >= operations then
         if counts.bank > 0 then
             return Style.Text(Style.yellow, string.format('Enough for %d crafts, but %d %s in the bank.',
@@ -163,7 +163,7 @@ end
 -- The auction column: the lowest buyout each from the last scan.
 function View.AuctionText(itemID)
     local price = ns.AuctionScan and ns.AuctionScan.Price(itemID)
-    if not price then return ns.Style.Text(ns.Style.gray, '-') end
+    if not price then return ns.Style.Text(ns.Style.gray, 'n/a') end
     return ns.Economy.Coin(price.min)
 end
 
@@ -176,7 +176,7 @@ function View.Where(row, character)
     if row.state == 'bank' then
         return Style.Text(Style.yellow, string.format('In the bank: take %d', row.fromBank))
     end
-    if row.state == 'unknown' then return Style.Text(Style.gray, 'Count unknown') end
+    if row.state == 'unknown' then return Style.Text(Style.gray, 'Count n/a') end
     local vendor = ns.NpcSources and ns.NpcSources.VendorsFor(row.itemID)[1]
     local _, cheapest = ns.Economy.UnitCost(row.itemID)
     if vendor and cheapest ~= 'auction' then
@@ -315,7 +315,7 @@ function View.Refresh()
             row.name:SetText(ns.Style.ItemIcon(data.itemID) .. ns.Style.Text(paint, ns.ItemName(data.itemID)))
             row.need:SetText(tostring(data.required))
             row.bags:SetText(tostring(data.bags))
-            row.bank:SetText(data.bank and tostring(data.bank) or '-')
+            row.bank:SetText(data.bank and tostring(data.bank) or ns.Style.Text(ns.Style.gray, 'n/a'))
             row.missing:SetText(data.missing > 0 and ns.Style.Text(ns.Style.red, tostring(data.missing)) or '-')
             row.auction:SetText(View.AuctionText(data.itemID))
             row.where:SetText(View.Where(data, character))

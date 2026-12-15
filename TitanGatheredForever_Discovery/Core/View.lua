@@ -157,7 +157,7 @@ end
 -- Reagents as "2x Copper Ore, 1x Coal": the item names when the client knows them.
 local function reagentList(pairs)
     local Text, parts = ns.Text, {}
-    for _, pair in ipairs(pairs or {}) do parts[#parts + 1] = Text.Value(tostring(pair[2] or '?') .. 'x ' .. Text.Item(pair[1])) end
+    for _, pair in ipairs(pairs or {}) do parts[#parts + 1] = Text.Value(tostring(pair[2] or 'n/a') .. 'x ' .. Text.Item(pair[1])) end
     return #parts > 0 and table.concat(parts, Text.Label(', ')) or Text.Label('none')
 end
 

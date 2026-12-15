@@ -303,14 +303,14 @@ function View.ChestFooter(_, rows)
         .. Style.Label('. Money: ') .. ns.Economy.Coin(copper)
 end
 
-View.character = false
+List.DefaultCharacter(View)
 
 -- One character choice for every view of the tab; each view lists the characters of its own records.
 local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation', chests = 'chests' }
 local function storeOf(mode)
     return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or 'levels'
 end
-local characterFilter = { width = 160, get = function() return View.character end,
+local characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value)
         View.character = value
         if ns.KillsView then ns.KillsView.character = value end
@@ -386,6 +386,7 @@ modes[#modes + 1] = journalModes[2]
 modes[#modes + 1] = journalModes[3]
 modes[#modes + 1] = journalModes[4]
 if ns.KillsView and ns.KillsView.typeFilter then filters[#filters + 1] = ns.KillsView.typeFilter end
+if ns.KillsView and ns.KillsView.levelFilter then filters[#filters + 1] = ns.KillsView.levelFilter end
 
 View.view = List.Create({
     id = 'journal', frameName = 'TitanGatheredForeverJournalWindow', title = 'Titan Gathered Forever Journal', modeWidth = 150,

@@ -211,14 +211,18 @@ end
 function Npc.Visible(node)
     if node.npcID and Npc.IsHighlighted(node.npcID) then return true end
     local settings = ns.settings or {}
-    local filter = settings.mapNpcProfessions or {}
+    -- the profession filter of the pins is per character (ProfessionSwitches, aspect pins)
+    local function shown(kind)
+        if ns.ProfessionSwitches then return ns.ProfessionSwitches.On('pins', kind) end
+        return (settings.mapNpcProfessions or {})[kind] ~= false
+    end
     if node.kind == 'Trainer' then
-        return settings.mapTrainers ~= false and filter[node.profession] ~= false
+        return settings.mapTrainers ~= false and shown(node.profession)
     end
     if node.kind == 'Repair' then return settings.mapRepairVendors ~= false and Npc.SideOK(node.npcID) end
     if settings.mapRecipeVendors == false then return false end
     for kind in pairs(node.professions or {}) do
-        if filter[kind] ~= false then return true end
+        if shown(kind) then return true end
     end
     return false
 end
@@ -267,6 +271,31 @@ function Npc.Skills()
         if row.kind and type(row.rank) == 'number' then skills[row.kind] = row.rank end
     end
     return skills
+end
+
+-- The professions the character has learned, as a set: exactly what the game lists. An empty set means no
+-- profession, and a "My professions" filter then shows nothing (never every profession).
+function Npc.Mine()
+    local set = {}
+    for kind in pairs(Npc.Skills() or {}) do set[kind] = true end
+    return set
+end
+
+-- Whether a profession passes a profession filter: nil or false (All professions), 'mine' or one profession.
+function Npc.Wanted(filter, kind, mine)
+    if not filter then return true end
+    if filter == 'mine' then
+        if type(mine) ~= 'table' then mine = Npc.Mine() end
+        return mine[kind] == true
+    end
+    return kind == filter
+end
+
+-- The note of a list that "My professions" left empty because the character has no profession, else nil.
+function Npc.MineHint(shown, mineChosen)
+    if shown > 0 or not mineChosen then return nil end
+    if next(Npc.Mine()) ~= nil then return nil end
+    return 'This character has no profession learned. Choose All professions.'
 end
 
 -- true: the player has the skill, false: not enough skill, nil: unknown requirement or unreadable skills.
@@ -525,7 +554,7 @@ function Npc.FillTooltip(tooltip, node)
         local skillColor = can == false and Style.red or Style.gray
         -- A recipe the player already knows is dimmed and tagged, so the rest are the ones still worth learning.
         local left = Style.Text(known == true and Style.gray or Style.white, name) .. ' '
-            .. Style.Text(skillColor, '(' .. (row.skill or '?') .. ')')
+            .. Style.Text(skillColor, '(' .. (row.skill or 'n/a') .. ')')
         if known == true then left = left .. ' ' .. Style.Text(Style.green, 'learned') end
         local amount = row.itemID and row.price or row.cost
         local right
@@ -559,7 +588,7 @@ function Npc.FillTooltip(tooltip, node)
     end
     if #unreadKinds > 0 then
         table.sort(unreadKinds)
-        tooltip:AddLine(Style.Text(Style.gray, 'Learned status unknown: open the profession window once ('
+        tooltip:AddLine(Style.Text(Style.gray, 'Learned status n/a: open the profession window once ('
             .. table.concat(unreadKinds, ', ') .. ').'))
         small(tooltip)
     end
@@ -664,15 +693,10 @@ end
 -- taught) and next (it teaches the character's next rank of that profession). Rows carry the
 -- place the map would use (zone and coordinates in percent), or nil when the position is unknown.
 function Npc.Trainers(status, kind)
-    local side, mine = playerSide(), nil
-    if kind == 'mine' then
-        mine = Npc.Skills()
-        if mine and next(mine) == nil then mine = nil end           -- not reported yet: every profession
-    end
-    local function wanted(profession)
-        if kind == 'mine' then return mine == nil or mine[profession] ~= nil end
-        return not kind or profession == kind
-    end
+    local side = playerSide()
+    -- My professions: the learned ones only (Npc.Mine)
+    local mine = kind == 'mine' and Npc.Mine() or nil
+    local function wanted(profession) return Npc.Wanted(kind, profession, mine) end
     local nextRanks = setmetatable({}, { __index = function(t, profession)
         local value = Npc.NextRank(profession) or false
         rawset(t, profession, value); return value
@@ -778,10 +802,11 @@ function Npc.Unlearned(character, vendorOnly, kindFilter)
     for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
     table.sort(ids)
     local skills = Npc.Skills()
+    local mine = kindFilter == 'mine' and Npc.Mine() or nil
     local playerLevel = UnitLevel and UnitLevel('player')
     if type(playerLevel) ~= 'number' then playerLevel = nil end
     local function add(npcID, npcName, kind, display, skill, price, role, rank, itemID, spellID)
-        if not recipeKinds[kind] or (kindFilter and kind ~= kindFilter) or not installed(kind) then return end
+        if not recipeKinds[kind] or not Npc.Wanted(kindFilter, kind, mine) or not installed(kind) then return end
         if not rank then
             local known = K and K.IsKnown(character, kind, display)
             if known == nil then unreadSet[kind] = true; return end
@@ -820,7 +845,7 @@ function Npc.Unlearned(character, vendorOnly, kindFilter)
         end
         for _, row in ipairs(record.vendor or {}) do
             -- Only the professions in view are looked up: every lookup of an unknown item is a request to the server.
-            local wanted = recipeKinds[row.kind] and (not kindFilter or row.kind == kindFilter)
+            local wanted = recipeKinds[row.kind] and Npc.Wanted(kindFilter, row.kind, mine)
             local name = wanted and Npc.ItemRecipeName(row.itemID)
             if not wanted then -- not listed, nothing to load
             elseif name then add(id, record.name, row.kind, name, row.skill, row.price, 'Vendor', nil, row.itemID)

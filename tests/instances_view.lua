@@ -47,6 +47,7 @@ ns.db = { characters = { ['Player-B'] = { economyName = 'Alt' } }, instances = {
 -- a standalone window with a character and an instance filter
 eq(created.standalone, true, 'separate window'); eq(created.id, 'instances')
 eq(#created.filters, 2, 'two filters')
+eq(View.character, 'Player-A')                            -- opens on This character
 View.character, View.map = false, false
 local rows = created.rows({})
 eq(#rows, 3, 'runs of this realm')
@@ -75,7 +76,7 @@ eq(#created.rows({}), 1)
 View.character, View.map = false, false
 local labels = {}
 for _, option in ipairs(created.filters[1].options()) do labels[#labels + 1] = option.label end
-eq(table.concat(labels, ','), 'All characters,This character,Alt')
+eq(table.concat(labels, ','), 'This character,All characters,Alt')
 labels = {}
 for _, option in ipairs(created.filters[2].options()) do labels[#labels + 1] = option.label end
 eq(table.concat(labels, ','), 'All instances,Scarlet Monastery,Stormwind Stockade,The Hall of Thanes')

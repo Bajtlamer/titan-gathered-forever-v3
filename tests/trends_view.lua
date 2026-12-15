@@ -165,7 +165,7 @@ for _, bar in ipairs(shownBars()) do
 end
 local labels = {}
 for _, option in ipairs(w.drops[1].options()) do labels[#labels + 1] = option.label end
-eq(table.concat(labels, ','), 'All characters,This character,Alt')
+eq(table.concat(labels, ','), 'This character,All characters,Alt')
 
 -- a character that is gone falls back to this character
 View.character = 'Gone'

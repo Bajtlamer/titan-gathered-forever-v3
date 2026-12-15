@@ -92,6 +92,9 @@ The tool renames the saved table from `TitanGathered2ForeverDB` to `TitanGathere
 - **Right-click** it for the Titan menu: Display, Icon appearance, Trainers, vendors and other pins, History and sources, and Diagnostics.
 - **Options** are also in the game's Esc > Options > AddOns > Titan Gathered window, with a page for each subject.
 - Data collection is always on. History, map spots, actions, production, PvP, rare loot and trainer windows are recorded whatever the settings say. Settings only decide what you see. Only disabling an addon stops it.
+- Every window opens on the character you play: **This character** in every character choice, **My professions** in the Trainers, Unlearned recipes and Crafting profit lists (only the professions the character has; none means an empty list with a note), **My recipes** in Crafting profit, and **Up to my level** (Creatures, Rare creatures, Quests) or **Up to my skill** (Unlearned recipes). Each choice is one click away from All characters, All professions, All levels or All skills, and opens on the default again next session.
+- The profession switches (material list and reports, gathering spots, trainer and vendor pins, sparkle) are kept per character. Without a choice of yours a switch follows the professions the character has learned, so a profession learned later turns on by itself. They hide display only: item tooltips, crafting, recipe lists and the auction house keep every installed profession.
+- A value the addon does not know reads **n/a**.
 
 Commands that take a parameter:
 
@@ -126,6 +129,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 - The **Crafting profit** tab compares the cost of materials with the product's value: the vendor price or the auction price after the 5 % fee. It lists the best profit first.
 - Thin markets (fewer than three auctions) are hidden by default. An unknown price makes the profit unknown, never a guess.
+- **Gathered materials** (the scope choice of Crafting profit): every herb, ore, hide and fish with its auction price after the fee, vendor price, where it sells better, the skill its node needs and the average value of one gather from your observations, best first.
 
 ### Gathering and maps
 

@@ -1,6 +1,8 @@
 local _, ns = ...
 local Sources={};ns.Sources=Sources
-local switches={Mining='mapMining',Herbs='mapHerbs',Skinning='mapSkinning',Fishing='mapFishing',Rare='mapRare',PvP='mapPvP'}
+-- Account-wide map switches of Rare and PvP; the spots of a profession follow the switches of the character
+-- (ProfessionSwitches, aspect spots).
+local switches={Rare='mapRare',PvP='mapPvP'}
 function Sources.Categories(includeSaved)
     local result={}
     for _,m in ipairs(ns.Catalog.Modules())do
@@ -39,11 +41,11 @@ end
 function Sources.Enabled(kind,itemID)
     local s=ns.settings;if not s or kind=='Enchanting'then return false end
     if kind=='PvP'then return s.mapPvP==true end
-    if kind~='Rare'then
-        if not ns.Catalog.modules[kind]or s.categories[kind]==false then return false end
-    end
     if switches[kind]then if not s[switches[kind]]then return false end
-    elseif s.mapProfessions[kind]==false then return false end
+    else
+        if not ns.Catalog.modules[kind]then return false end
+        if ns.ProfessionSwitches and not ns.ProfessionSwitches.On('spots',kind)then return false end
+    end
     return not itemID or Sources.MaterialVisible(itemID)
 end
 function Sources.ToggleKey(kind)return switches[kind]end

@@ -67,11 +67,11 @@ test('rows show the materials, the auction after the fee, the vendor, where to s
     local rows = ns.Profit.Rows('C1', {})
     local cells = B.Cells(rows[1])                                   -- Potion A: profit 700, one per craft assumed
     eq(cells[1], 'Potion A'); eq(cells[2], 'Alchemy'); eq(cells[3], '250c'); eq(cells[4], '950c')
-    eq(cells[5], '3'); eq(cells[6], '<gray>-</>'); eq(cells[7], 'Auction'); eq(cells[8], '<green>+700c</>*')
+    eq(cells[5], '3'); eq(cells[6], '<gray>n/a</>'); eq(cells[7], 'Auction'); eq(cells[8], '<green>+700c</>*')
     cells = B.Cells(rows[2])                                         -- Potion B: a loss
     eq(cells[1], 'Potion B'); eq(cells[8], '<red>-24c</>*')
     cells = B.Cells(rows[3])                                         -- Bandage: a material has no price
-    eq(cells[1], 'Bandage'); eq(cells[3], '<gray>-</>'); eq(cells[4], '<gray>-</>'); eq(cells[5], '<gray>-</>')
+    eq(cells[1], 'Bandage'); eq(cells[3], '<gray>n/a</>'); eq(cells[4], '<gray>n/a</>'); eq(cells[5], '<gray>n/a</>')
     eq(cells[6], '200c'); eq(cells[7], 'Vendor'); eq(cells[8], '<gray>n/a</>')
     ns.db.recipeMakes[101] = { 1, 1 }                                -- seen in the reagent window: no star any more
     rows = ns.Profit.Rows('C1', {}); eq(B.Cells(rows[1])[8], '<green>+700c</>')
@@ -95,7 +95,7 @@ test('a few auctions behind a price are marked, and thin markets are hidden unle
     local other
     for _, row in ipairs(rows) do if row.recipeID == 102 then other = row end end
     eq(B.Cells(other)[5], '999+')                                    -- capped number of auctions
-    B.mine = false
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     eq(B.minAuctions, 3); eq(B.total, 2)                              -- the one-auction product is hidden by default
     eq(B.info.thinHidden, 1)
@@ -111,8 +111,11 @@ test('the window lists recipes, filters, searches and scrolls', function()
     local ns = newNs()
     installFrames()
     local B = ns.ProfitBrowser
+    eq(B.kind, 'mine')                                               -- opens on My professions
     B.Show()
-    eq(B.mine, false)                                                -- nothing was read for the character: all recipes
+    eq(B.mine, true)                                                 -- opens on My recipes, read or not
+    eq(B.total, 0)                                                   -- no recipe read, no profession: nothing
+    B.mine, B.kind = false, nil; B.Refresh()                         -- All recipes, All professions
     eq(B.total, 3); eq(rawget(ns, 'x'), nil)
     eq(B.window.lines[1].row.recipeID, 101); eq(rawget(B.window.lines[4], 'row'), nil)
     B.kind = 'FirstAid'; B.Refresh(); eq(B.total, 1)
@@ -129,6 +132,7 @@ test('a click on a header sorts the recipes by that column, nothing known goes l
     local ns = newNs()
     installFrames()
     local B = ns.ProfitBrowser
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     assert(B.sorter, 'the header is sortable')
     local function column(read) local out = {} for i = 1, B.total do out[i] = read(B.window.lines[i].row) end return out end
@@ -164,6 +168,7 @@ test('the footer asks for a scan when there are no prices and says which profess
     local B = ns.ProfitBrowser
     local text
     local original = B.window
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     local footer = B.window.footer
     function footer:SetText(value) text = value end
@@ -182,6 +187,15 @@ test('the footer asks for a scan when there are no prices and says which profess
     assert(not strip(text):find('* assumes one item per craft', 1, true))
     assert(strip(text):find('The recipe table is a mirror of client tables', 1, true))
     ns.db.recipeMakes[101] = nil
+    -- My professions on a character with no profession: the list is empty and says why
+    ns.NpcSources.MineHint = function(shown, chosen)
+        return shown == 0 and chosen and 'This character has no profession learned. Choose All professions.' or nil
+    end
+    ns.NpcSources.Mine = function() return {} end
+    B.kind = 'mine'; B.Refresh()
+    eq(B.total, 0)
+    assert(strip(text):find('This character has no profession learned. Choose All professions.', 1, true))
+    ns.NpcSources.MineHint, ns.NpcSources.Mine, B.kind = nil, nil, nil
     ns.db.recipeExtra = { [900] = { out = 5001, profession = 'Alchemy', reagents = { { 2, 1 } } } }
     ns.KnownRecipes.Record('C1', 'Alchemy', {}, 1, { 101, 900 }); B.Refresh()
     assert(strip(text):find('1 of these recipes are not in the recipe table; they were taken from your profession windows.', 1, true))
@@ -193,6 +207,7 @@ test('a click opens the reagents of the recipe and hovering shows the product', 
     local shown = {}
     ns.CraftingView = { Show = function(id, operations) shown[#shown + 1] = { id, operations } end }
     local B = ns.ProfitBrowser
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     local line = B.window.lines[2]                                   -- Potion B
     scriptsOf(line).OnClick(line); eq(shown[1][1], 102); eq(shown[1][2], 1)
@@ -214,7 +229,7 @@ test('the craft cell shows the crafts now and, in gold, the crafts after a vendo
     local B = ns.ProfitBrowser
     local rows = ns.Profit.Rows('C1', {})
     local row = rows[1]
-    eq(B.Cells(row)[9], '<gray>-</>'); eq(B.SortValue(row, 9), nil)
+    eq(B.Cells(row)[9], '<gray>n/a</>'); eq(B.SortValue(row, 9), nil)
     eq(B.Band(row), nil)
     row.now = 3; eq(B.Cells(row)[9], '<green>3</>'); eq(B.SortValue(row, 9), 3); eq(B.Band(row), 'craftable')
     row.now, row.after = 0, 14; eq(B.Cells(row)[9], '0 <gold>(14)</>'); eq(B.SortValue(row, 9), 14); eq(B.Band(row), 'vendor')
@@ -239,6 +254,38 @@ test('the vendor-ready list shows every market, so it matches the count of the b
     B.minAuctions = 3
     B.ShowVendorReady('Alchemy')
     eq(B.minAuctions, 0)
+end)
+
+test('the scope choice switches to gathered materials with their own columns and filters', function()
+    local ns = newNs()
+    installFrames()
+    ns.Catalog.RegisterModule({ id = 'Herbs', label = 'Herbalism', items = { [765] = { professions = {}, recipes = {}, uses = {} } }, recipes = {} })
+    ns.GatherSeed = { items = { [765] = { { 1, 'Silverleaf', 'Herbs' } } } }
+    ns.history = { Rates = function() return { { itemID = 765, kind = 'Herbs', quantity = 6, trials = 2 } } end }
+    ns.AuctionScan.Price = function(id) if id == 765 then return { min = 100, n = 5 } end end
+    ns.NpcSources.Mine = function() return { Herbs = true } end
+    local B = ns.ProfitBrowser
+    local labels = {}
+    for _, option in ipairs(B.Scopes()) do labels[#labels + 1] = option.label end
+    eq(table.concat(labels, ','), 'My recipes,All recipes,Gathered materials')
+    B.Show()
+    B.SetScope('gather')
+    eq(B.view, 'gathering'); eq(B.total, 1); eq(B.rows[1].itemID, 765)
+    eq(table.concat(B.HeaderLabels(), ','), 'Material,Profession,Skill,Auction after fee,Auctions,Vendor pays,Sells better to,Per gather,In bags')
+    local kinds = {}
+    for _, option in ipairs(B.KindOptions()) do kinds[#kinds + 1] = option.label end
+    eq(table.concat(kinds, ','), 'All professions,My professions,Herbalism')
+    local cells = B.Cells(B.rows[1])
+    eq(strip(cells[2]), 'Herbalism'); eq(strip(cells[3]), '1'); eq(strip(cells[4]), '95c'); eq(strip(cells[5]), '5')
+    eq(strip(cells[6]), 'n/a'); eq(strip(cells[7]), 'Auction'); eq(strip(cells[8]), '285c'); eq(strip(cells[9]), 'n/a')
+    eq(B.SortValue(B.rows[1], 8), 285); eq(B.SortValue(B.rows[1], 3), 1)
+    ns.NpcSources.Mine = function() return {} end
+    B.Refresh(); eq(B.total, 0)                                          -- no gathering profession: My professions is empty
+    B.kind = 'Herbs'
+    B.SetScope(true)
+    eq(B.view, 'crafting'); eq(B.mine, true); eq(B.HeaderLabels()[1], 'Recipe')
+    eq(B.kind, 'mine')                                                   -- Herbalism has no recipes: back to My professions
+    B.SetScope('gather'); B.ShowVendorReady('Alchemy'); eq(B.view, 'crafting')
 end)
 
 for _, entry in ipairs(tests) do

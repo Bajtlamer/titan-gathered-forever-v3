@@ -149,7 +149,7 @@ test('the actions window can show what was gathered and what it is worth',functi
  eq(ns.Yields.last.sort,'value');eq(w.headers[1].text,'Item');eq(w.headers[5].text,'Total value');eq(w.headers[7].text,'')
  eq(w.rows[1].cells[1].text,ns.Style.Text(ns.Style.gold,'Mining'));assert(w.rows[2].cells[1].text:find('Mining: 5 completed',1,true));eq(w.rows[2].cells[2].text,'')
  eq(w.rows[4].cells[2].text,'10');eq(w.rows[4].cells[3].text,'83.3%');eq(w.rows[4].cells[4].text,'5c');eq(w.rows[4].cells[5].text,'50c');eq(w.rows[4].cells[6].text,'vendor')
- eq(w.rows[5].cells[4].text,'No price');eq(w.rows[5].cells[5].text,'n/a')
+ eq(w.rows[5].cells[4].text,'n/a');eq(w.rows[5].cells[5].text,'n/a')
  assert(w.note.text:find('valued at',1,true))
  eq(w.filter,'Mining')                                        -- the first available profession, never a combined entry
  w.filter='Fishing';ns.Reports.Update(w);eq(ns.Yields.last.filter,'Fishing')
@@ -432,6 +432,8 @@ test('every report copes with a player who has no profession addon installed',fu
  ns.Catalog.Modules,ns.Catalog.Hidden=modules,hiddenKind;ns.Yields,ns.Economy=nil,nil
 end)
 test('Economy shows confirmed receipts for the empty Forever realm key and labels missing coverage', function()
+    local previousCharacter = ns.characterID
+    ns.characterID = nil                                             -- no character known: the window opens on All characters
     GetRealmName = function() return '' end
     ns.Economy = { Coin = function(copper) return copper .. 'c' end }
     ns.db = { sales = { entries = {
@@ -487,8 +489,8 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     ns.db.vendorSales = {}
     ns.db.questIncome = {}
     ns.EconomyView.Refresh()
-    eq(w.rows[4].income.text, ns.Style.Label('Unavailable'))
-    eq(w.rows[5].income.text, ns.Style.Label('Unavailable'))
+    eq(w.rows[4].income.text, ns.Style.Label('n/a'))
+    eq(w.rows[5].income.text, ns.Style.Label('n/a'))
     ns.characterID = 'player'
     ns.db.characters = { player = { economyName = 'Seller' } }
     ns.db.production = { characters = { alt = { name = 'Crafter - ' } } }
@@ -520,12 +522,16 @@ test('Economy shows confirmed receipts for the empty Forever realm key and label
     local sales = ns.Sales
     ns.Sales = nil
     ns.EconomyView.Refresh()
-    eq(w.rows[2].count.text, ns.Style.Label('Unavailable'))
+    eq(w.rows[2].count.text, ns.Style.Label('n/a'))
     eq(w.rows[2].coverage.text, ns.Style.Label('Needs the Auction house module'))
     eq(w.invoiceCount.text, ns.Style.Value(0))
     eq(w.rows[5].income.text, ns.Style.Label('At least ') .. ns.Style.Value('178c'))
     ns.Sales = sales
-    ns.characterID = nil
+    -- a choice that is gone falls back to This character, All characters stays
+    eq(w.character, false)
+    w.character = 'gone'; ns.EconomyView.Refresh(); eq(w.character, 'player')
+    eq(w.scopeNote.text, ns.Style.Label('Recorded history for the selected character'))   -- the totals follow at once
+    ns.characterID = previousCharacter
 end)
 test('profession statistics attach below the native window, preserve recipe counts and show scoped history',function()
     local base=CreateFrame

@@ -139,11 +139,12 @@ function View.Footer(_, rows)
         .. money(gained) .. Style.Label(', experience ') .. Style.Value(xp)
 end
 
-local characterFilter = { width = 160, get = function() return View.character end,
+local characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value) View.character = value end,
     options = function()
-        local choices, others, seen = { { value = false, label = 'All characters' } }, {}, {}
-        if ns.characterID then choices[2] = { value = ns.characterID, label = 'This character' }; seen[ns.characterID] = true end
+        local choices, others, seen = {}, {}, {}
+        if ns.characterID then choices[1] = { value = ns.characterID, label = 'This character' }; seen[ns.characterID] = true end
+        choices[#choices + 1] = { value = false, label = 'All characters' }
         for _, run in ipairs(runs()) do
             if type(run) == 'table' and run.realm == realm() and run.character and not seen[run.character] then
                 seen[run.character] = true
@@ -170,7 +171,8 @@ local instanceFilter = { width = 200, get = function() return View.map end,
         return choices
     end }
 
-View.character, View.map = false, false
+View.map = false
+List.DefaultCharacter(View)
 View.view = List.Create({
     id = 'instances', frameName = 'TitanGatheredForeverInstancesWindow', title = 'Titan Gathered Forever Instances',
     standalone = true, filters = { characterFilter, instanceFilter },

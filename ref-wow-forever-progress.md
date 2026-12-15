@@ -4,7 +4,9 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
-Release 0.6.144 (2026-12-14): published on GitHub (tag v0.6.144, twenty-one assets byte-identical to the local package), CurseForge (seventeen files 10290791 to 10290812; Instances 0.6.144 uploaded by the owner by hand, under review) and the website 1.4.32 (PR #23). It carries the daily records and Trends, the Instances module, the weapon type choice of Gear upgrades and twelve fixes.
+Release 0.6.144 (2026-12-14): published on GitHub (tag v0.6.144, twenty-one assets byte-identical to the local package), CurseForge (seventeen files 10290791 to 10290812; Instances 0.6.144 uploaded by the owner by hand, approved the same day) and the website 1.4.32 (PR #23). It carries the daily records and Trends, the Instances module, the weapon type choice of Gear upgrades and twelve fixes.
+
+Source 0.6.145 (2026-12-14, branch feature/character-defaults, plan plans/plan-character-defaults.md): owner request: every window opens on this character, its professions and its level, and unknown values read n/a. The profession switches moved to a per-character store (ProfessionSwitches.lua) that follows the learned professions unless set by hand; they hide display only (Catalog.Shown), the catalogue and recording keep every installed profession. Character choices default lazily to This character; Creatures, Rare creatures and Quests gained Up to my level, Unlearned recipes Up to my skill; Trainers, Unlearned recipes and Crafting profit open on My professions, whose empty-list bug (no profession taken for not reported) is fixed. Installed locally; live check on two characters with different professions pending.
 
 Source 0.6.144 (2026-12-13, branch fix/minimap-equip-icon): owner report: the minimap button's module list showed Equip Assistant without an icon (MinimapButton.MODULE_ICONS had no EquipAssistant entry). It now uses Interface\\Icons\\INV_Chest_Plate01. Installed locally.
 

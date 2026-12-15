@@ -357,8 +357,8 @@ function Sales.Report()
     for i = #entries, math.max(1, #entries - 4), -1 do
         local entry = entries[i]
         local stack = entry.count and (' x' .. entry.count) or ''
-        local day = type(entry.soldAt) == 'number' and format('%Y-%m-%d', entry.soldAt) or '?'
-        ns.Print(Style.Value((entry.itemName or '?') .. stack) .. Style.Label(': received ') .. ns.Economy.Coin(entry.received)
+        local day = type(entry.soldAt) == 'number' and format('%Y-%m-%d', entry.soldAt) or 'n/a'
+        ns.Print(Style.Value((entry.itemName or 'n/a') .. stack) .. Style.Label(': received ') .. ns.Economy.Coin(entry.received)
             .. Style.Label(' around ') .. Style.Date(day))
     end
 end

@@ -146,6 +146,10 @@ function View.Rows()
         end
         rows = kept
     end
+    -- the level filter runs last, so its count tells whether it is what emptied the list (the empty-list hint)
+    View.levelHidden = 0
+    if View.level == 'mine' then rows, View.levelHidden = List.UpToLevel(rows, function(row) return row.level end) end
+    View.levelShown = #rows
     return rows
 end
 
@@ -468,11 +472,12 @@ function View.Objectives(questID, index)
 end
 
 View.status = 'all'
-View.character = false
+List.DefaultCharacter(View)
+View.levelFilter = List.LevelFilter(View)
 
 View.statusFilter = { width = 170, options = function() return statusChoices end,
     get = function() return View.status end, set = function(value) View.status = value end }
-View.characterFilter = { width = 160, get = function() return View.character end,
+View.characterFilter = { width = 160, character = true, get = function() return View.character end,
     set = function(value) View.character = value end,
     options = function() return List.Characters(ns.db and ns.db.questIncome, realm()) end }
 
@@ -493,7 +498,11 @@ View.modes = {
                 .. ' ' .. (List.Zone(row.acceptMapID) or '') .. ' ' .. (row.giver and ns.QuestIncome.GiverName(row.giver) or '')
                 .. ' ' .. (row.turnInName or ''))
         end,
-        tooltip = View.Tooltip, footer = View.Footer, what = 'quests', click = View.RowClick, rightClick = function(row, owner) View.Menu(row, owner) end,
+        tooltip = View.Tooltip, footer = View.Footer, what = 'quests',
+        levelHint = function()
+            if View.level ~= 'mine' then return nil end
+            return List.LevelHint('quests', View.levelShown or 0, View.levelHidden or 0, List.PlayerLevel())
+        end, click = View.RowClick, rightClick = function(row, owner) View.Menu(row, owner) end,
         empty = 'No quests recorded yet.',
         nothing = 'No quest has this status.' },
 }
@@ -510,7 +519,7 @@ ns.Nav.aliases.quests = nil
 
 View.view = List.Create({
     id = 'quests', frameName = 'TitanGatheredForeverQuestsWindow', title = 'Titan Gathered Forever Quests',
-    filters = { View.characterFilter, View.statusFilter }, modes = View.modes,
+    filters = { View.characterFilter, View.statusFilter, View.levelFilter }, modes = View.modes,
 })
 function View.Show() View.view.Show() end
 
