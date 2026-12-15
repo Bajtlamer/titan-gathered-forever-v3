@@ -151,7 +151,7 @@ local function values(mode,row)
     elseif mode=='yield'then
         if row.summary then return {row.gold and ns.Style.Text and ns.Style.Text(ns.Style.gold,row.text)or row.text,'','','','',''}end
         return {ns.Style.ItemLabel(row.itemID),row.quantity,string.format('%.1f%%',row.share),
-            row.unit and ns.Economy.Coin(row.unit)or'No price',row.value and ns.Economy.Coin(row.value)or'n/a',row.source or''}
+            row.unit and ns.Economy.Coin(row.unit)or'n/a',row.value and ns.Economy.Coin(row.value)or'n/a',row.source or''}
     elseif mode=='actions'then
         local began=ns.Style.Date(date and date('%Y-%m-%d %H:%M',row.began)or tostring(row.began))
         return {labels[row.kind],row.attempts,row.completed,row.failed,row.interrupted,row.stopped,row.unresolved,began}

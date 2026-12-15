@@ -355,7 +355,7 @@ local function render(panel)
                 cell[1]:SetText(Style.ItemLabel(row.itemID))
                 cell[2]:SetText(Style.Value(row.quantity))
                 cell[3]:SetText(Style.Value(string.format('%.1f%%', row.share)))
-                cell[4]:SetText(row.unit and ns.Economy.Coin(row.unit) or Style.Label('No price'))
+                cell[4]:SetText(row.unit and ns.Economy.Coin(row.unit) or Style.Label('n/a'))
                 cell[5]:SetText(row.value and ns.Economy.Coin(row.value) or Style.Label('n/a'))
                 cell[6]:SetText(Style.Value(row.source or ''))
             end

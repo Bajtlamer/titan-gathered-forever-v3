@@ -36,6 +36,9 @@ local cases = {
         "row.bank:SetText(data.bank and tostring(data.bank) or ns.Style.Text(ns.Style.gray, 'n/a'))" },
     { 'TitanGatheredForever/KillsView.lua', "Style.Label('not known, named by the experience message')",
         "Style.Label('n/a, named by the experience message')" },
+    { 'TitanGatheredForever/Reports.lua', "row.unit and ns.Economy.Coin(row.unit)or'No price'",
+        "row.unit and ns.Economy.Coin(row.unit)or'n/a'" },
+    { 'TitanGatheredForever/ProfessionStats.lua', "or Style.Label('No price'))", "or Style.Label('n/a'))" },
 }
 
 local failed = 0
