@@ -174,6 +174,42 @@ test('a profession the character has unlearned does not count, though its recipe
     eq(#ns.Profit.Rows('C1', { mine = true }), 2); eq(reads, 1)       -- the professions are read once per list
 end)
 
+test('gathered materials: every gathered item that no recipe makes, with its prices, skill and value per gather', function()
+    local ns = fresh()
+    ns.Catalog.RegisterModule({ id = 'Herbs', label = 'Herbalism', items = {
+        [765] = { professions = {}, recipes = {}, uses = {} }, [2447] = { professions = {}, recipes = {}, uses = {} } }, recipes = {} })
+    ns.Catalog.RegisterModule({ id = 'Mining', label = 'Mining', items = {
+        [2770] = { professions = {}, recipes = {}, uses = {} }, [2840] = { professions = {}, recipes = {}, uses = {} } },
+        recipes = {}, book = { [2657] = { 2840, { { 2770, 1 } } } } })          -- the bar is smelted: a recipe makes it
+    ns.AuctionScan.Price = function(id)
+        local prices = { [765] = { 100, 5 }, [2447] = { 40, 1 }, [2770] = { 200, 10 } }
+        local p = prices[id]
+        return p and { min = p[1], n = p[2] } or nil
+    end
+    ns.GatherSeed = { items = { [765] = { { 1, 'Silverleaf', 'Herbs' } }, [2770] = { { 1, 'Copper Vein', 'Mining' } } } }
+    ns.history = { Rates = function() return { { itemID = 765, kind = 'Herbs', quantity = 6, trials = 2 },
+        { itemID = 2770, kind = 'Mining', quantity = 8, trials = 4 } } end }
+    ns.inventory = { Get = function(_, id) return { bags = id == 765 and 4 or 0 } end }
+    local kinds = ns.Profit.GatherKinds(); eq(#kinds, 2); eq(kinds[1], 'Herbs'); eq(kinds[2], 'Mining')
+    local rows, info = ns.Profit.GatherRows('C1', { minAuctions = 3 })
+    eq(#rows, 2); eq(info.thinHidden, 1)                                   -- 2447 rests on one auction
+    eq(rows[1].itemID, 2770); eq(rows[1].kind, 'Mining'); eq(rows[1].skill, 1)
+    eq(rows[1].sale.unit, 190); eq(rows[1].perGather, 380); eq(rows[1].held, 0)
+    eq(rows[2].itemID, 765); eq(rows[2].perGather, 285); eq(rows[2].held, 4)
+    rows = ns.Profit.GatherRows('C1', { minAuctions = 0 })
+    eq(#rows, 3); eq(rows[3].itemID, 2447); eq(rows[3].skill, nil); eq(rows[3].perGather, nil)
+    for _, row in ipairs(rows) do assert(row.itemID ~= 2840, 'a smelted bar is a recipe, not a gathered material') end
+    ns.NpcSources.Mine = function() return { Herbs = true } end
+    rows = ns.Profit.GatherRows('C1', { kind = 'mine', minAuctions = 0 })
+    eq(#rows, 2); eq(rows[1].kind, 'Herbs'); eq(rows[2].kind, 'Herbs')
+    ns.NpcSources.Mine = function() return {} end
+    eq(#ns.Profit.GatherRows('C1', { kind = 'mine' }), 0)                 -- no gathering profession: nothing
+    rows = ns.Profit.GatherRows('C1', { search = 'mining', minAuctions = 0 })
+    eq(#rows, 1); eq(rows[1].itemID, 2770)
+    rows = ns.Profit.GatherRows('C1', { kind = 'Herbs', minAuctions = 0 })
+    eq(#rows, 2)
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

@@ -129,6 +129,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 - The **Crafting profit** tab compares the cost of materials with the product's value: the vendor price or the auction price after the 5 % fee. It lists the best profit first.
 - Thin markets (fewer than three auctions) are hidden by default. An unknown price makes the profit unknown, never a guess.
+- **Gathered materials** (the scope choice of Crafting profit): every herb, ore, hide and fish with its auction price after the fee, vendor price, where it sells better, the skill its node needs and the average value of one gather from your observations, best first.
 
 ### Gathering and maps
 

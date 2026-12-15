@@ -2,6 +2,18 @@
 
 Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.148
+
+Owner request: Crafting profit should also tell which herbs, ores, hides and fish pay best (design in plans/plan-gathering-profit.md). It also fixes one bug, described under Fixed below: "No price" was still shown where a price is not known.
+
+### Added
+
+- **Gathered materials in Crafting profit.** The scope choice offers My recipes, All recipes and Gathered materials. Gathered materials lists every herb, ore, stone, hide and fish of the installed gathering modules that no recipe makes (a smelted bar stays a recipe): its profession, the lowest Herbalism or Mining skill of a node that gives it, the auction price after the fee, the number of auctions, what a vendor pays, where it sells better, the value of one gather (what a node, corpse or catch gave on average in your observations, at the best price) and the count in your bags. Best price first; every column sorts. My professions is the default (only your gathering professions; none gives an empty list with a note), the thin-market rule and the search work as for recipes.
+
+### Fixed
+
+- **"No price" instead of n/a.** Lifetime materials and Profession statistics read "n/a" for a price that is not known.
+
 ## Source 0.6.147
 
 Owner's live check of 0.6.146 on a character with no profession. It fixes one bug, described under Fixed below: My professions still listed every recipe and trainer, and Crafting profit read every recipe (a lag) on opening. It also opens Crafting profit on My recipes.

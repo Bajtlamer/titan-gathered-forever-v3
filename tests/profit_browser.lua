@@ -256,6 +256,38 @@ test('the vendor-ready list shows every market, so it matches the count of the b
     eq(B.minAuctions, 0)
 end)
 
+test('the scope choice switches to gathered materials with their own columns and filters', function()
+    local ns = newNs()
+    installFrames()
+    ns.Catalog.RegisterModule({ id = 'Herbs', label = 'Herbalism', items = { [765] = { professions = {}, recipes = {}, uses = {} } }, recipes = {} })
+    ns.GatherSeed = { items = { [765] = { { 1, 'Silverleaf', 'Herbs' } } } }
+    ns.history = { Rates = function() return { { itemID = 765, kind = 'Herbs', quantity = 6, trials = 2 } } end }
+    ns.AuctionScan.Price = function(id) if id == 765 then return { min = 100, n = 5 } end end
+    ns.NpcSources.Mine = function() return { Herbs = true } end
+    local B = ns.ProfitBrowser
+    local labels = {}
+    for _, option in ipairs(B.Scopes()) do labels[#labels + 1] = option.label end
+    eq(table.concat(labels, ','), 'My recipes,All recipes,Gathered materials')
+    B.Show()
+    B.SetScope('gather')
+    eq(B.view, 'gathering'); eq(B.total, 1); eq(B.rows[1].itemID, 765)
+    eq(table.concat(B.HeaderLabels(), ','), 'Material,Profession,Skill,Auction after fee,Auctions,Vendor pays,Sells better to,Per gather,In bags')
+    local kinds = {}
+    for _, option in ipairs(B.KindOptions()) do kinds[#kinds + 1] = option.label end
+    eq(table.concat(kinds, ','), 'All professions,My professions,Herbalism')
+    local cells = B.Cells(B.rows[1])
+    eq(strip(cells[2]), 'Herbalism'); eq(strip(cells[3]), '1'); eq(strip(cells[4]), '95c'); eq(strip(cells[5]), '5')
+    eq(strip(cells[6]), 'n/a'); eq(strip(cells[7]), 'Auction'); eq(strip(cells[8]), '285c'); eq(strip(cells[9]), 'n/a')
+    eq(B.SortValue(B.rows[1], 8), 285); eq(B.SortValue(B.rows[1], 3), 1)
+    ns.NpcSources.Mine = function() return {} end
+    B.Refresh(); eq(B.total, 0)                                          -- no gathering profession: My professions is empty
+    B.kind = 'Herbs'
+    B.SetScope(true)
+    eq(B.view, 'crafting'); eq(B.mine, true); eq(B.HeaderLabels()[1], 'Recipe')
+    eq(B.kind, 'mine')                                                   -- Herbalism has no recipes: back to My professions
+    B.SetScope('gather'); B.ShowVendorReady('Alchemy'); eq(B.view, 'crafting')
+end)
+
 for _, entry in ipairs(tests) do
     local ok, err = pcall(entry[2])
     if not ok then io.stderr:write('FAIL ' .. entry[1] .. ': ' .. tostring(err) .. '\n'); os.exit(1) end

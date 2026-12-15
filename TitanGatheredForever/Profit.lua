@@ -132,3 +132,99 @@ function Profit.Rows(character, options)
     table.sort(unread)
     return rows, { unread = unread, looked = looked, thinHidden = thinHidden }
 end
+
+-- Gathered materials ---------------------------------------------------------------------------------------------------
+-- What the gathering professions bring: every item of the installed Herbalism, Mining, Skinning and Fishing modules
+-- that no recipe makes (a smelted bar is a recipe), with what it sells for, the skill its node needs and what one
+-- gather of it is worth on average.
+Profit.GATHER_KINDS = { 'Herbs', 'Mining', 'Skinning', 'Fishing' }
+
+-- The gathering professions whose module is installed, in GATHER_KINDS order.
+function Profit.GatherKinds()
+    local result = {}
+    for _, kind in ipairs(Profit.GATHER_KINDS) do
+        if ns.Catalog and ns.Catalog.modules[kind] then result[#result + 1] = kind end
+    end
+    return result
+end
+
+-- The lowest Herbalism or Mining skill of a node that gives the item (Classic gathering seed), else nil.
+local function gatherSkill(itemID)
+    local nodes = ns.GatherSeed and ns.GatherSeed.items and ns.GatherSeed.items[itemID]
+    local low
+    for _, node in ipairs(nodes or {}) do
+        if type(node[1]) == 'number' and (not low or node[1] < low) then low = node[1] end
+    end
+    return low
+end
+
+-- The average quantity one gather of the item's sources gave, over the observations of every character: itemID ->
+-- quantity per gather. Only the gathering kinds count.
+local function perGather()
+    local sums = {}
+    local ok, rates = pcall(function() return ns.history and ns.history:Rates(nil) or {} end)
+    for _, rate in ipairs(ok and rates or {}) do
+        if rate.itemID and (rate.trials or 0) > 0 then
+            local sum = sums[rate.itemID] or { quantity = 0, trials = 0 }
+            sums[rate.itemID] = sum
+            sum.quantity, sum.trials = sum.quantity + (rate.quantity or 0), sum.trials + rate.trials
+        end
+    end
+    local result = {}
+    for itemID, sum in pairs(sums) do if sum.trials > 0 then result[itemID] = sum.quantity / sum.trials end end
+    return result
+end
+
+-- Rows for the Gathered materials view. options: kind (nil, 'mine' or one gathering profession), search (name or
+-- profession), minAuctions (hide a price resting on fewer auctions). A row is { itemID, name, kind, label, skill,
+-- sale (Economy.Sale), perGather (value of one gather, nil without samples or price), held (in the bags) }. Sorted by
+-- the best unit price, highest first, unknown prices last. Returns the rows and { thinHidden }.
+function Profit.GatherRows(character, options)
+    options = options or {}
+    local rows, thinHidden = {}, 0
+    if not ns.Catalog then return rows, { thinHidden = 0 } end
+    local needle = options.search and options.search ~= '' and options.search:lower() or nil
+    local N = ns.NpcSources
+    local mine = options.kind == 'mine' and (N and N.Mine and N.Mine() or {}) or nil
+    local yields = perGather()
+    local seen = {}
+    for _, kind in ipairs(Profit.GatherKinds()) do
+        local wanted = not options.kind or (mine and mine[kind] == true) or options.kind == kind
+        local module = ns.Catalog.modules[kind]
+        if wanted then
+            for itemID in pairs(module.items or {}) do
+                if not seen[itemID] and not ns.Catalog.IsProduct(itemID) then
+                    seen[itemID] = true
+                    local name = ns.ItemName and ns.ItemName(itemID)
+                    if type(name) ~= 'string' then
+                        local info = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(itemID)
+                        name = type(info) == 'string' and ns.IsPublic(info) and info or ('Item ' .. itemID)
+                    end
+                    local label = module.label or kind
+                    if not needle or name:lower():find(needle, 1, true) or label:lower():find(needle, 1, true) then
+                        local sale = ns.Economy.Sale(itemID)
+                        local thin = sale and sale.source == 'auction' and options.minAuctions and options.minAuctions > 1
+                            and (sale.auction.n or 0) < options.minAuctions
+                        if thin then thinHidden = thinHidden + 1
+                        else
+                            local count = ns.inventory and ns.inventory.Get and ns.inventory:Get(itemID)
+                            rows[#rows + 1] = { itemID = itemID, name = name, kind = kind, label = label,
+                                skill = gatherSkill(itemID), sale = sale,
+                                perGather = sale and yields[itemID] and math.floor(yields[itemID] * sale.unit + 0.5) or nil,
+                                held = type(count) == 'table' and type(count.bags) == 'number' and count.bags or nil,
+                                gather = true }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(rows, function(a, b)
+        local ua, ub = a.sale and a.sale.unit, b.sale and b.sale.unit
+        if (ua ~= nil) ~= (ub ~= nil) then return ua ~= nil end
+        if ua ~= ub then return ua > ub end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.itemID < b.itemID
+    end)
+    return rows, { thinHidden = thinHidden }
+end

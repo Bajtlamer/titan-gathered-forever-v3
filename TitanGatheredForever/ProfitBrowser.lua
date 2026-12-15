@@ -11,7 +11,41 @@ local columns = { { 'Recipe', 0, 190 }, { 'Profession', 250, 95 }, { 'Materials'
     { 'Auctions', 535, 60 }, { 'Vendor pays', 600, 85 }, { 'Sells better to', 690, 75 }, { 'Profit per craft', 770, 140 },
     { 'Craft', 195, 50 } }
 local ROW_WIDTH = 910
-local scopes = { { value = true, label = 'My recipes' }, { value = false, label = 'All recipes' } }
+local scopes = { { value = true, label = 'My recipes' }, { value = false, label = 'All recipes' },
+    { value = 'gather', label = 'Gathered materials' } }
+-- The column labels of the Gathered materials view, in the column order of the recipe view (view: 'crafting' or
+-- 'gathering').
+local GATHER_LABELS = { 'Material', 'Profession', 'Skill', 'Auction after fee', 'Auctions', 'Vendor pays',
+    'Sells better to', 'Per gather', 'In bags' }
+Browser.view = 'crafting'
+local NOTES = {
+    crafting = 'What each recipe earns: the product sells to the vendor or on the auction house (lowest buyout after the fee), minus the materials at the cheapest known price. The profit is green for a gain, red for a loss, gray when a price is missing; an orange number of auctions is a thin market. Craft: how many the bags allow now and, in gold, after buying the goods a vendor sells. A green row can be crafted now, a gold row after a vendor trip. Click a recipe for its reagents.',
+    gathering = 'What gathered herbs, ores, hides and fish sell for: the auction house (lowest buyout after the fee) against what a vendor pays, best first. Skill: the lowest Herbalism or Mining skill of a node that gives it. Per gather: what one node, corpse or catch gave on average in your observations, at the best price. An orange number of auctions is a thin market.',
+}
+
+function Browser.Scopes() return scopes end
+
+-- The labels of the column headers of the view shown.
+function Browser.HeaderLabels()
+    if Browser.view == 'gathering' then return GATHER_LABELS end
+    local labels = {}
+    for index, column in ipairs(columns) do labels[index] = column[1] end
+    return labels
+end
+
+-- The profession choices of the view shown: the gathering professions for gathered materials.
+function Browser.KindOptions()
+    local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
+    if Browser.view == 'gathering' then
+        for _, kind in ipairs(ns.Profit.GatherKinds()) do
+            local module = ns.Catalog.modules[kind]
+            list[#list + 1] = { value = kind, label = module and module.label or kind }
+        end
+    else
+        for _, kind in ipairs(ns.Profit.Kinds()) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
+    end
+    return list
+end
 -- A price that rests on fewer auctions than this is a thin market.
 Browser.THIN = 3
 local markets = { { value = 3, label = '3+ auctions' }, { value = 0, label = 'All markets' } }
@@ -20,7 +54,27 @@ local crafts = { { value = 'all', label = 'All recipes' }, { value = 'craftable'
 
 local function coin(copper) return ns.Economy.Coin(copper) end
 
+-- The cells of a gathered material: name, profession, skill, auction after the fee, auctions, vendor, best sale, the
+-- value of one gather and the count in the bags.
+function Browser.GatherCells(row)
+    local Style = ns.Style
+    local unknown = Style.Text(Style.gray, 'n/a')
+    local sale, auction = row.sale, row.sale and row.sale.auction
+    local count = unknown
+    if auction then
+        local n = auction.n or 0
+        local label = n >= 999 and '999+' or tostring(n)
+        count = n < Browser.THIN and Style.Text(Style.orange, label) or label
+    end
+    return { Style.ItemIcon(row.itemID) .. row.name, Style.ProfessionIcon(row.kind) .. row.label,
+        row.skill and tostring(row.skill) or unknown, auction and coin(auction.net) or unknown, count,
+        sale and sale.vendor and coin(sale.vendor) or unknown,
+        sale and (sale.source == 'auction' and 'Auction' or 'Vendor') or unknown,
+        row.perGather and coin(row.perGather) or unknown, row.held and tostring(row.held) or unknown }
+end
+
 function Browser.Cells(row)
+    if row.gather then return Browser.GatherCells(row) end
     local Style = ns.Style
     local product = row.product
     local paint = row.profit == nil and Style.gray or (row.profit >= 0 and Style.green or Style.red)
@@ -85,6 +139,18 @@ end
 -- Sorting by a header. The value of a row in a column: lower-case text, a number, or nil when the price is unknown (last).
 local KINDS = { 'text', 'text', 'number', 'number', 'number', 'number', 'text', 'number', 'number' }
 function Browser.SortValue(row, column)
+    if row.gather then
+        local sale = row.sale
+        if column == 1 then return string.lower(tostring(row.name)) end
+        if column == 2 then return string.lower(tostring(row.label)) end
+        if column == 3 then return row.skill end
+        if column == 4 then return sale and sale.auction and sale.auction.net or nil end
+        if column == 5 then return sale and sale.auction and (sale.auction.n or 0) or nil end
+        if column == 6 then return sale and sale.vendor or nil end
+        if column == 7 then return sale and sale.source or nil end
+        if column == 9 then return row.held end
+        return row.perGather
+    end
     local product = row.product
     if column == 1 then return string.lower(tostring(row.name)) end
     if column == 2 then return string.lower(tostring(ns.NpcSources.Label(row.kind))) end
@@ -99,7 +165,7 @@ end
 function Browser.Tie(a, b)
     local nameA, nameB = string.lower(tostring(a.name)), string.lower(tostring(b.name))
     if nameA ~= nameB then return nameA < nameB end
-    return tostring(a.recipeID) < tostring(b.recipeID)
+    return tostring(a.recipeID or a.itemID) < tostring(b.recipeID or b.itemID)
 end
 
 function Browser.Clamp(offset, total)
@@ -108,7 +174,7 @@ function Browser.Clamp(offset, total)
 end
 
 function Browser.RangeText(offset, total)
-    if total == 0 then return 'No recipes' end
+    if total == 0 then return Browser.view == 'gathering' and 'No materials' or 'No recipes' end
     return ns.Style.Range(offset + 1, math.min(total, offset + ROWS), total)
 end
 
@@ -131,6 +197,7 @@ end
 -- Opens the list on the recipes of one profession that the character can craft after a vendor trip.
 function Browser.ShowVendorReady(kind)
     -- every market: the count of the Vendor-ready button does not know about thin markets
+    Browser.view = 'crafting'
     Browser.mine, Browser.kind, Browser.craft, Browser.offset, Browser.minAuctions = true, kind, 'vendor', 0, 0
     Browser.searchText = nil
     if Browser.window and Browser.window.search then Browser.window.search:SetText('') end
@@ -182,19 +249,63 @@ local function footer(info, rows, scanned)
     return table.concat(notes, ' ')
 end
 
+-- The scope choice: true (My recipes), false (All recipes) or 'gather' (Gathered materials, its own view).
+function Browser.SetScope(value)
+    if value == 'gather' then Browser.view = 'gathering'
+    else Browser.view, Browser.mine = 'crafting', value end
+    -- a profession the other view does not have (Herbalism has no recipes) goes back to My professions
+    if Browser.kind and Browser.kind ~= 'mine' then
+        local found = false
+        for _, option in ipairs(Browser.KindOptions()) do if option.value == Browser.kind then found = true end end
+        if not found then Browser.kind = 'mine' end
+    end
+    Browser.offset = 0
+    Browser.Refresh()
+end
+
+-- The texts and filters that differ between the two views.
+local function applyView(w)
+    local gathering = Browser.view == 'gathering'
+    if w.note then w.note:SetText(NOTES[Browser.view]) end
+    for index, label in ipairs(Browser.HeaderLabels()) do if w.headCells and w.headCells[index] then w.headCells[index]:SetText(label) end end
+    if w.craftButton then if gathering then w.craftButton:Hide() else w.craftButton:Show() end end
+end
+
+local function gatherFooter(info, rows, scanned)
+    local notes = {}
+    local mineHint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
+    if mineHint then notes[#notes + 1] = mineHint end
+    if #ns.Profit.GatherKinds() == 0 then notes[#notes + 1] = 'No gathering profession addon (Herbalism, Mining, Skinning, Fishing) is installed.' end
+    if not ns.AuctionScan then notes[#notes + 1] = 'Auction prices need the Auction house module: only what a vendor pays is used.'
+    elseif not scanned then notes[#notes + 1] = 'No auction prices yet: scan the auction house (button below its window).' end
+    if (info.thinHidden or 0) > 0 then
+        notes[#notes + 1] = ns.Style.Value(info.thinHidden) .. ' materials are hidden because their price rests on fewer than '
+            .. ns.Style.Value(Browser.THIN) .. ' auctions; choose All markets to see them.'
+    end
+    return table.concat(notes, ' ')
+end
+
 -- Works out the rows again (filters, prices, learned recipes) and draws them.
 function Browser.Refresh()
     local w = Browser.window
     if not w or not w:IsShown() then return end
     if Browser.mine == nil then Browser.mine = true end          -- My recipes by default, read or not
     if Browser.minAuctions == nil then Browser.minAuctions = Browser.THIN end
-    Browser.rows, Browser.info = ns.Profit.Rows(ns.characterID, { mine = Browser.mine, kind = Browser.kind,
-        search = Browser.searchText, minAuctions = Browser.minAuctions, craft = Browser.craft })
+    local scanned = ns.db and ns.db.auction ~= nil
+    if Browser.view == 'gathering' then
+        Browser.rows, Browser.info = ns.Profit.GatherRows(ns.characterID, { kind = Browser.kind,
+            search = Browser.searchText, minAuctions = Browser.minAuctions })
+    else
+        Browser.rows, Browser.info = ns.Profit.Rows(ns.characterID, { mine = Browser.mine, kind = Browser.kind,
+            search = Browser.searchText, minAuctions = Browser.minAuctions, craft = Browser.craft })
+    end
     if Browser.sorter then Browser.sorter.Apply(Browser.rows, Browser.SortValue, Browser.Tie) end
     Browser.total = #Browser.rows
     Browser.offset = Browser.Clamp(Browser.offset, Browser.total)
+    applyView(w)
     w.filter.Sync(); w.kindButton.Sync(); w.marketButton.Sync(); w.craftButton.Sync()
-    w.footer:SetText(footer(Browser.info, Browser.rows, ns.db and ns.db.auction ~= nil))
+    w.footer:SetText(Browser.view == 'gathering' and gatherFooter(Browser.info, Browser.rows, scanned)
+        or footer(Browser.info, Browser.rows, scanned))
     Browser.Draw()
 end
 
@@ -233,17 +344,13 @@ function Browser.Show()
         ns.Nav.Frame(w, 'profit')
         w:SetScript('OnHide', function() GameTooltip:Hide() end)
         w.TitleText:SetText('Titan Gathered Forever Crafting profit')
-        local note = text(w, 'GameFontNormalSmall', 15, -33, 930)
-        note:SetText('What each recipe earns: the product sells to the vendor or on the auction house (lowest buyout after the fee), minus the materials at the cheapest known price. The profit is green for a gain, red for a loss, gray when a price is missing; an orange number of auctions is a thin market. Craft: how many the bags allow now and, in gold, after buying the goods a vendor sells. A green row can be crafted now, a gold row after a vendor trip. Click a recipe for its reagents.')
+        w.note = text(w, 'GameFontNormalSmall', 15, -33, 930)
+        w.note:SetText(NOTES[Browser.view])
         w.filter = ns.Nav.Dropdown(w, 15, -65, 150, function() return scopes end,
-            function() return Browser.mine == true end, function(value)
-                Browser.mine, Browser.offset = value, 0; Browser.Refresh()
-            end)
-        w.kindButton = ns.Nav.Dropdown(w, 175, -65, 150, function()
-            local list = { { value = false, label = 'All professions' }, { value = 'mine', label = 'My professions' } }
-            for _, kind in ipairs(ns.Profit.Kinds()) do list[#list + 1] = { value = kind, label = ns.NpcSources.Label(kind) } end
-            return list
-        end, function() return Browser.kind or false end, function(value)
+            function() if Browser.view == 'gathering' then return 'gather' end return Browser.mine == true end,
+            function(value) Browser.SetScope(value) end)
+        w.kindButton = ns.Nav.Dropdown(w, 175, -65, 150, function() return Browser.KindOptions() end,
+            function() return Browser.kind or false end, function(value)
             Browser.kind, Browser.offset = value or nil, 0; Browser.Refresh()
         end)
         w.marketButton = ns.Nav.Dropdown(w, 330, -65, 115, function() return markets end,
@@ -276,6 +383,7 @@ function Browser.Show()
             headCells[index] = text(header, 'GameFontNormalSmall', column[2], 0, column[3])
             headCells[index]:SetText(column[1])
         end
+        w.headCells = headCells
         if ns.ColumnSort then
             Browser.sorter = ns.ColumnSort.Attach({ parent = header, cells = headCells, kinds = KINDS, key = 'profit',
                 onChange = function() Browser.offset = 0; Browser.Refresh() end })
@@ -296,11 +404,11 @@ function Browser.Show()
                 cell:SetPoint('LEFT', line, 'LEFT', column[2], 0)
                 line.cells[i] = cell
             end
-            line:SetScript('OnClick', function(self) if self.row then ns.CraftingView.Show(self.row.recipeID, 1) end end)
+            line:SetScript('OnClick', function(self) if self.row and self.row.recipeID then ns.CraftingView.Show(self.row.recipeID, 1) end end)
             line:SetScript('OnEnter', function(self)
                 if not self.row then return end
                 GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
-                GameTooltip:SetItemByID(self.row.productID)
+                GameTooltip:SetItemByID(self.row.productID or self.row.itemID)
                 if self.row.after and ns.VendorReady then ns.VendorReady.TooltipSection(GameTooltip, self.row.vendor) end
                 GameTooltip:Show()
             end)
