@@ -95,7 +95,7 @@ test('a few auctions behind a price are marked, and thin markets are hidden unle
     local other
     for _, row in ipairs(rows) do if row.recipeID == 102 then other = row end end
     eq(B.Cells(other)[5], '999+')                                    -- capped number of auctions
-    B.mine = false
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     eq(B.minAuctions, 3); eq(B.total, 2)                              -- the one-auction product is hidden by default
     eq(B.info.thinHidden, 1)
@@ -113,7 +113,9 @@ test('the window lists recipes, filters, searches and scrolls', function()
     local B = ns.ProfitBrowser
     eq(B.kind, 'mine')                                               -- opens on My professions
     B.Show()
-    eq(B.mine, false)                                                -- nothing was read for the character: all recipes
+    eq(B.mine, true)                                                 -- opens on My recipes, read or not
+    eq(B.total, 0)                                                   -- no recipe read, no profession: nothing
+    B.mine, B.kind = false, nil; B.Refresh()                         -- All recipes, All professions
     eq(B.total, 3); eq(rawget(ns, 'x'), nil)
     eq(B.window.lines[1].row.recipeID, 101); eq(rawget(B.window.lines[4], 'row'), nil)
     B.kind = 'FirstAid'; B.Refresh(); eq(B.total, 1)
@@ -130,6 +132,7 @@ test('a click on a header sorts the recipes by that column, nothing known goes l
     local ns = newNs()
     installFrames()
     local B = ns.ProfitBrowser
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     assert(B.sorter, 'the header is sortable')
     local function column(read) local out = {} for i = 1, B.total do out[i] = read(B.window.lines[i].row) end return out end
@@ -165,6 +168,7 @@ test('the footer asks for a scan when there are no prices and says which profess
     local B = ns.ProfitBrowser
     local text
     local original = B.window
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     local footer = B.window.footer
     function footer:SetText(value) text = value end
@@ -203,6 +207,7 @@ test('a click opens the reagents of the recipe and hovering shows the product', 
     local shown = {}
     ns.CraftingView = { Show = function(id, operations) shown[#shown + 1] = { id, operations } end }
     local B = ns.ProfitBrowser
+    B.mine, B.kind = false, nil                                       -- All recipes, All professions
     B.Show()
     local line = B.window.lines[2]                                   -- Potion B
     scriptsOf(line).OnClick(line); eq(shown[1][1], 102); eq(shown[1][2], 1)

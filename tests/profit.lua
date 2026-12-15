@@ -53,7 +53,7 @@ test('a profession filter and a search limit the rows', function()
     local ns = fresh()
     eq(#ns.Profit.Rows('C1', { kind = 'Alchemy' }), 2)
     eq(#ns.Profit.Rows('C1', { kind = 'FirstAid' }), 1)               -- the book says First Aid, the kind is FirstAid
-    eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 3)                   -- My professions without a report: all
+    eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 0)                   -- My professions with none listed: nothing
     ns.NpcSources.Mine = function() return { FirstAid = true } end
     eq(#ns.Profit.Rows('C1', { kind = 'mine' }), 1)
     ns.NpcSources.Mine = function() return {} end

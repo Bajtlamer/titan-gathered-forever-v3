@@ -83,11 +83,11 @@ function Profit.Rows(character, options)
     -- How many crafts the bags allow now and after a vendor trip, for the learned recipes (VendorReady).
     local craft = ns.VendorReady and ns.VendorReady.Index(character) or {}
     local skills = options.mine and Profit.Skills(character) or nil
-    -- My professions (options.kind 'mine'): the learned ones of the character playing; all while not reported yet
+    -- My professions (options.kind 'mine'): only the learned ones of the character playing
     local N = ns.NpcSources
-    local mine = options.kind == 'mine' and N and N.Mine and (N.Mine() or false) or nil
+    local mine = options.kind == 'mine' and (N and N.Mine and N.Mine() or {}) or nil
     local function wanted(kind)
-        if options.kind == 'mine' then return not mine or mine[kind] == true end
+        if options.kind == 'mine' then return mine[kind] == true end
         return not options.kind or options.kind == kind
     end
     -- recipe: { product, kind, { { item, quantity }, ... }, label }; the kind is the module id of the profession.

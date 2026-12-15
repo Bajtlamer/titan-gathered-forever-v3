@@ -34,27 +34,12 @@ local function fresh(settings, characterID)
     return ns, saved
 end
 
-test('readable when the client answers for a skill line', function()
-    local ns = fresh()
-    eq(ns.Professions.Readable(), true)
+test('a character with no profession: only what the game lists counts, nothing is shown', function()
+    local S = fresh().ProfessionSwitches
     learned = {}
-    eq(ns.Professions.Readable(), true)
-    readable = false
-    eq(ns.Professions.Readable(), false)
-end)
-
-test('a character with no profession: the client answers nothing for profession lines, the skill list is loaded', function()
-    local ns = fresh()
-    learned = {}
-    C_SkillInfo = { GetSkillLineInfoByID = function() return nil end }      -- what 1.60.1 does for unlearned lines
-    GetNumSkillLines = function() return 6 end                             -- languages, weapons, defense
-    ns.ProfessionSwitches.Invalidate()
-    eq(ns.Professions.Readable(), true)
-    eq(ns.ProfessionSwitches.On('module', 'Alchemy'), false)
-    GetNumSkillLines = function() return 0 end                             -- nothing loaded yet
-    ns.ProfessionSwitches.Invalidate()
-    eq(ns.Professions.Readable(), false)
-    GetNumSkillLines = nil
+    C_SkillInfo = { GetSkillLineInfoByID = function() calls = calls + 1; return nil end }   -- 1.60.1 for unlearned lines
+    S.Invalidate()
+    eq(S.On('module', 'Alchemy'), false); eq(S.On('pins', 'Tailoring'), false); eq(S.On('spots', 'Mining'), false)
     skillStub()
 end)
 
@@ -64,14 +49,6 @@ test('learned professions are on, others off', function()
     eq(S.On('spots', 'Herbs'), true)
     eq(S.On('module', 'Tailoring'), false)
     eq(S.On('pins', 'Alchemy'), false)
-end)
-
-test('unreadable skills keep everything on', function()
-    local S = fresh().ProfessionSwitches
-    readable = false
-    S.Invalidate()
-    eq(S.On('module', 'Tailoring'), true)
-    eq(S.On('sparkle', 'Skinning'), true)
 end)
 
 test('hand choice wins', function()
@@ -121,25 +98,24 @@ test('the learned set is read once until the skills change', function()
     eq(S.On('pins', 'Alchemy'), true)
 end)
 
-test('unreadable skills are asked again at most once a second', function()
+test('an empty answer is asked again after a second (skills not loaded yet at login)', function()
     local S = fresh().ProfessionSwitches
     readable, clock = false, 100
     S.Invalidate()
     calls = 0
-    for _ = 1, 200 do eq(S.On('module', 'Tailoring'), true) end
+    for _ = 1, 200 do eq(S.On('module', 'Mining'), false) end
     assert(calls <= 12, 'C_SkillInfo read ' .. calls .. ' times')
     readable = true
-    eq(S.On('module', 'Tailoring'), true)                     -- still within the second
+    eq(S.On('module', 'Mining'), false)                       -- still within the second
     clock = 101.5
-    eq(S.On('module', 'Tailoring'), false)                    -- read again: not learned
+    eq(S.On('module', 'Mining'), true)                        -- asked again: Mining is learned
 end)
 
-test('secret skill values count as not readable', function()
+test('secret skill values count as not learned', function()
     local ns = fresh()
     ns.IsPublic = function() return false end
     ns.ProfessionSwitches.Invalidate()
-    eq(ns.Professions.Readable(), false)
-    eq(ns.ProfessionSwitches.On('module', 'Mining'), true)
+    eq(ns.ProfessionSwitches.On('module', 'Mining'), false)
 end)
 
 test('per character', function()

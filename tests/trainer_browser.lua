@@ -87,10 +87,8 @@ test('my professions lists the trainers of the professions the character has now
     local ns = newNs()
     ns.Professions = { Rows = function() return { { kind = 'Mining', rank = 10, maxRank = 75 } } end }
     eq(#ns.NpcSources.Trainers('all', 'mine'), 1); eq(ns.NpcSources.Trainers('all', 'mine')[1].kind, 'Mining')
-    ns.Professions = { Rows = function() return {} end, Readable = function() return false end }
-    eq(#ns.NpcSources.Trainers('all', 'mine'), 3)                                  -- professions not reported yet
-    ns.Professions = { Rows = function() return {} end, Readable = function() return true end }
-    eq(#ns.NpcSources.Trainers('all', 'mine'), 0)                                  -- no profession: no trainer (0.6.145)
+    ns.Professions = { Rows = function() return {} end }
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 0)                                  -- no profession: no trainer
 end)
 
 test('each trainer row says the highest rank it teaches and whether it is the character next rank', function()
@@ -165,6 +163,7 @@ test('the list shows status, search and the profession filter', function()
     assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.TrainerBrowser
+    B.kind = nil                                                     -- All professions
     B.Show()
     eq(B.total, 3)
     local cells = B.Cells(ns.NpcSources.Trainers('unvisited')[2])
@@ -184,6 +183,7 @@ test('a click on a header sorts the trainers, a second click reverses it, and th
     assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.TrainerBrowser
+    B.kind = nil                                                     -- All professions
     B.Show()
     assert(B.sorter, 'the header is sortable')
     local function names() local out = {} for i = 1, B.total do out[i] = B.window.lines[i].row.name end return table.concat(out, ',') end
@@ -210,6 +210,7 @@ test('clicking a row opens the map at the trainer and marks it', function()
     assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/TrainerBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.TrainerBrowser
+    B.kind = nil                                                     -- All professions
     B.Show()
     local line = B.window.lines[2]                        -- Alchemy Trainer (the first row is Another Alchemist)
     scriptsOf(line).OnClick(line)

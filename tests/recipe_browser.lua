@@ -153,6 +153,7 @@ test('clicking a row opens the map at the first source and marks every source', 
     assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local line = B.window.lines[1]                      -- Lesser Healing Potion: trainer 1 and vendor 2
     eq(line.row.name, 'Lesser Healing Potion')
@@ -202,6 +203,7 @@ test('browser cells, hover tooltip and profession filter', function()
     local cells = ns.RecipeBrowser.Cells(rows[1])
     eq(cells[1], 'Lesser Healing Potion'); eq(cells[2], 'Alchemy'); eq(cells[3], '50'); eq(cells[4], 'Trainer')
     eq(cells[5], '<green>Alchemy Trainer</> (+1)'); eq(cells[6], '5|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t')
+    ns.RecipeBrowser.kind = nil                         -- All professions
     ns.RecipeBrowser.Show()
     ns.RecipeBrowser.Refresh()
     -- Hovering the NPC column of a row shows where the NPCs are; leaving hides the tooltip.
@@ -244,6 +246,7 @@ test('a click on a column header sorts the list, a second click reverses it, and
     assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local w = B.window
     eq(w.lines[1].row.name, 'Spell 01')                                    -- the order before any click is unchanged
@@ -271,6 +274,7 @@ test('a saved order is applied when the window opens and a row without a value i
     assert(loadfile('TitanGatheredForever/ColumnSort.lua'))('TitanGatheredForever', ns)
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     eq(B.window.lines[1].row.name, 'Lesser Healing Potion')                -- skill 50
     eq(B.window.lines[2].row.name, 'Elixir of Wisdom')                     -- no skill known: last, also when descending
@@ -286,6 +290,7 @@ test('the list scrolls with the mouse wheel and a scroll bar instead of paging',
     ns.Nav.Dropdown = function(parent, x, y, width, options, get, set) sets[#sets + 1] = { options = options, get = get, set = set }; return realDropdown(parent, x, y, width, options, get, set) end
     assert(loadfile('TitanGatheredForever/RecipeBrowser.lua'))('TitanGatheredForever', ns)
     local B = ns.RecipeBrowser
+    B.kind = nil                                        -- All professions
     B.Show()
     local w = B.window
     eq(B.total, 40); eq(B.offset, 0)

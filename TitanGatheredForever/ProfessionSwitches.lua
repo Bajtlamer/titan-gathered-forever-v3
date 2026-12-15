@@ -67,29 +67,26 @@ function Switches.Init(savedDB, characterID, settings)
     entry.carried = true
 end
 
--- The learned professions as a set, read once and kept until the skills change (Invalidate on SKILL_LINES_CHANGED):
--- the minimap asks for every node five times a second. While the client reports nothing yet (nil) it is asked again
--- at most once a second.
+-- The learned professions as a set: exactly what the game lists for the character (Professions.Rows). A character
+-- with no profession has an empty set, and nothing of a profession is shown. The set is kept until the skills change
+-- (Invalidate on SKILL_LINES_CHANGED), because the minimap asks for every node five times a second; an empty answer
+-- is asked again after a second, so skills that load after login are seen without that event.
 local cache
 local function now() return GetTime and GetTime() or 0 end
 function Switches.Invalidate() cache = nil end
 local function learnedSet()
-    if cache and (cache.set or now() - cache.at < 1) then return cache.set end
-    local set
+    if cache and (next(cache.set) ~= nil or now() - cache.at < 1) then return cache.set end
+    local set = {}
     local P = ns.Professions
-    if P and P.Readable and P.Readable() then
-        set = {}
-        for _, row in ipairs(P.Rows()) do set[row.kind] = true end
+    if P and P.Rows then
+        local ok, rows = pcall(P.Rows)
+        for _, row in ipairs(ok and type(rows) == 'table' and rows or {}) do set[row.kind] = true end
     end
     cache = { set = set, at = now() }
     return set
 end
 
-local function learned(kind)
-    local set = learnedSet()
-    if not set then return nil end
-    return set[kind] == true
-end
+local function learned(kind) return learnedSet()[kind] == true end
 
 -- Whether the aspect of a profession is shown for the character playing.
 function Switches.On(aspect, kind)
@@ -97,9 +94,7 @@ function Switches.On(aspect, kind)
     if not entry then return not oldOff(ns.settings, aspect, kind) end
     local hand = entry.professions[aspect] and entry.professions[aspect][kind]
     if type(hand) == 'boolean' then return hand end
-    local has = learned(kind)
-    if has == nil then return true end
-    return has
+    return learned(kind)
 end
 
 -- Sets a hand choice; nil returns the switch to following the learned professions.

@@ -2,6 +2,18 @@
 
 Updated 2026-12-14. Versions up to 0.6.144 are published (released 2026-12-14) in release-notes/ref-0.6.144.md, with module notes for Instances, Auction house and Equip Assistant (0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.147
+
+Owner's live check of 0.6.146 on a character with no profession. It fixes one bug, described under Fixed below: My professions still listed every recipe and trainer, and Crafting profit read every recipe (a lag) on opening. It also opens Crafting profit on My recipes.
+
+### Changed
+
+- **My recipes by default in Crafting profit.** It opens on My recipes whether or not a profession was read; a profession not read yet is named in the note.
+
+### Fixed
+
+- **My professions listed everything on a character with no profession.** 0.6.146 told such a character from one whose skills were not loaded yet through the skill list, which WoW Forever 1.60.1 does not have (GetNumSkillLines is missing, as the saved weapon probe shows). My professions and the profession switches now use exactly the professions the game lists for the character: with none, nothing of a profession is listed or shown, and the lists say "This character has no profession learned. Choose All professions." An empty answer is asked again after a second, so skills that load after login are seen. Crafting profit no longer prices recipes of professions the character does not have, which removes the lag on opening.
+
 ## Source 0.6.146
 
 Owner's live check of 0.6.145 on a character with no profession. It fixes two bugs, both described under Fixed below: My professions listed every recipe and trainer on a character with no profession, and several windows still showed "Unavailable" or "-" for a value that is not known.

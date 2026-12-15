@@ -34,18 +34,18 @@ local function fresh()
     return ns
 end
 
-test('My professions: none learned lists no trainer, skills not read yet list all', function()
+test('My professions: only the professions the game lists for the character, none means no row', function()
     local ns = fresh()
     ns.NpcSeed.npcs[3] = { n = 'Cook', m = 0, x = 12, y = 22, p = 'Cooking', t = { { 2538, 'Charred Wolf Meat', 10, 1, 0 } } }
-    local readable, learned = true, {}
-    ns.Professions = { Readable = function() return readable end, Rows = function() return learned end }
+    local learned = {}
+    ns.Professions = { Rows = function() return learned end }
     eq(#ns.NpcSources.Trainers('all', 'mine'), 0)               -- before: every trainer
     local mine = ns.NpcSources.Mine(); eq(next(mine), nil)
     learned = { { kind = 'Cooking', rank = 10 } }
     local rows = ns.NpcSources.Trainers('all', 'mine'); eq(#rows, 1); eq(rows[1].kind, 'Cooking')
-    readable = false
-    eq(#ns.NpcSources.Trainers('all', 'mine'), 2); eq(ns.NpcSources.Mine(), nil)
-    readable = true
+    learned = {}
+    eq(#ns.NpcSources.Trainers('all', 'mine'), 0); eq(next(ns.NpcSources.Mine()), nil)   -- never "all" for My professions
+    learned = { { kind = 'Cooking', rank = 10 } }
     eq(ns.NpcSources.Wanted('mine', 'Cooking'), true); eq(ns.NpcSources.Wanted('mine', 'Alchemy'), false)
     eq(ns.NpcSources.Wanted(nil, 'Alchemy'), true); eq(ns.NpcSources.Wanted('Alchemy', 'Alchemy'), true)
     local unlearned = ns.NpcSources.Unlearned('C1', false, 'mine')

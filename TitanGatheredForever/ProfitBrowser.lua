@@ -141,12 +141,6 @@ function Browser.Toggle()
     if Browser.window and Browser.window:IsShown() then Browser.window:Hide() else Browser.Show() end
 end
 
--- Whether any profession was read for this character; if not, "My recipes" would be empty, so all recipes are shown.
-local function hasRead()
-    local saved = ns.db and ns.db.knownRecipes and ns.db.knownRecipes[ns.characterID]
-    return type(saved) == 'table' and next(saved) ~= nil
-end
-
 local function footer(info, rows, scanned)
     local notes = {}
     local mineHint = ns.NpcSources.MineHint and ns.NpcSources.MineHint(#rows, Browser.kind == 'mine')
@@ -192,7 +186,7 @@ end
 function Browser.Refresh()
     local w = Browser.window
     if not w or not w:IsShown() then return end
-    if Browser.mine == nil then Browser.mine = hasRead() end
+    if Browser.mine == nil then Browser.mine = true end          -- My recipes by default, read or not
     if Browser.minAuctions == nil then Browser.minAuctions = Browser.THIN end
     Browser.rows, Browser.info = ns.Profit.Rows(ns.characterID, { mine = Browser.mine, kind = Browser.kind,
         search = Browser.searchText, minAuctions = Browser.minAuctions, craft = Browser.craft })

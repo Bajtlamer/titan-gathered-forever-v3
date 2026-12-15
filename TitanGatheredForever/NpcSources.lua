@@ -273,15 +273,11 @@ function Npc.Skills()
     return skills
 end
 
--- The professions the character has learned, as a set, or nil while the client does not report them yet (then a
--- "My professions" filter shows every profession). An empty set: the character has no profession.
+-- The professions the character has learned, as a set: exactly what the game lists. An empty set means no
+-- profession, and a "My professions" filter then shows nothing (never every profession).
 function Npc.Mine()
-    local P = ns.Professions
-    if P and P.Readable and not P.Readable() then return nil end
-    local skills = Npc.Skills()
-    if not skills then return nil end
     local set = {}
-    for kind in pairs(skills) do set[kind] = true end
+    for kind in pairs(Npc.Skills() or {}) do set[kind] = true end
     return set
 end
 
@@ -289,8 +285,8 @@ end
 function Npc.Wanted(filter, kind, mine)
     if not filter then return true end
     if filter == 'mine' then
-        if mine == nil then mine = Npc.Mine() end
-        return mine == nil or mine == false or mine[kind] == true
+        if type(mine) ~= 'table' then mine = Npc.Mine() end
+        return mine[kind] == true
     end
     return kind == filter
 end
@@ -298,8 +294,7 @@ end
 -- The note of a list that "My professions" left empty because the character has no profession, else nil.
 function Npc.MineHint(shown, mineChosen)
     if shown > 0 or not mineChosen then return nil end
-    local mine = Npc.Mine()
-    if mine == nil or next(mine) ~= nil then return nil end
+    if next(Npc.Mine()) ~= nil then return nil end
     return 'This character has no profession learned. Choose All professions.'
 end
 
@@ -699,8 +694,8 @@ end
 -- place the map would use (zone and coordinates in percent), or nil when the position is unknown.
 function Npc.Trainers(status, kind)
     local side = playerSide()
-    -- My professions: the learned ones; while the client reports none yet, every profession (Npc.Mine)
-    local mine = kind == 'mine' and (Npc.Mine() or false) or nil
+    -- My professions: the learned ones only (Npc.Mine)
+    local mine = kind == 'mine' and Npc.Mine() or nil
     local function wanted(profession) return Npc.Wanted(kind, profession, mine) end
     local nextRanks = setmetatable({}, { __index = function(t, profession)
         local value = Npc.NextRank(profession) or false
@@ -807,7 +802,7 @@ function Npc.Unlearned(character, vendorOnly, kindFilter)
     for id in pairs(observed()) do if not seen[id] then ids[#ids + 1] = id end end
     table.sort(ids)
     local skills = Npc.Skills()
-    local mine = kindFilter == 'mine' and (Npc.Mine() or false) or nil
+    local mine = kindFilter == 'mine' and Npc.Mine() or nil
     local playerLevel = UnitLevel and UnitLevel('player')
     if type(playerLevel) ~= 'number' then playerLevel = nil end
     local function add(npcID, npcName, kind, display, skill, price, role, rank, itemID, spellID)

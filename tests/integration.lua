@@ -10,7 +10,12 @@ end
 local function fixture(interface, saved, noBroker, noModules, noAuction)
     local state = { timers = {}, frames = {}, requested = {}, clock = 100, menu = nil, deathRecap = nil,
                     itemNames = { [2589] = 'Localized Cloth', [765] = 'Localized Herb' },
-                    slots = {}, tabs = { { ID = 6 } }, bankReads = 0, skills = {},
+                    slots = {}, tabs = { { ID = 6 } }, bankReads = 0,
+                    -- the character has First Aid (the fixture's module) and the gathering professions the
+                    -- scenarios register (0.6.146: only learned professions are listed)
+                    skills = { [129] = { name = 'First Aid', rank = 1, maxRank = 75 },
+                        [186] = { name = 'Mining', rank = 1, maxRank = 75 }, [182] = { name = 'Herbalism', rank = 1, maxRank = 75 },
+                        [393] = { name = 'Skinning', rank = 1, maxRank = 75 }, [356] = { name = 'Fishing', rank = 1, maxRank = 75 } },
                     loot = { { itemID = 2770, sources = { 'GameObject-0-1-2-3-1731-9', 1 } } },
                     bags = { [0] = { { itemID = 2589, stackCount = 3 }, { itemID = 765, stackCount = 2 } },
                              [6] = { { itemID = 2589, stackCount = 7 } } }, bankAccessible = true }
@@ -492,6 +497,8 @@ test('unvisited bank omits redundant total and zero bank count', function()
     assert(not contains(tip.lines, 'Bank: 0'))
     assert(not contains(tip.lines, 'Total:'))
     assert(not contains(tip.lines, 'unknown'))
+    s.skills[197] = { name = 'Tailoring', rank = 10, maxRank = 75 }   -- cloth is listed for a tailor only
+    s:Event('SKILL_LINES_CHANGED'); s:Flush()
     s.broker.OnEnter({})
     assert(contains(ns.Titan.tooltip.lines, 'Localized Cloth 3'))
     assert(not contains(ns.Titan.tooltip.lines, 'unknown'))
@@ -576,9 +583,12 @@ test('right-click menu toggles actual settings', function()
     local toggle = s.menu.checkboxes['Show items with zero counts']
     eq(toggle.selected(), false); toggle.callback(); eq(ns.settings.showZero, true)
     local category = s.menu.checkboxes['Tailoring']
-    eq(category.selected(), true); category.callback()
-    eq(ns.ProfessionSwitches.Hand().module.Tailoring, false); eq(ns.settings.categories.Tailoring, nil)
-    eq(category.selected(), false)
+    eq(category.selected(), false)                                  -- Tailoring is not learned: off for this character
+    category.callback()
+    eq(ns.ProfessionSwitches.Hand().module.Tailoring, true); eq(ns.settings.categories.Tailoring, nil)
+    eq(category.selected(), true); eq(ns.Catalog.Shown('Tailoring'), true)
+    category.callback()
+    eq(ns.ProfessionSwitches.Hand().module.Tailoring, false); eq(category.selected(), false)
     assert(ns.Catalog.Get(4306), 'the catalogue stays complete: the switch hides display only')
     eq(ns.Catalog.Shown('Tailoring'), false)
     assert(ns.Catalog.Get(2589))
@@ -596,8 +606,9 @@ test('trainer and recipe vendor menu toggles update their settings and redraw pi
     trainers.callback(); vendors.callback()
     eq(ns.settings.mapTrainers, true); eq(ns.settings.mapRecipeVendors, true)
     local alchemy = s.menu.checkboxes['Alchemy pins']
-    eq(alchemy.selected(), true); alchemy.callback(); eq(ns.ProfessionSwitches.Hand().pins.Alchemy, false)
-    eq(alchemy.selected(), false); eq(ns.settings.mapNpcProfessions.Alchemy, nil)
+    eq(alchemy.selected(), false)                                  -- Alchemy is not learned: its pins start off
+    alchemy.callback(); eq(ns.ProfessionSwitches.Hand().pins.Alchemy, true)
+    eq(alchemy.selected(), true); eq(ns.settings.mapNpcProfessions.Alchemy, nil)
     assert(not s.menu.checkboxes['Record trainers and vendors when I open their window'], 'collection has no switch')
 end)
 
@@ -936,6 +947,7 @@ end
 
 test('shared material checkboxes and bulk actions affect spots from either profession', function()
     local s, ns = fixture(); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand
     ns.gathering:Record('FirstAid', 2589, { mapID=1, x=.1, y=.2 })
     ns.gathering:Record('Tailoring', 2589, { mapID=1, x=.7, y=.8 })
     ns.gathering:Record('Tailoring', 4306, { mapID=1, x=.3, y=.4 })
@@ -962,6 +974,7 @@ end)
 test('shared material migration preserves hidden choices and later edits across reloads', function()
     local saved = { schema=1, settings={ mapItems={ FirstAid={[2589]=true}, Tailoring={[2589]=false} } } }
     local s, ns = fixture(nil, saved); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand, kept in the saved data
     ns.gathering:Record('FirstAid', 2589, { mapID=1, x=.1, y=.2 })
     ns.gathering:Record('Tailoring', 2589, { mapID=1, x=.7, y=.8 })
     eq(#ns.gathering:List(1), 0)
@@ -978,6 +991,7 @@ end)
 
 test('hidden shared materials still record observations and history for later display', function()
     local s, ns = fixture(); s:Start()
+    ns.ProfessionSwitches.Set('spots', 'Tailoring', true)               -- not learned: switched on by hand
     clothMenu(s, 'Tailoring').callback()
     s.loot = { { itemID=2589, sources={'Creature-0-1-2-3-123-55',2} } }
     s:Event('LOOT_READY'); s:Event('LOOT_SLOT_CLEARED',1); s:Event('LOOT_CLOSED')
@@ -1393,7 +1407,10 @@ end)
 test('a profession switched off keeps an open recipe plan (the switch hides display only, 0.6.145)',function()
     local s,ns=productionFixture();local displayed=ns.Crafting.Plan(2536,1);assert(not displayed.error)
     ns.CraftingView={Refresh=function()displayed=ns.Crafting.Plan(2536,1)end}
+    eq(ns.Catalog.Shown('Cooking'),false)                       -- Cooking is not learned: not shown, the plan still works
     s.broker.OnClick({},'RightButton');s.menu.checkboxes.Cooking.callback()
+    eq(ns.Catalog.Shown('Cooking'),true);assert(not displayed.error);assert(#displayed.rows>0)
+    s.menu.checkboxes.Cooking.callback()
     eq(ns.Catalog.Shown('Cooking'),false);assert(not displayed.error);assert(#displayed.rows>0)
 end)
 test('native selection follows highest learned rank while explicit recipe IDs stay exact',function()
