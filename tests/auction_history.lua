@@ -279,6 +279,20 @@ eq(unnamed.itemID, gear)
 eq(view.chart.dots[2].shown, true)
 assert(view.trend.text:find('+100.0%', 1, true), view.trend.text)
 _G.C_Item.GetItemInfo = nil
+-- A price that barely moved (18.06c then 18.05c a unit, -0.04%) draws a flat line on a scale of at least a tenth of
+-- the price, the axis shows two different prices, and the trend reads 0.0% without a sign or a colour of change.
+ns.db.sales.entries = { sale(3, 123, 2337, gear), sale(0, 172, 3268, gear) }
+History.Refresh()
+local d1, d2 = view.chart.dots[1].anchor[4], view.chart.dots[2].anchor[4]
+assert(math.abs(d1 - d2) < 3, 'a 0.04 percent change must not fill the chart: ' .. d1 .. ' and ' .. d2)
+assert(view.chart.high.text ~= view.chart.low.text, view.chart.high.text .. ' / ' .. view.chart.low.text)
+assert(view.trend.text:find('0.0%', 1, true) and not view.trend.text:find('-0.0%', 1, true), view.trend.text)
+assert(not view.trend.text:find(ns.Style.red, 1, true), 'no red for an unchanged price')
+-- A real change still uses the height of the chart.
+ns.db.sales.entries = { sale(3, 10, 1000, gear), sale(0, 10, 2000, gear) }
+History.Refresh()
+d1, d2 = view.chart.dots[1].anchor[4], view.chart.dots[2].anchor[4]
+assert(d2 - d1 > 40, 'doubling the price spans the chart: ' .. d1 .. ' and ' .. d2)
 ah.left = 360
 view.panel.scripts.OnUpdate(view.panel, 1)
 eq(view.panel.anchor[1], 'TOPRIGHT')
