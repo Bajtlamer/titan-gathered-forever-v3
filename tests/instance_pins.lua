@@ -18,7 +18,7 @@ end }
 
 local ns = { settings = {}, characterID = 'Player-A', IsPublic = function() return true end }
 _G.TitanGatheredForever = ns
-for _, name in ipairs({ 'Style', 'ListWindow', 'PinStyle' }) do
+for _, name in ipairs({ 'Navigation', 'Style', 'ListWindow', 'PinStyle' }) do
     assert(loadfile('TitanGatheredForever/' .. name .. '.lua'))('TitanGatheredForever', ns)
 end
 ns.Style.Small = function() end
