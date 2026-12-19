@@ -765,6 +765,70 @@ test('levels keep the time played and the experience by source', function()
     eq(levels[11].played, 30)
 end)
 
+test('a level under way when recording began gets a date: first seen, the daily records or an estimate', function()
+    local ns = newNs()
+    ns.Journal.Start()
+    local levels = ns.db.levels.Realm['Player-1-AAA']
+    eq(levels[10].partial, true); eq(levels[10].seenAt, wall); eq(levels[10].reachedAt, nil)
+    local rows = ns.Journal.LevelRows('Realm')
+    eq(rows[1].startedAt, wall); eq(rows[1].started, 'seen')
+    -- Older records without a date: the first day of the daily records at that level, written into the record.
+    local realTime = time
+    _G.time = function(t) if type(t) == 'table' then return t.year * 10000 + t.month * 100 + t.day end return wall end
+    levels[1] = { played = 2640, kill = 418, quest = 0, other = 0, kills = 8, quests = 0, deaths = 0, partial = true }
+    levels[2] = { played = 480, kill = 813, quest = 80, other = 0, kills = 18, quests = 1, deaths = 0, reachedAt = 5000 }
+    ns.db.daily = { Realm = { ['Player-1-AAA'] = { days = {
+        ['2026-12-15'] = { levelFirst = 1, levelLast = 3 }, ['2026-12-14'] = { levelFirst = 1, levelLast = 1 },
+        ['2026-12-16'] = { levelFirst = 4, levelLast = 5 } } } } }
+    ns.Journal.Start()
+    eq(levels[1].seenAt, 20261214); eq(levels[1].seenDay, true); eq(levels[1].reachedAt, nil)
+    -- Another character with no daily record: the next level's date minus the time played, an estimate.
+    ns.db.levels.Realm['Player-2-BBB'] = { [7] = { played = 600, kill = 0, quest = 0, other = 0, kills = 0, quests = 0,
+        deaths = 0, partial = true }, [8] = { played = 10, kill = 0, quest = 0, other = 0, kills = 0, quests = 0, deaths = 0,
+        reachedAt = 9000 } }
+    local other = ns.Journal.LevelRows('Realm', 'Player-2-BBB')
+    table.sort(other, function(a, b) return a.level < b.level end)
+    eq(other[1].startedAt, 8400); eq(other[1].started, 'estimate'); eq(other[2].startedAt, 9000); eq(other[2].started, 'reached')
+    local mine = ns.Journal.LevelRows('Realm', 'Player-1-AAA')
+    table.sort(mine, function(a, b) return a.level < b.level end)
+    eq(mine[1].startedAt, 20261214); eq(mine[1].started, 'day')
+    _G.time = realTime
+end)
+
+test('the current level recorded before first-seen dates, with no daily record, is dated now at login', function()
+    local ns = newNs()
+    ns.db.levels = { Realm = { ['Player-1-AAA'] = { [10] = { played = 965, kill = 0, quest = 0, other = 0, kills = 1,
+        quests = 0, deaths = 0, partial = true } } } }
+    ns.Journal.Start()
+    eq(ns.db.levels.Realm['Player-1-AAA'][10].seenAt, wall)
+    eq(ns.db.levels.Realm['Player-1-AAA'][10].seenDay, nil)
+end)
+
+test('the Levels view shows the date a level began: reached, first seen or estimated, and the tooltip says which', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    local V = ns.JournalView
+    ns.Style.Note = ns.Style.Note or function(tip, text) tip:AddLine(text) end
+    local base = { character = 'Player-1-AAA', level = 1, played = 2640, kill = 0, quest = 0, other = 0, kills = 0,
+        quests = 0, deaths = 0, partial = true }
+    local function row(extra) local r = {}; for k, v in pairs(base) do r[k] = v end; for k, v in pairs(extra) do r[k] = v end; return r end
+    local function tipOf(r)
+        local lines = {}
+        local tip = { AddLine = function(_, text) lines[#lines + 1] = strip(text) end,
+            AddDoubleLine = function(_, a, b) lines[#lines + 1] = strip(a) .. '=' .. strip(b) end }
+        V.LevelTooltip(tip, r)
+        return table.concat(lines, '|')
+    end
+    eq(strip(V.LevelCells(row({ startedAt = 500, started = 'seen' }))[2]), 'D 500')
+    eq(V.LevelSort(row({ startedAt = 500, started = 'seen' }), 2), 500)
+    assert(tipOf(row({ startedAt = 500, started = 'seen' })):find('First seen=D 500 T', 1, true))
+    assert(tipOf(row({ startedAt = 500, started = 'day' })):find('First seen=D 500|', 1, true))
+    assert(tipOf(row({ startedAt = 500, started = 'estimate' })):find('Began about=D 500|', 1, true))
+    assert(tipOf(row({ partial = false, startedAt = 500, started = 'reached' })):find('Reached=D 500 T', 1, true))
+    eq(strip(V.LevelCells(row({}))[2]), 'n/a')
+end)
+
 test('deaths keep the place, the level and the lethal blow of the death recap', function()
     local ns = newNs()
     ns.Journal.Start()
