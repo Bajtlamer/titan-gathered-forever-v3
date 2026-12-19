@@ -30,9 +30,16 @@ function History.ScanPrice(db, realm, itemID, now)
     return nil, 'missing'
 end
 
--- The best sale of the player for an item on a realm: { price (net per unit), at, units }, or nil.
-function History.BestSale(store, realm, itemID)
-    local best = type(store) == 'table' and type(store.best) == 'table' and store.best[realm]
+-- The best sale of an item on a realm: { price (net per unit), at, units }, or nil. With a character, only that
+-- character's own sales; without, every character of the realm.
+function History.BestSale(store, realm, itemID, character)
+    if type(store) ~= 'table' then return nil end
+    if character then
+        local byRealm = type(store.bestBy) == 'table' and store.bestBy[realm]
+        local own = type(byRealm) == 'table' and byRealm[character]
+        return type(own) == 'table' and own[itemID] or nil
+    end
+    local best = type(store.best) == 'table' and store.best[realm]
     return best and best[itemID] or nil
 end
 
@@ -259,7 +266,7 @@ local function render(view, itemID)
     drawChart(view.chart, points, message, own)
     local store = ns.db.sales
     if store then ns.Sales.UpdateBest(store, realm, itemID) end
-    local best = History.BestSale(store, realm, itemID)
+    local best = character and History.BestSale(store, realm, itemID, character)
     view.best:SetText(best and (money(best.price) .. '   ' .. Style.Date(date('%d %b %Y', best.at))) or Style.Label('None recorded'))
     local units = money(nil)
     if sales.sales == 0 then

@@ -94,6 +94,16 @@ local best = History.BestSale(store2, 'Forever', ore)
 eq(best.price, 4750); eq(best.units, 1); eq(best.at, now - 60 * day)
 eq(History.BestSale(store2, 'Another realm', ore).price, 8550)
 eq(History.BestSale(store2, 'Forever', 987654), nil)
+-- Each character has its own best sale; another character's better sale is not this character's.
+local store3 = { entries = { sale(3, 10, 10000) } }
+local alt = sale(2, 1, 50000); alt.character = 'Alt'
+store3.entries[2] = alt
+ns.Sales.UpdateBest(store3)
+eq(History.BestSale(store3, 'Forever', ore, 'Seller').price, 950)
+eq(History.BestSale(store3, 'Forever', ore, 'Alt').price, 47500)
+eq(History.BestSale(store3, 'Forever', ore, 'Nobody'), nil)
+store3.entries = {}                                  -- kept apart from the ledger per character too
+eq(History.BestSale(store3, 'Forever', ore, 'Seller').price, 950)
 store2.entries = {}                                  -- the ledger forgets, the best sale does not
 eq(History.BestSale(store2, 'Forever', ore).price, 4750)
 store2.entries = { sale(1, 1, 20000) }               -- a better sale replaces it, a worse one never does
@@ -261,7 +271,12 @@ assert(view.best.text:find('4750c', 1, true), view.best.text)                   
 ns.db.sales.entries = { sale(2, 5, 1000, gear) }
 History.Refresh()
 assert(view.best.text:find('4750c', 1, true), 'the best sale stays in the saved data after the ledger forgot it')
-ns.db.sales.best = nil
+-- The panel shows the best sale of the character playing, not a better one of another character.
+local better = sale(5, 1, 90000, gear); better.character = 'Alt'
+ns.db.sales.entries = { sale(2, 5, 1000, gear), better }
+History.Refresh()
+assert(view.best.text:find('4750c', 1, true) and not view.best.text:find('85500c', 1, true), view.best.text)
+ns.db.sales.best, ns.db.sales.bestBy = nil, nil
 ns.db.sales.entries = {}
 -- One day of sales is already the player's own history: one point, no trend.
 ns.db.sales.entries = { sale(2, 5, 1000, gear) }
