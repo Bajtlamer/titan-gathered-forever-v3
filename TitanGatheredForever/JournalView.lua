@@ -29,14 +29,14 @@ function View.LevelRows() return ns.Journal.LevelRows(realm(), View.character or
 
 local function played(row)
     local text = Style.Value(List.Duration(row.played))
-    if row.partial then text = Style.Label('at least ') .. text end
+    if row.partial and not row.playedExact then text = Style.Label('at least ') .. text end
     return text
 end
 
 function View.LevelCells(row)
     return {
         Style.Value(row.level) .. (row.current and Style.Label(' now') or ''),
-        row.reachedAt and List.Date(row.reachedAt) or List.Unknown(),
+        row.startedAt and List.Date(row.startedAt) or List.Unknown(),
         played(row),
         number(row.kill), number(row.quest), number(row.other),
         number(row.kills), number(row.quests), number(row.deaths),
@@ -46,7 +46,7 @@ end
 
 function View.LevelSort(row, column)
     if column == 1 then return row.level end
-    if column == 2 then return row.reachedAt end
+    if column == 2 then return row.startedAt end
     if column == 3 then return row.played end
     local keys = { [4] = 'kill', [5] = 'quest', [6] = 'other', [7] = 'kills', [8] = 'quests', [9] = 'deaths' }
     if keys[column] then return row[keys[column]] end
@@ -59,7 +59,12 @@ end
 
 function View.LevelTooltip(tip, row)
     tip:AddLine(Style.Value('Level ' .. row.level) .. Style.Label('  ' .. characterLabel(row.character)))
-    line(tip, 'Reached', row.reachedAt and List.DateTime(row.reachedAt) or List.Unknown())
+    -- A level under way when recording began has no reached time: when it was first seen (only the day when it
+    -- comes from the daily records), else an estimate from the next level's date minus the time played.
+    if row.started == 'seen' then line(tip, 'First seen', List.DateTime(row.startedAt))
+    elseif row.started == 'day' then line(tip, 'First seen', List.Date(row.startedAt))
+    elseif row.started == 'estimate' then line(tip, 'Began about', List.Date(row.startedAt))
+    else line(tip, 'Reached', row.startedAt and List.DateTime(row.startedAt) or List.Unknown()) end
     line(tip, 'Time logged in at this level', played(row))
     local total = row.kill + row.quest + row.other
     line(tip, 'Experience from kills', Style.Value(row.kill))
@@ -68,8 +73,12 @@ function View.LevelTooltip(tip, row)
     if total > 0 and row.played > 0 then
         line(tip, 'Experience per hour', Style.Value(math.floor(total / row.played * 3600 + 0.5)))
     end
-    if row.partial then
-        Style.Note(tip, Style.Label('Recording began during this level, so its time and experience are a lower bound.'))
+    if row.partial and row.playedExact then
+        Style.Note(tip, Style.Label('Recording began during this level: its time comes from the game (/played), its '
+            .. 'experience is a lower bound and its date is when it was first seen.'))
+    elseif row.partial then
+        Style.Note(tip, Style.Label('Recording began during this level, so its time and experience are a lower bound and '
+            .. 'its date is when it was first seen.'))
     end
     Style.Note(tip, Style.Label('Other experience: exploration, gathering and anything not from a kill or a quest.'))
 end
@@ -322,7 +331,8 @@ local characterFilter = { width = 160, character = true, get = function() return
 local journalModes = {
     { value = 'levels', label = 'Levels',
         note = 'Each level since version 0.5.166: when it was reached, the time logged in at it, and where the experience came '
-            .. 'from. The level that was under way when recording began shows its time as a lower bound. Escape in the '
+            .. 'from. The level that was under way when recording began shows the date it was first seen and its time as a '
+            .. 'lower bound, or exact once the game\'s /played gave it at that level. Escape in the '
             .. 'search box clears it.',
         columns = { { 'Level', 0, 60, 'number' }, { 'Reached', 65, 90, 'number' }, { 'Time played', 160, 120, 'number' },
             { 'XP from kills', 285, 85, 'number' }, { 'XP from quests', 375, 90, 'number' }, { 'Other XP', 470, 70, 'number' },

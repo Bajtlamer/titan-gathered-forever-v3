@@ -2,7 +2,9 @@ local _, ns = ...
 -- The character journal: what the game shows only as a current value, or not at all, kept as history.
 --   levels[realm][character][level] = { reachedAt, played, kill, quest, other, kills, quests, deaths, partial }
 --     played is the time logged in at that level, measured by the addon; partial marks a level that was already
---     under way when recording began, so its time and experience are a lower bound.
+--     under way when recording began, so its time and experience are a lower bound. Such a level has no reachedAt;
+--     seenAt is when it was first seen instead (seenDay: only the day is known, taken from the daily records).
+--     playedExact: its time comes from the game (/played, time at the current level), so it is not a lower bound.
 --   deaths[realm][character] = { { at, mapID, x, y, level, place, killer, spell }, ... } (newest last, at most
 --     MAX_DEATHS); the killer is the source of the lethal blow in the death recap, when the client gives it.
 --   reputation[realm][character][factionID] = { name, gained, lost, gains, lastAt, reaction, days = { [date] = n } }
@@ -44,6 +46,7 @@ local function levelEntry(level, partialIfNew)
     local entry = levels[level]
     if type(entry) ~= 'table' then
         entry = { played = 0, kill = 0, quest = 0, other = 0, kills = 0, quests = 0, deaths = 0, partial = partialIfNew or nil }
+        if partialIfNew then entry.seenAt = time() end
         levels[level] = entry
     end
     for _, key in ipairs({ 'played', 'kill', 'quest', 'other', 'kills', 'quests', 'deaths' }) do
@@ -52,11 +55,44 @@ local function levelEntry(level, partialIfNew)
     return entry
 end
 
+-- A level of this character recorded before seenAt existed, with no date: the first day of the daily records the
+-- character was at that level (noon of that day, only the day is shown).
+local function backfillSeen()
+    local levels = bucket('levels')
+    local daily = ns.db and ns.db.daily
+    local realm = GetRealmName and GetRealmName()
+    local own = type(daily) == 'table' and type(daily[realm]) == 'table' and daily[realm][ns.characterID]
+    local days = type(own) == 'table' and own.days
+    if not levels or type(days) ~= 'table' then return end
+    for level, entry in pairs(levels) do
+        if type(level) == 'number' and type(entry) == 'table' and not integer(entry.reachedAt)
+            and not integer(entry.seenAt) then
+            local first
+            for key, day in pairs(days) do
+                if type(key) == 'string' and type(day) == 'table' and integer(day.levelFirst) and integer(day.levelLast)
+                    and day.levelFirst <= level and level <= day.levelLast and (not first or key < first) then
+                    first = key
+                end
+            end
+            local year, month, dayOfMonth
+            if first then year, month, dayOfMonth = first:match('^(%d+)-(%d+)-(%d+)$') end
+            if year then
+                local at = time({ year = tonumber(year), month = tonumber(month), day = tonumber(dayOfMonth), hour = 12 })
+                if integer(at) then entry.seenAt, entry.seenDay = at, true end
+            end
+        end
+    end
+end
+
 -- Starts measuring the time at the current level (login, after a loading screen).
 function Journal.Start()
     Journal.level = playerLevel()
     if not Journal.level then Journal.mark = nil; return end
-    levelEntry(Journal.level, true)
+    local entry = levelEntry(Journal.level, true)
+    backfillSeen()
+    -- The current level still without a date (no daily record of it): first seen now.
+    if entry and not integer(entry.reachedAt) and not integer(entry.seenAt) then entry.seenAt = time() end
+    if entry and entry.partial and not entry.playedExact then Journal.AskPlayed() end
     if ns.Daily then ns.Daily.Level(Journal.level) end
     Journal.mark = now()
 end
@@ -72,6 +108,41 @@ function Journal.Flush()
         if ns.Daily then ns.Daily.Played(seconds, time()) end
     end
     Journal.mark = clock
+end
+
+-- The game's /played answer (TIME_PLAYED_MSG): the time at the current level. It replaces the measured lower bound of
+-- a level that was under way when recording began; a level reached while recording is measured whole already.
+function Journal.TimePlayed(total, atLevel)
+    Journal.playedAnswered = true
+    if Journal.chatDisplay then
+        ChatFrame_DisplayTimePlayed, Journal.chatDisplay = Journal.chatDisplay, nil
+    end
+    if not (public(atLevel, 'number') and integer(atLevel)) then return end
+    local level = Journal.level or playerLevel()
+    local levels = level and bucket('levels')
+    local entry = levels and levels[level]
+    if type(entry) ~= 'table' or not entry.partial or not integer(entry.played) then return end
+    Journal.Flush()
+    entry.played = math.max(entry.played, atLevel)
+    entry.playedExact = true
+end
+
+-- Asks the game for /played once, ten seconds after login, when no other addon (Titan Panel asks at login) did; the
+-- answer is kept out of the chat frame.
+function Journal.AskPlayed()
+    if Journal.playedAsked or type(RequestTimePlayed) ~= 'function' or not (C_Timer and C_Timer.After) then return end
+    Journal.playedAsked = true
+    C_Timer.After(10, function()
+        if Journal.playedAnswered then return end
+        if type(ChatFrame_DisplayTimePlayed) == 'function' and not Journal.chatDisplay then
+            Journal.chatDisplay = ChatFrame_DisplayTimePlayed
+            ChatFrame_DisplayTimePlayed = function() end
+            C_Timer.After(5, function()
+                if Journal.chatDisplay then ChatFrame_DisplayTimePlayed, Journal.chatDisplay = Journal.chatDisplay, nil end
+            end)
+        end
+        pcall(RequestTimePlayed)
+    end)
 end
 
 function Journal.Stop()
@@ -232,7 +303,18 @@ function Journal.LevelRows(realm, character)
             if type(level) == 'number' and type(entry) == 'table' and integer(entry.played) then
                 local row = { character = id, level = level, reachedAt = entry.reachedAt, played = entry.played,
                     kill = entry.kill or 0, quest = entry.quest or 0, other = entry.other or 0, kills = entry.kills or 0,
-                    quests = entry.quests or 0, deaths = entry.deaths or 0, partial = entry.partial == true }
+                    quests = entry.quests or 0, deaths = entry.deaths or 0, partial = entry.partial == true,
+                    playedExact = entry.playedExact == true }
+                -- When the level began: reached, else first seen, else the next level's date minus the time played
+                -- (an estimate: time logged out at this level is not counted).
+                local nextLevel = levels[level + 1]
+                if integer(entry.reachedAt) then
+                    row.startedAt, row.started = entry.reachedAt, 'reached'
+                elseif integer(entry.seenAt) then
+                    row.startedAt, row.started = entry.seenAt, entry.seenDay and 'day' or 'seen'
+                elseif type(nextLevel) == 'table' and integer(nextLevel.reachedAt) and nextLevel.reachedAt >= entry.played then
+                    row.startedAt, row.started = nextLevel.reachedAt - entry.played, 'estimate'
+                end
                 if id == ns.characterID and level == Journal.level and Journal.mark then
                     row.played = row.played + math.max(0, math.floor(now() - Journal.mark + 0.5))
                     row.current = true

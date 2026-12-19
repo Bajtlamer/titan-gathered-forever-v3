@@ -1,6 +1,22 @@
 # Unreleased development updates
 
-Updated 2026-12-15. Versions up to 0.6.148 are published (released 2026-12-15) in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house (0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-19. Versions up to 0.6.148 are published (released 2026-12-15) in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house (0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Source 0.6.150
+
+Owner request: the time of the level that was under way when recording began should be exact, not "at least".
+
+### Changed
+
+- **Exact time from /played.** The game's /played answer (time at the current level) replaces the measured lower bound of a level that was under way when recording began, so it no longer reads "at least". The Journal uses the answer Titan Panel asks for at login; without one it asks once itself after ten seconds, and the chat line is not shown. The experience of such a level stays a lower bound, and levels already left keep "at least".
+
+## Source 0.6.149
+
+Owner's live check of the Journal. It fixes one bug, described under Fixed below: the first recorded level showed no date.
+
+### Fixed
+
+- **The first recorded level had no date in Levels.** A level that was already under way when recording began (level 1 of a new character, or the level at install) had no Reached time, so the column read n/a. Such a level now records when it was first seen. Older records get the first day of the daily records at that level; without one, the next level's date minus the time played (shown in the tooltip as "Began about"), and the current level is dated at login. The tooltip says "First seen" for these levels.
 
 ## Release 0.6.148 (released 2026-12-15; notes in release-notes/ref-0.6.148.md; versions 0.6.145 to 0.6.147 below were internal steps)
 
