@@ -4,7 +4,7 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
-Release 0.6.152 (2026-12-19): published on GitHub, CurseForge and the website. The market history of the auction house keeps a barely moving price flat, reads 0.0% for an unchanged price and shows the character's own best sale; it fixes two bugs.
+Release 0.6.152 (2026-12-19): published on GitHub (tag v0.6.152, twenty-one assets byte-identical to the local package), CurseForge (eighteen files 10434876 to 10434894) and the website 1.4.36 (PR #29). The market history of the auction house keeps a barely moving price flat, reads 0.0% for an unchanged price and shows the character's own best sale; it fixes two bugs.
 
 Release 0.6.150 (2026-12-19): published on GitHub (tag v0.6.150, twenty-one assets byte-identical to the local package), CurseForge (eighteen files 10434181 to 10434201) and the website 1.4.35 (PR #28). The Journal's Levels view dates the level that was under way when recording began (first seen, the daily records or an estimate) and takes its time from the game's /played; it fixes one bug (the first recorded level had no date).
 
