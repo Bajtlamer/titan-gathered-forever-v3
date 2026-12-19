@@ -337,7 +337,7 @@ local function start()
                             'MERCHANT_SHOW', 'MERCHANT_UPDATE', 'MERCHANT_CLOSED', 'PLAYER_MONEY',
                             'QUEST_TURNED_IN', 'QUEST_ACCEPTED', 'QUEST_REMOVED', 'QUEST_DATA_LOAD_RESULT', 'QUEST_LOG_UPDATE',
                             'PARTY_KILL', 'PLAYER_XP_UPDATE', 'CHAT_MSG_LOOT', 'CHAT_MSG_MONEY', 'CHAT_MSG_COMBAT_XP_GAIN', 'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT',
-                            'NAME_PLATE_UNIT_ADDED', 'PLAYER_LEVEL_UP', 'UPDATE_FACTION', 'QUEST_DETAIL',
+                            'NAME_PLATE_UNIT_ADDED', 'PLAYER_LEVEL_UP', 'TIME_PLAYED_MSG', 'UPDATE_FACTION', 'QUEST_DETAIL',
                             'QUEST_COMPLETE', 'GOSSIP_SHOW', 'QUEST_GREETING', 'QUEST_PROGRESS' }) do frame:RegisterEvent(event) end
     ns.Kills.ReadExperience()
     ns.Journal.Start()
@@ -515,6 +515,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'UPDATE_MOUSEOVER_UNIT' then ns.Kills.Remember('mouseover'); return end
     if event == 'NAME_PLATE_UNIT_ADDED' then ns.Kills.Remember((...)); return end
     if event == 'PLAYER_LEVEL_UP' then ns.Journal.LevelUp((...)); return end
+    if event == 'TIME_PLAYED_MSG' then ns.Journal.TimePlayed(...); return end
     if event == 'UPDATE_FACTION' then pcall(ns.Journal.ScanFactions); return end
     if event == 'QUEST_DETAIL' then ns.QuestIncome.Detail(); return end
     if event == 'QUEST_COMPLETE' then ns.QuestIncome.Complete(); return end

@@ -4,6 +4,7 @@ local _, ns = ...
 --     played is the time logged in at that level, measured by the addon; partial marks a level that was already
 --     under way when recording began, so its time and experience are a lower bound. Such a level has no reachedAt;
 --     seenAt is when it was first seen instead (seenDay: only the day is known, taken from the daily records).
+--     playedExact: its time comes from the game (/played, time at the current level), so it is not a lower bound.
 --   deaths[realm][character] = { { at, mapID, x, y, level, place, killer, spell }, ... } (newest last, at most
 --     MAX_DEATHS); the killer is the source of the lethal blow in the death recap, when the client gives it.
 --   reputation[realm][character][factionID] = { name, gained, lost, gains, lastAt, reaction, days = { [date] = n } }
@@ -91,6 +92,7 @@ function Journal.Start()
     backfillSeen()
     -- The current level still without a date (no daily record of it): first seen now.
     if entry and not integer(entry.reachedAt) and not integer(entry.seenAt) then entry.seenAt = time() end
+    if entry and entry.partial and not entry.playedExact then Journal.AskPlayed() end
     if ns.Daily then ns.Daily.Level(Journal.level) end
     Journal.mark = now()
 end
@@ -106,6 +108,41 @@ function Journal.Flush()
         if ns.Daily then ns.Daily.Played(seconds, time()) end
     end
     Journal.mark = clock
+end
+
+-- The game's /played answer (TIME_PLAYED_MSG): the time at the current level. It replaces the measured lower bound of
+-- a level that was under way when recording began; a level reached while recording is measured whole already.
+function Journal.TimePlayed(total, atLevel)
+    Journal.playedAnswered = true
+    if Journal.chatDisplay then
+        ChatFrame_DisplayTimePlayed, Journal.chatDisplay = Journal.chatDisplay, nil
+    end
+    if not (public(atLevel, 'number') and integer(atLevel)) then return end
+    local level = Journal.level or playerLevel()
+    local levels = level and bucket('levels')
+    local entry = levels and levels[level]
+    if type(entry) ~= 'table' or not entry.partial or not integer(entry.played) then return end
+    Journal.Flush()
+    entry.played = math.max(entry.played, atLevel)
+    entry.playedExact = true
+end
+
+-- Asks the game for /played once, ten seconds after login, when no other addon (Titan Panel asks at login) did; the
+-- answer is kept out of the chat frame.
+function Journal.AskPlayed()
+    if Journal.playedAsked or type(RequestTimePlayed) ~= 'function' or not (C_Timer and C_Timer.After) then return end
+    Journal.playedAsked = true
+    C_Timer.After(10, function()
+        if Journal.playedAnswered then return end
+        if type(ChatFrame_DisplayTimePlayed) == 'function' and not Journal.chatDisplay then
+            Journal.chatDisplay = ChatFrame_DisplayTimePlayed
+            ChatFrame_DisplayTimePlayed = function() end
+            C_Timer.After(5, function()
+                if Journal.chatDisplay then ChatFrame_DisplayTimePlayed, Journal.chatDisplay = Journal.chatDisplay, nil end
+            end)
+        end
+        pcall(RequestTimePlayed)
+    end)
 end
 
 function Journal.Stop()
@@ -266,7 +303,8 @@ function Journal.LevelRows(realm, character)
             if type(level) == 'number' and type(entry) == 'table' and integer(entry.played) then
                 local row = { character = id, level = level, reachedAt = entry.reachedAt, played = entry.played,
                     kill = entry.kill or 0, quest = entry.quest or 0, other = entry.other or 0, kills = entry.kills or 0,
-                    quests = entry.quests or 0, deaths = entry.deaths or 0, partial = entry.partial == true }
+                    quests = entry.quests or 0, deaths = entry.deaths or 0, partial = entry.partial == true,
+                    playedExact = entry.playedExact == true }
                 -- When the level began: reached, else first seen, else the next level's date minus the time played
                 -- (an estimate: time logged out at this level is not counted).
                 local nextLevel = levels[level + 1]

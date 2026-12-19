@@ -29,7 +29,7 @@ function View.LevelRows() return ns.Journal.LevelRows(realm(), View.character or
 
 local function played(row)
     local text = Style.Value(List.Duration(row.played))
-    if row.partial then text = Style.Label('at least ') .. text end
+    if row.partial and not row.playedExact then text = Style.Label('at least ') .. text end
     return text
 end
 
@@ -73,7 +73,10 @@ function View.LevelTooltip(tip, row)
     if total > 0 and row.played > 0 then
         line(tip, 'Experience per hour', Style.Value(math.floor(total / row.played * 3600 + 0.5)))
     end
-    if row.partial then
+    if row.partial and row.playedExact then
+        Style.Note(tip, Style.Label('Recording began during this level: its time comes from the game (/played), its '
+            .. 'experience is a lower bound and its date is when it was first seen.'))
+    elseif row.partial then
         Style.Note(tip, Style.Label('Recording began during this level, so its time and experience are a lower bound and '
             .. 'its date is when it was first seen.'))
     end
@@ -328,8 +331,8 @@ local characterFilter = { width = 160, character = true, get = function() return
 local journalModes = {
     { value = 'levels', label = 'Levels',
         note = 'Each level since version 0.5.166: when it was reached, the time logged in at it, and where the experience came '
-            .. 'from. The level that was under way when recording began shows its time as a lower bound and the date it was '
-            .. 'first seen. Escape in the '
+            .. 'from. The level that was under way when recording began shows the date it was first seen and its time as a '
+            .. 'lower bound, or exact once the game\'s /played gave it at that level. Escape in the '
             .. 'search box clears it.',
         columns = { { 'Level', 0, 60, 'number' }, { 'Reached', 65, 90, 'number' }, { 'Time played', 160, 120, 'number' },
             { 'XP from kills', 285, 85, 'number' }, { 'XP from quests', 375, 90, 'number' }, { 'Other XP', 470, 70, 'number' },
