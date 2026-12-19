@@ -39,7 +39,8 @@ function Sales.Amounts(entry)
 end
 
 -- The best sale of an item: the highest net price per unit the player ever got on a realm (the player's own invoices
--- only). It is kept in store.best, apart from the bounded ledger, so an old record is not lost when the ledger forgets.
+-- only). It is kept in store.best (every character of the realm) and store.bestBy[realm][character] (each character's
+-- own), apart from the bounded ledger, so an old record is not lost when the ledger forgets.
 function Sales.NoteBest(store, entry)
     if type(entry) ~= 'table' or type(entry.realm) ~= 'string' or type(entry.itemID) ~= 'number'
         or type(entry.count) ~= 'number' or entry.count <= 0 then return end
@@ -49,9 +50,20 @@ function Sales.NoteBest(store, entry)
     store.best = type(store.best) == 'table' and store.best or {}
     local realm = store.best[entry.realm] or {}
     store.best[entry.realm] = realm
-    local old = realm[entry.itemID]
-    if not old or unit > old.price then
-        realm[entry.itemID] = { price = unit, at = entry.soldAt, units = entry.count }
+    local function keep(items)
+        local old = items[entry.itemID]
+        if not old or unit > old.price then
+            items[entry.itemID] = { price = unit, at = entry.soldAt, units = entry.count }
+        end
+    end
+    keep(realm)
+    if type(entry.character) == 'string' and entry.character ~= '' then
+        store.bestBy = type(store.bestBy) == 'table' and store.bestBy or {}
+        local byRealm = store.bestBy[entry.realm] or {}
+        store.bestBy[entry.realm] = byRealm
+        local own = byRealm[entry.character] or {}
+        byRealm[entry.character] = own
+        keep(own)
     end
 end
 

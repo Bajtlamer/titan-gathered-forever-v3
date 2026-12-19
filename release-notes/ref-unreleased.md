@@ -2,6 +2,23 @@
 
 Updated 2026-12-19. Versions up to 0.6.150 are published (released 2026-12-19) in release-notes/ref-0.6.150.md (0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.152
+
+Owner's decision after the live check of 0.6.151: the best sale of the market history is the character's own, like the rest of the panel.
+
+### Changed
+
+- **Best sale of this character.** Best sale net / unit in the market history showed the best sale of any character of the realm, while the chart, the units sold, the averages and the last sale are the character's own. It now shows the character's own best sale, kept apart from the ledger per character like the realm-wide one. A character's sales older than the ledger, recorded before this version, are known only realm-wide and do not count.
+
+## Source 0.6.151
+
+Owner's live check of the market history of the auction house (Ruined Leather Scraps: 18.06c then 18.05c a unit). It fixes two bugs, described under Fixed below: a price that barely moved filled the chart from top to bottom, and an unchanged price read a red "-0.0%".
+
+### Fixed
+
+- **A flat price drew a steep line.** The scale of Your sales net / unit ran from the lowest to the highest point, so a change of a hundredth of a copper filled the whole chart while both axis labels read the same price. The scale now spans at least a tenth of the price (and 2 copper), so such a price stays a flat line, and the axis labels show the two ends of the scale.
+- **"-0.0%" in red.** The trend is rounded to the tenth it shows first: a change that rounds to zero reads "0.0%" in white.
+
 ## Release 0.6.150 (released 2026-12-19; notes in release-notes/ref-0.6.150.md; version 0.6.149 below was an internal step)
 
 Owner request: the time of the level that was under way when recording began should be exact, not "at least".

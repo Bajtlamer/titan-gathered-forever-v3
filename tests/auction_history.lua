@@ -94,6 +94,16 @@ local best = History.BestSale(store2, 'Forever', ore)
 eq(best.price, 4750); eq(best.units, 1); eq(best.at, now - 60 * day)
 eq(History.BestSale(store2, 'Another realm', ore).price, 8550)
 eq(History.BestSale(store2, 'Forever', 987654), nil)
+-- Each character has its own best sale; another character's better sale is not this character's.
+local store3 = { entries = { sale(3, 10, 10000) } }
+local alt = sale(2, 1, 50000); alt.character = 'Alt'
+store3.entries[2] = alt
+ns.Sales.UpdateBest(store3)
+eq(History.BestSale(store3, 'Forever', ore, 'Seller').price, 950)
+eq(History.BestSale(store3, 'Forever', ore, 'Alt').price, 47500)
+eq(History.BestSale(store3, 'Forever', ore, 'Nobody'), nil)
+store3.entries = {}                                  -- kept apart from the ledger per character too
+eq(History.BestSale(store3, 'Forever', ore, 'Seller').price, 950)
 store2.entries = {}                                  -- the ledger forgets, the best sale does not
 eq(History.BestSale(store2, 'Forever', ore).price, 4750)
 store2.entries = { sale(1, 1, 20000) }               -- a better sale replaces it, a worse one never does
@@ -261,7 +271,12 @@ assert(view.best.text:find('4750c', 1, true), view.best.text)                   
 ns.db.sales.entries = { sale(2, 5, 1000, gear) }
 History.Refresh()
 assert(view.best.text:find('4750c', 1, true), 'the best sale stays in the saved data after the ledger forgot it')
-ns.db.sales.best = nil
+-- The panel shows the best sale of the character playing, not a better one of another character.
+local better = sale(5, 1, 90000, gear); better.character = 'Alt'
+ns.db.sales.entries = { sale(2, 5, 1000, gear), better }
+History.Refresh()
+assert(view.best.text:find('4750c', 1, true) and not view.best.text:find('85500c', 1, true), view.best.text)
+ns.db.sales.best, ns.db.sales.bestBy = nil, nil
 ns.db.sales.entries = {}
 -- One day of sales is already the player's own history: one point, no trend.
 ns.db.sales.entries = { sale(2, 5, 1000, gear) }
@@ -279,6 +294,20 @@ eq(unnamed.itemID, gear)
 eq(view.chart.dots[2].shown, true)
 assert(view.trend.text:find('+100.0%', 1, true), view.trend.text)
 _G.C_Item.GetItemInfo = nil
+-- A price that barely moved (18.06c then 18.05c a unit, -0.04%) draws a flat line on a scale of at least a tenth of
+-- the price, the axis shows two different prices, and the trend reads 0.0% without a sign or a colour of change.
+ns.db.sales.entries = { sale(3, 123, 2337, gear), sale(0, 172, 3268, gear) }
+History.Refresh()
+local d1, d2 = view.chart.dots[1].anchor[4], view.chart.dots[2].anchor[4]
+assert(math.abs(d1 - d2) < 3, 'a 0.04 percent change must not fill the chart: ' .. d1 .. ' and ' .. d2)
+assert(view.chart.high.text ~= view.chart.low.text, view.chart.high.text .. ' / ' .. view.chart.low.text)
+assert(view.trend.text:find('0.0%', 1, true) and not view.trend.text:find('-0.0%', 1, true), view.trend.text)
+assert(not view.trend.text:find(ns.Style.red, 1, true), 'no red for an unchanged price')
+-- A real change still uses the height of the chart.
+ns.db.sales.entries = { sale(3, 10, 1000, gear), sale(0, 10, 2000, gear) }
+History.Refresh()
+d1, d2 = view.chart.dots[1].anchor[4], view.chart.dots[2].anchor[4]
+assert(d2 - d1 > 40, 'doubling the price spans the chart: ' .. d1 .. ' and ' .. d2)
 ah.left = 360
 view.panel.scripts.OnUpdate(view.panel, 1)
 eq(view.panel.anchor[1], 'TOPRIGHT')

@@ -30,9 +30,16 @@ function History.ScanPrice(db, realm, itemID, now)
     return nil, 'missing'
 end
 
--- The best sale of the player for an item on a realm: { price (net per unit), at, units }, or nil.
-function History.BestSale(store, realm, itemID)
-    local best = type(store) == 'table' and type(store.best) == 'table' and store.best[realm]
+-- The best sale of an item on a realm: { price (net per unit), at, units }, or nil. With a character, only that
+-- character's own sales; without, every character of the realm.
+function History.BestSale(store, realm, itemID, character)
+    if type(store) ~= 'table' then return nil end
+    if character then
+        local byRealm = type(store.bestBy) == 'table' and store.bestBy[realm]
+        local own = type(byRealm) == 'table' and byRealm[character]
+        return type(own) == 'table' and own[itemID] or nil
+    end
+    local best = type(store.best) == 'table' and store.best[realm]
     return best and best[itemID] or nil
 end
 
@@ -184,6 +191,14 @@ local function drawChart(chart, points, message, best)
         high, low = math.max(high, point.price), math.min(low, point.price)
         if point.price > points[bestIndex].price then bestIndex = i end
     end
+    -- The scale spans at least a tenth of the price (and 2 copper), centred on the prices: a change of a fraction of a
+    -- copper stays a flat line instead of filling the chart from top to bottom.
+    if high ~= low then
+        local span = math.max(high - low, high * 0.1, 2)
+        local middle = (high + low) / 2
+        low = math.max(0, middle - span / 2)
+        high = low + span
+    end
     local previousX, previousY
     for i, point in ipairs(points) do
         local x = count == 1 and (WIDTH - 28) / 2 or 90 + (WIDTH - 128) * (point.at - first.at) / (last.at - first.at)
@@ -204,8 +219,8 @@ local function drawChart(chart, points, message, best)
         end
         previousX, previousY = x, y
     end
-    chart.high:SetText(money(high))
-    chart.low:SetText(high ~= low and money(low) or '')
+    chart.high:SetText(money(math.floor(high + 0.5)))
+    chart.low:SetText(high ~= low and money(math.floor(low + 0.5)) or '')
     if count > 1 then
         chart.start:SetText(Style.Date(date('%d %b', first.at)))
         chart.finish:SetText(Style.Date(date('%d %b', last.at)))
@@ -242,15 +257,16 @@ local function render(view, itemID)
     end
     local trend = ''
     if own and #points > 1 and points[1].price > 0 then
-        local change = (points[#points].price / points[1].price - 1) * 100
+        -- Rounded to the tenth shown: a change that rounds to 0.0% has no sign and no colour of a change.
+        local change = math.floor((points[#points].price / points[1].price - 1) * 1000 + 0.5) / 10
         trend = Style.Label('Trend ') .. Style.Text(change > 0 and Style.green or change < 0 and Style.red or Style.white,
-            string.format('%+.1f%%', change))
+            change == 0 and '0.0%' or string.format('%+.1f%%', change))
     end
     view.trend:SetText(trend)
     drawChart(view.chart, points, message, own)
     local store = ns.db.sales
     if store then ns.Sales.UpdateBest(store, realm, itemID) end
-    local best = History.BestSale(store, realm, itemID)
+    local best = character and History.BestSale(store, realm, itemID, character)
     view.best:SetText(best and (money(best.price) .. '   ' .. Style.Date(date('%d %b %Y', best.at))) or Style.Label('None recorded'))
     local units = money(nil)
     if sales.sales == 0 then
