@@ -510,6 +510,24 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(buttons, 2 * #ns.Nav.tabs)                                    -- two windows were opened: Journal and Quests
 end)
 
+test('a list window of the adventures strip shows that strip only and leaves the main window open', function()
+    local ns = newNs()
+    installFrames()
+    loadViews(ns)
+    ns.Nav.Open('journal')
+    local journal = ns.Nav.views.journal.window
+    ns.Nav.AddTab('adventures', { id = 'stripped', label = 'Stripped' })
+    local view = ns.ListWindow.Create({ id = 'stripped', strip = 'adventures', frameName = 'TestStripWindow', title = 'Strip',
+        columns = { { 'Name', 0, 100, 'text' } }, sortKey = 'stripped', rows = function() return {} end,
+        cells = function() return { '' } end, what = 'rows', empty = 'Nothing.' })
+    eq(ns.Nav.views.stripped, view)
+    ns.Nav.Open('stripped')
+    local w = view.window
+    assert(w.tabButtons.stripped, 'its own tab'); eq(w.tabButtons.journal, nil)
+    eq(w:IsShown(), true); eq(journal:IsShown(), true)
+    eq(ns.Nav.lastIn.adventures, 'stripped'); eq(ns.Nav.last, 'journal')
+end)
+
 test('the Quests tab lists quests with names from the game, status filter, money, time and zone', function()
     local ns = newNs()
     installFrames()

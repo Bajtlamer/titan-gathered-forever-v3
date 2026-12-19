@@ -380,6 +380,22 @@ test('the sales ledger starts with the add-on, keeps its saved sales and answers
     assert(found, 'the newest sale is printed')
 end)
 
+test('/tgf instances opens the Instances tab of the Adventures window, and without a module says where it went', function()
+    local s, ns = fixture(); s:Start()
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)  -- not in the fixture's file list
+    eq(ns.OpenAdventures(), false)                                                        -- no module: no window
+    SlashCmdList.TITANGATHEREDFOREVERV3('instances')
+    assert(tostring(s.messages[#s.messages]):find('Instances module', 1, true), tostring(s.messages[#s.messages]))
+    local opened
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    ns.Nav.views.instances = { Show = function() opened = 'instances' end }
+    ns.InstancesView = {}
+    local count = #s.messages
+    SlashCmdList.TITANGATHEREDFOREVERV3('instances')
+    eq(opened, 'instances'); eq(#s.messages, count)
+    ns.InstancesView, ns.Nav.views.instances = nil, nil
+end)
+
 test('without the Auction house module the core starts, keeps the auction data and says where the features went', function()
     local s, ns = fixture(nil, nil, false, false, true); s:Start()
     eq(ns.AuctionScan, nil); eq(ns.Sales, nil)

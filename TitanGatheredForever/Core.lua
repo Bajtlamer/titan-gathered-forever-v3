@@ -19,9 +19,14 @@ function ns.IsPublic(value)
     return not issecretvalue(value)
 end
 
--- The Instances window lives in the optional Instances module (TitanGatheredForever_Instances).
+-- The Adventures window: its tabs come from the optional Instances and Groups modules. False when neither is loaded.
+function ns.OpenAdventures(id)
+    return ns.Nav ~= nil and ns.Nav.OpenStrip ~= nil and ns.Nav.OpenStrip('adventures', id)
+end
+
+-- The Instances tab lives in the optional Instances module (TitanGatheredForever_Instances).
 function ns.OpenInstances()
-    if ns.InstancesView then ns.InstancesView.Show(); return end
+    if ns.InstancesView and ns.OpenAdventures('instances') then return end
     ns.Print('The dungeon and raid runs come with the Instances module (TitanGatheredForever_Instances); enable it in the AddOns list.')
 end
 
