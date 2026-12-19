@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Release 0.6.150 (2026-12-19): published on GitHub, CurseForge and the website. The Journal's Levels view dates the level that was under way when recording began (first seen, the daily records or an estimate) and takes its time from the game's /played; it fixes one bug (the first recorded level had no date).
+
 Release 0.6.148 (2026-12-15): published on GitHub (tag v0.6.148, twenty-one assets byte-identical to the local package), CurseForge (eighteen files 10339361 to 10339380, Instances with the tool for the first time) and the website 1.4.34 (PR #27). It opens every window on the character played (This character, My professions and My recipes, Up to my level or skill, per-character profession switches, n/a for unknown values), adds Gathered materials to Crafting profit and fixes three bugs.
 
 Release 0.6.144 (2026-12-14): published on GitHub (tag v0.6.144, twenty-one assets byte-identical to the local package), CurseForge (seventeen files 10290791 to 10290812; Instances 0.6.144 uploaded by the owner by hand, approved the same day) and the website 1.4.32 (PR #23). It carries the daily records and Trends, the Instances module, the weapon type choice of Gear upgrades and twelve fixes.
