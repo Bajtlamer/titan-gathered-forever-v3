@@ -208,6 +208,7 @@ end
 local fitted = {}
 -- Dragging, size and the tab strip common to all tab windows.
 function Nav.Frame(window, id, standalone, strip)
+    strip = strip or Nav.StripOf(id)
     window:SetSize(Nav.WIDTH, Nav.HEIGHT)
     if window.SetClampRectInsets then window:SetClampRectInsets(0, 0, 0, -Nav.TAB_DEPTH) end
     Nav.FitToScreen(window)

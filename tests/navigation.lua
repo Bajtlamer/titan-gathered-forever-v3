@@ -289,4 +289,22 @@ test('OpenStrip returns false for an empty strip and opens the first or last use
     ns.Nav.OpenStrip('adventures'); eq(opened, 'instances')
 end)
 
+test('dragging a strip window saves its own position, not the main window one', function()
+    UIParent = {}
+    buttonsOnly()
+    local ns = load()
+    ns.db = { windowPositions = { nav = { 'CENTER', 'CENTER', 1, 2 } } }
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    local window = shownWindow()
+    function window:StartMoving() end
+    function window:StopMovingOrSizing() end
+    function window:GetPoint() return 'LEFT', nil, 'LEFT', 300, 40 end
+    ns.Nav.Frame(window, 'instances')
+    window.scripts.OnDragStop(window)
+    eq(ns.db.windowPositions.adventures[3], 300)
+    eq(ns.db.windowPositions.nav[3], 1)
+    assert(window.tabButtons.instances, 'its own strip'); eq(window.tabButtons.materials, nil)
+    UIParent = nil
+end)
+
 print('PASS ' .. passed .. ' navigation checks')
