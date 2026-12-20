@@ -1,0 +1,212 @@
+-- The Groups module: the group recorder (Groups.lua) and the people list (People.lua).
+local tests, failed = {}, 0
+local function test(name, fn) tests[#tests + 1] = { name, fn } end
+local function eq(actual, expected, what)
+    assert(actual == expected, (what and (what .. ': ') or '') .. 'expected ' .. tostring(expected) .. ', got ' .. tostring(actual))
+end
+
+local wall, state, mapID, hidden, timers
+
+local function member(name, realm, class, level) return { name = name, realm = realm, class = class, level = level, guid = 'Player-' .. name } end
+local function party(...)
+    state.inGroup, state.raid, state.units = true, false, {}
+    for index, m in ipairs({ ... }) do state.units['party' .. index] = m end
+end
+local function raid(...)
+    state.inGroup, state.raid, state.units = true, true, { raid1 = member('Me', nil, 'PRIEST', 20) }
+    state.units.raid1.guid = 'Player-Me'
+    for index, m in ipairs({ ... }) do state.units['raid' .. (index + 1)] = m end
+end
+local function alone() state.inGroup, state.raid, state.units = false, false, {} end
+
+local calls
+local function newNs(withPeople)
+    wall, mapID, hidden, timers = 1000000, 1436, {}, {}
+    state = { kind = 'none', inside = false }
+    alone()
+    _G.time = function() return wall end
+    _G.date = os.date
+    _G.GetRealmName = function() return 'Forever' end
+    _G.IsInGroup = function() return state.inGroup end
+    _G.IsInRaid = function() return state.raid end
+    _G.GetNumGroupMembers = function() local n = 0; for _ in pairs(state.units) do n = n + 1 end; return state.inGroup and (state.raid and n or n + 1) or 0 end
+    _G.UnitExists = function(unit) return unit == 'player' or state.units[unit] ~= nil end
+    _G.UnitName = function(unit)
+        if unit == 'player' then return 'Me' end
+        local u = state.units[unit]
+        if u then return hidden[u.name] and 'SECRET' or u.name, u.realm end
+    end
+    _G.UnitClass = function(unit) local u = state.units[unit]; if u then return u.class, u.class end end
+    _G.UnitLevel = function(unit) local u = state.units[unit]; return u and u.level or 20 end
+    _G.UnitGUID = function(unit) if unit == 'player' then return 'Player-Me' end local u = state.units[unit]; return u and u.guid end
+    _G.IsInInstance = function() return state.inside, state.kind end
+    _G.GetInstanceInfo = function() return state.instanceName, state.kind, 1, nil, 5, 0, false, state.instanceMap end
+    _G.C_Map = { GetBestMapForUnit = function() return mapID end }
+    _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    _G.GetMoney = function() return state.money or 0 end
+    _G.UnitXP = function() return state.xp or 0 end
+    _G.UnitXPMax = function() return state.xpMax or 1000 end
+    _G.CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end } end
+    local ns = { characterID = 'Player-Me', db = {}, IsPublic = function(value) return value ~= 'SECRET' end }
+    _G.TitanGatheredForever = ns
+    calls = { seen = {}, joined = {}, time = {}, together = {} }
+    if withPeople then
+        assert(loadfile('TitanGatheredForever_Groups/People.lua'))('TitanGatheredForever_Groups', ns)
+    else
+        ns.People = {
+            Seen = function(key, info, at) calls.seen[#calls.seen + 1] = { key, info, at } end,
+            Joined = function(key, groupID) calls.joined[#calls.joined + 1] = { key, groupID } end,
+            AddTime = function(key, seconds) calls.time[key] = (calls.time[key] or 0) + seconds end,
+            Together = function(key, field) calls.together[key .. ':' .. field] = (calls.together[key .. ':' .. field] or 0) + 1 end,
+        }
+    end
+    assert(loadfile('TitanGatheredForever_Groups/Groups.lua'))('TitanGatheredForever_Groups', ns)
+    return ns
+end
+local function fire(ns, event, ...) ns.Groups.Handle(event, ...) end
+local function groups(ns) return ns.db.groups.list end
+local function runTimers() local list = timers; timers = {}; for _, fn in ipairs(list) do fn() end end
+
+local STEF, SOLIS, CHERNIQ = member('Stef', 'Sidors', 'WARRIOR', 24), member('Solis', 'Starfall', 'DRUID', 16), member('Cherniq', 'Fokusnik', 'WARLOCK', 14)
+
+-- Task 2: lifecycle and stints ----------------------------------------------------------------------------------------
+
+test('joining a party opens a group with a stint per member', function()
+    local ns = newNs()
+    party(STEF, SOLIS)
+    fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = ns.Groups.Current()
+    eq(#groups(ns), 1); eq(group.startAt, wall); eq(group.realm, 'Forever'); eq(group.character, 'Player-Me')
+    eq(group.maxSize, 3); eq(group.raid, false)
+    local stef = group.members['Stef-Sidors']
+    eq(stef.class, 'WARRIOR'); eq(stef.level, 24); eq(stef.guid, 'Player-Stef'); eq(#stef.stints, 1); eq(stef.stints[1].from, wall)
+    eq(group.members['Me-Forever'], nil, 'the character is not a member')
+    eq(#calls.joined, 2); eq(calls.joined[1][2], group.id)
+end)
+
+test('a member who leaves closes the stint and adds the seconds', function()
+    local ns = newNs()
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local solis = ns.Groups.Current().members['Solis-Starfall']
+    eq(solis.stints[1].to, wall); eq(solis.seconds, 600); eq(calls.time['Solis-Starfall'], 600)
+    eq(ns.Groups.Current().members['Stef-Sidors'].stints[1].to, nil)
+end)
+
+test('a member who returns gets a second stint and is counted once', function()
+    local ns = newNs()
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 300; party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 100; party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 200; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local solis = groups(ns)[1].members['Solis-Starfall']
+    eq(#solis.stints, 2); eq(solis.seconds, 500); eq(calls.time['Solis-Starfall'], 500)
+    local joins = 0
+    for _, call in ipairs(calls.joined) do if call[1] == 'Solis-Starfall' then joins = joins + 1; eq(call[2], groups(ns)[1].id) end end
+    eq(joins, 2, 'People.Joined counts the group once by its id')
+end)
+
+test('the group ends when it disbands or the character leaves', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 900; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(groups(ns)[1].endAt, wall); eq(groups(ns)[1].active, 900); eq(ns.Groups.Current(), nil)
+    eq(groups(ns)[1].members['Stef-Sidors'].seconds, 900)
+    party(SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 60
+    fire(ns, 'GROUP_LEFT')
+    eq(#groups(ns), 2); eq(groups(ns)[2].endAt, wall); eq(ns.Groups.Current(), nil)
+end)
+
+test('party to raid is the same group', function()
+    local ns = newNs()
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 60
+    raid(STEF, SOLIS, CHERNIQ, member('Fifth', nil, 'MAGE', 20), member('Sixth', nil, 'ROGUE', 20))
+    fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(#groups(ns), 1)
+    local group = ns.Groups.Current()
+    eq(group.raid, true); eq(group.maxSize, 6); eq(#group.members['Stef-Sidors'].stints, 1)
+    eq(group.members['Fifth-Forever'].class, 'MAGE', 'a same-realm member carries the realm too')
+    eq(group.members['Me-Forever'], nil)
+end)
+
+test('a reload while grouped continues the group and the stints', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; fire(ns, 'PLAYER_LOGOUT')
+    wall = wall + 20; fire(ns, 'PLAYER_ENTERING_WORLD', false, true)
+    wall = wall + 400; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = groups(ns)[1]
+    local stef = group.members['Stef-Sidors']
+    eq(#groups(ns), 1); eq(#stef.stints, 1); eq(stef.seconds, 1000); eq(calls.time['Stef-Sidors'], 1000)
+    eq(group.active, 1000)
+end)
+
+test('a logout pauses time and a later login resumes it', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; fire(ns, 'PLAYER_LOGOUT')
+    wall = wall + 8 * 3600; fire(ns, 'PLAYER_ENTERING_WORLD', true, false)
+    wall = wall + 300; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = groups(ns)[1]
+    local stef = group.members['Stef-Sidors']
+    eq(#stef.stints, 2); eq(stef.stints[1].paused, true); eq(stef.seconds, 900); eq(group.active, 900)
+    eq(group.endAt, wall)
+end)
+
+test('a group found disbanded at login ends at the logout time', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; fire(ns, 'PLAYER_LOGOUT')
+    local logout = wall
+    wall = wall + 3600; alone(); fire(ns, 'PLAYER_ENTERING_WORLD', true, false)
+    eq(groups(ns)[1].endAt, nil, 'the roster may not be loaded yet: the close waits')
+    runTimers()
+    eq(groups(ns)[1].endAt, logout); eq(groups(ns)[1].active, 600); eq(groups(ns)[1].members['Stef-Sidors'].seconds, 600)
+end)
+
+test('a battleground raid is not recorded and the home party continues', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 300
+    state.inside, state.kind = true, 'pvp'
+    raid(member('Random', 'Elsewhere', 'PALADIN', 30)); fire(ns, 'PLAYER_ENTERING_WORLD', false, false); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 1200
+    state.inside, state.kind = false, 'none'
+    party(STEF); fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+    wall = wall + 100; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(#groups(ns), 1)
+    local group = groups(ns)[1]
+    eq(group.members['Random-Elsewhere'], nil); eq(group.active, 400); eq(group.members['Stef-Sidors'].seconds, 400)
+end)
+
+test('unnamed members are skipped until named', function()
+    local ns = newNs()
+    party(member('Unknown', nil, 'MAGE', 1), STEF)
+    hidden.Stef = true
+    fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = ns.Groups.Current()
+    eq(next(group.members), nil)
+    hidden.Stef = nil
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(group.members['Stef-Sidors'].class, 'WARRIOR')
+    eq(ns.Groups.MemberKey('Unknown', nil), nil); eq(ns.Groups.MemberKey('', 'X'), nil); eq(ns.Groups.MemberKey('Ann', ''), 'Ann-Forever')
+end)
+
+test('zones are kept in order without repeats', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    fire(ns, 'ZONE_CHANGED_NEW_AREA')
+    mapID = 1426; wall = wall + 10; fire(ns, 'ZONE_CHANGED_NEW_AREA')
+    mapID = 1436; wall = wall + 10; fire(ns, 'ZONE_CHANGED_NEW_AREA')
+    local zones = ns.Groups.Current().zones
+    eq(#zones, 3); eq(zones[1].mapID, 1436); eq(zones[2].mapID, 1426); eq(zones[3].mapID, 1436)
+end)
+
+for _, t in ipairs(tests) do
+    local ok, problem = pcall(t[2])
+    if ok then print('PASS ' .. t[1]) else failed = failed + 1; print('FAIL ' .. t[1] .. ': ' .. tostring(problem)) end
+end
+if failed > 0 then error(failed .. ' groups test(s) failed') end
