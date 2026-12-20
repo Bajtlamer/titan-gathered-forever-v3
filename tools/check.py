@@ -32,6 +32,7 @@ commands = [
     [runtime, 'tests/chests.lua'],
     [runtime, 'tests/buffs.lua'],
     [runtime, 'tests/groups.lua'],
+    [runtime, 'tests/groups_view.lua'],
     [runtime, 'tests/addon_loading.lua'],
     [runtime, 'tests/presentation.lua'],
     [runtime, 'tests/gathering.lua'],
