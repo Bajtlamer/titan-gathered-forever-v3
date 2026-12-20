@@ -205,6 +205,99 @@ test('zones are kept in order without repeats', function()
     eq(#zones, 3); eq(zones[1].mapID, 1436); eq(zones[2].mapID, 1426); eq(zones[3].mapID, 1436)
 end)
 
+-- Task 3: results, visits and together counters ---------------------------------------------------------------------
+
+local function enter(ns, map, name)
+    state.inside, state.kind, state.instanceMap, state.instanceName = true, 'party', map, name
+    fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+end
+local function leave(ns)
+    state.inside, state.kind, state.instanceMap, state.instanceName = false, 'none', nil, nil
+    fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+end
+
+test('open-world kills, deaths, experience and money count, inside an instance they do not', function()
+    local ns = newNs()
+    state.money, state.xp, state.xpMax = 1000, 100, 1000
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    fire(ns, 'PARTY_KILL'); fire(ns, 'PARTY_KILL'); fire(ns, 'PLAYER_DEAD')
+    state.money = 1500; fire(ns, 'PLAYER_MONEY')
+    state.money = 1400; fire(ns, 'PLAYER_MONEY')
+    state.xp = 900; fire(ns, 'PLAYER_XP_UPDATE')
+    state.xp, state.xpMax = 50, 1200; fire(ns, 'PLAYER_XP_UPDATE')   -- a level-up: 100 to the end of the bar, then 50
+    local group = ns.Groups.Current()
+    eq(group.kills, 2); eq(group.deaths, 1); eq(group.gained, 500); eq(group.spent, 100); eq(group.xp, 950)
+    enter(ns, 34, 'Stormwind Stockade')
+    fire(ns, 'PARTY_KILL'); fire(ns, 'PLAYER_DEAD'); state.money = 3000; fire(ns, 'PLAYER_MONEY'); state.xp = 500; fire(ns, 'PLAYER_XP_UPDATE')
+    eq(group.kills, 2); eq(group.deaths, 1); eq(group.gained, 500); eq(group.xp, 950)
+    leave(ns)
+    state.money = 3100; fire(ns, 'PLAYER_MONEY')
+    eq(group.gained, 600, 'money changed inside is not counted after leaving either')
+end)
+
+test('an instance visit counts a run for every member present and links to the Instances run', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 60
+    enter(ns, 34, 'Stormwind Stockade')
+    local group = ns.Groups.Current()
+    eq(#group.visits, 1); eq(group.visits[1].map, 34); eq(group.visits[1].name, 'Stormwind Stockade'); eq(group.visits[1].at, wall)
+    eq(calls.together['Stef-Sidors:runs'], 1)
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(calls.together['Solis-Starfall:runs'], 1, 'a member who joins inside gets the run once')
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE'); party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(calls.together['Solis-Starfall:runs'], 1)
+    wall = wall + 600; leave(ns)
+    eq(group.visits[1].leftAt, wall)
+    wall = wall + 300; enter(ns, 34, 'Stormwind Stockade')
+    eq(#group.visits, 1, 'back within 30 minutes is the same visit'); eq(calls.together['Stef-Sidors:runs'], 1)
+    wall = wall + 600; leave(ns); wall = wall + 1801; enter(ns, 34, 'Stormwind Stockade')
+    eq(#group.visits, 2); eq(calls.together['Stef-Sidors:runs'], 2)
+    ns.db.instances = { runs = { { realm = 'Forever', character = 'Player-Me', map = 34, startAt = group.visits[1].at + 30 },
+                                  { realm = 'Forever', character = 'Player-Other', map = 34, startAt = group.visits[1].at } } }
+    eq(ns.Groups.RunOf(group.visits[1], group), ns.db.instances.runs[1])
+    eq(ns.Groups.RunOf(group.visits[2], group), nil)
+end)
+
+test('boss kills and wipes count for the members present', function()
+    local ns = newNs()
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    enter(ns, 34, 'Stormwind Stockade')
+    fire(ns, 'ENCOUNTER_END', 1, 'Targorr', 1, 5, 0)
+    fire(ns, 'ENCOUNTER_END', 1, 'Targorr', 1, 5, 1)
+    fire(ns, 'ENCOUNTER_END', 1, 'Targorr', 1, 5, 1)                -- the same kill reported twice
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 120
+    fire(ns, 'ENCOUNTER_END', 2, 'Kam', 1, 5, 1)
+    eq(calls.together['Stef-Sidors:wipes'], 1); eq(calls.together['Stef-Sidors:bosses'], 2)
+    eq(calls.together['Solis-Starfall:wipes'], 1); eq(calls.together['Solis-Starfall:bosses'], 1)
+    leave(ns)
+    fire(ns, 'ENCOUNTER_END', 3, 'World', 1, 5, 1)
+    eq(calls.together['Stef-Sidors:bosses'], 2, 'not counted outside an instance')
+end)
+
+test('a death counts for the members present', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    fire(ns, 'PLAYER_DEAD')
+    enter(ns, 34, 'Stormwind Stockade'); fire(ns, 'PLAYER_DEAD')
+    eq(calls.together['Stef-Sidors:deaths'], 2)
+end)
+
+test('the group list keeps the newest 1000', function()
+    local ns = newNs()
+    ns.Groups.MAX = 3
+    for index = 1, 5 do
+        party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+        wall = wall + 10; alone(); fire(ns, 'GROUP_ROSTER_UPDATE'); wall = wall + 10
+    end
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(#groups(ns), 3)
+    eq(groups(ns)[3], ns.Groups.Current(), 'the open group is kept and still current')
+    eq(groups(ns)[1].startAt, 1000000 + 60, 'the oldest closed groups were dropped')
+    eq(ns.Groups.MAX, 3); ns.Groups.MAX = 1000
+end)
+
 for _, t in ipairs(tests) do
     local ok, problem = pcall(t[2])
     if ok then print('PASS ' .. t[1]) else failed = failed + 1; print('FAIL ' .. t[1] .. ': ' .. tostring(problem)) end

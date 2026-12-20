@@ -138,13 +138,86 @@ local function trim(db)
     end
 end
 
+local snapshot = {}
+local function measure()
+    snapshot.money = call(GetMoney)
+    snapshot.xp, snapshot.xpMax = call(UnitXP, 'player'), call(UnitXPMax, 'player')
+end
+
 local function open(db, realm, character, at)
     local group = { id = tostring(at) .. ':' .. character, realm = realm, character = character, startAt = at, lastAt = at,
         active = 0, activeFrom = at, maxSize = 1, members = {}, zones = {}, visits = {} }
     db.list[#db.list + 1] = group
     db.current[realm .. '/' .. character] = #db.list
+    trim(db)
     addZone(group, at)
+    measure()
     return group
+end
+
+-- The members in the group right now (an open stint).
+local function present(group)
+    local list = {}
+    for key, member in pairs(group.members) do
+        local last = member.stints[#member.stints]
+        if last and not last.to then list[#list + 1] = key end
+    end
+    table.sort(list)
+    return list
+end
+
+local function together(group, field)
+    for _, key in ipairs(present(group)) do people('Together', key, field) end
+end
+
+local function add(group, field, amount)
+    if integer(amount) and amount > 0 then group[field] = (integer(group[field]) and group[field] or 0) + amount end
+end
+
+-- The visit under way: inside an instance, the last visit without leftAt.
+local function openVisit(group)
+    local last = group.visits[#group.visits]
+    if last and not last.leftAt then return last end
+end
+
+-- A member present during a visit gets the run once, also when joining inside.
+local function countRun(visit, key)
+    if type(visit.members) ~= 'table' then visit.members = {} end
+    if visit.members[key] then return end
+    visit.members[key] = true
+    people('Together', key, 'runs')
+end
+
+-- Inside a dungeon or raid: a new visit unless it is the last one again within CONTINUE (a corpse run, a quest outside).
+local function visit(group, at)
+    local where = place()
+    if where == 'party' or where == 'raid' then
+        local name, _, _, _, _, _, _, map = call(GetInstanceInfo)
+        if not integer(map) or map == 0 then return end
+        local last = group.visits[#group.visits]
+        local current
+        if last and last.map == map and (not last.leftAt or at - last.leftAt <= Groups.CONTINUE) then
+            last.leftAt, current = nil, last
+        else
+            current = { map = map, name = public(name) and type(name) == 'string' and name or nil, kind = where, at = at }
+            group.visits[#group.visits + 1] = current
+        end
+        for _, key in ipairs(present(group)) do countRun(current, key) end
+    elseif where == 'none' then
+        local last = openVisit(group)
+        if last then last.leftAt = at end
+    end
+end
+
+-- The Instances run of a visit, from the saved runs (the Instances module need not be loaded): the same realm,
+-- character and map, started within two minutes of entering.
+function Groups.RunOf(entry, group)
+    local runs = ns.db and type(ns.db.instances) == 'table' and type(ns.db.instances.runs) == 'table' and ns.db.instances.runs
+    if not (runs and type(entry) == 'table' and type(group) == 'table') then return end
+    for _, run in ipairs(runs) do
+        if type(run) == 'table' and run.realm == group.realm and run.character == group.character and run.map == entry.map
+            and integer(run.startAt) and math.abs(run.startAt - entry.at) <= 120 then return run end
+    end
 end
 
 -- Pause: every open stint ends here (paused) and its time is added; the group stops counting active time.
@@ -228,6 +301,8 @@ function Groups.Sync(at, settled)
             member.stints[#member.stints + 1] = { from = at }
             people('Joined', key, group.id)
         end
+        local inside = openVisit(group)
+        if inside and (where == 'party' or where == 'raid') then countRun(inside, key) end
         people('Seen', key, info, at)
     end
     for key, member in pairs(group.members) do
@@ -254,7 +329,8 @@ end
 function handlers.PLAYER_ENTERING_WORLD()
     Groups.Sync(now(), false)
     local group = Groups.Current()
-    if group and not group.pausedAt then addZone(group, now()) end
+    if group and not group.pausedAt then addZone(group, now()); visit(group, now()) end
+    measure()
 end
 
 function handlers.PLAYER_LOGOUT()
@@ -265,6 +341,60 @@ end
 function handlers.ZONE_CHANGED_NEW_AREA()
     local group = Groups.Current()
     if group and not group.pausedAt then addZone(group, now()) end
+end
+
+-- The results of the group: counted only in the open world; inside an instance the Instances module has them.
+local function openWorldGroup()
+    local group = Groups.Current()
+    if group and not group.pausedAt and place() == 'none' then return group end
+end
+
+function handlers.PARTY_KILL()
+    local group = openWorldGroup()
+    if group then add(group, 'kills', 1); group.lastAt = now() end
+end
+
+function handlers.PLAYER_DEAD()
+    local group = Groups.Current()
+    local where = place()
+    if not group or group.pausedAt or not where or where == 'pvp' or where == 'arena' then return end
+    if where == 'none' then add(group, 'deaths', 1) end
+    together(group, 'deaths')
+end
+
+function handlers.PLAYER_MONEY()
+    local balance, last = call(GetMoney), snapshot.money
+    snapshot.money = balance
+    local group = openWorldGroup()
+    if not (group and integer(balance) and integer(last)) then return end
+    if balance > last then add(group, 'gained', balance - last) elseif balance < last then add(group, 'spent', last - balance) end
+end
+
+-- The bar rolled over (a level-up): the rest of the old bar plus the new experience (as in Instances.lua).
+function handlers.PLAYER_XP_UPDATE()
+    local xp, xpMax = call(UnitXP, 'player'), call(UnitXPMax, 'player')
+    local lastXP, lastMax = snapshot.xp, snapshot.xpMax
+    snapshot.xp, snapshot.xpMax = xp, xpMax
+    local group = openWorldGroup()
+    if not (group and integer(xp) and integer(lastXP) and integer(lastMax)) then return end
+    add(group, 'xp', xp < lastXP and (lastMax - lastXP) + xp or xp - lastXP)
+end
+
+-- A boss of a dungeon or raid: a kill (success 1) or a wipe, for the members present. The same kill reported again
+-- within a minute counts once.
+function handlers.ENCOUNTER_END(id, _, _, _, success)
+    local group = Groups.Current()
+    local where = place()
+    if not group or group.pausedAt or not (where == 'party' or where == 'raid') or not integer(id) or not public(success) then return end
+    local at = now()
+    if success == 1 then
+        local last = group.lastBoss
+        if type(last) == 'table' and last.id == id and at - (last.at or 0) < 60 then return end
+        group.lastBoss = { id = id, at = at }
+        together(group, 'bosses')
+    else
+        together(group, 'wipes')
+    end
 end
 
 function Groups.Handle(event, ...)
