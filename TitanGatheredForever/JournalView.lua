@@ -1,7 +1,8 @@
 local _, ns = ...
 -- The Journal tab: one window whose views are chosen in a combo box. Levels (time and experience per level), Quests
 -- (QuestsView), Creatures, Creature drops and Rare creatures (KillsView), Deaths (where and when), Reputation (what
--- was gained per faction, today and in the last seven days) and Chests (objects opened and locks picked).
+-- was gained per faction, today and in the last seven days), Chests (objects opened and locks picked) and Buffs (buffs
+-- cast on players outside the group, Buffs.lua).
 local View = {}
 ns.JournalView = View
 
@@ -312,10 +313,88 @@ function View.ChestFooter(_, rows)
         .. Style.Label('. Money: ') .. ns.Economy.Coin(copper)
 end
 
+-- Buffs (Buffs.lua) ---------------------------------------------------------------------------------------------------
+
+function View.BuffRows() return ns.Buffs and ns.Buffs.Rows(realm(), View.character or nil) or {} end
+
+local function buffName(row) return row.name or ('Spell ' .. tostring(row.spellID)) end
+
+function View.BuffCells(row)
+    local zone = List.Zone(row.topMap)
+    return {
+        Style.Value(buffName(row)),
+        number(row.casts),
+        number(row.players),
+        number(row.failed),
+        zone and Style.Value(zone) or List.Unknown(),
+        row.lastAt and List.DateTime(row.lastAt) or List.Unknown(),
+        Style.Value(characterLabel(row.character)),
+    }
+end
+
+function View.BuffSort(row, column)
+    if column == 1 then return string.lower(buffName(row)) end
+    if column == 2 then return row.casts end
+    if column == 3 then return row.players end
+    if column == 4 then return row.failed end
+    if column == 5 then local zone = List.Zone(row.topMap); return zone and string.lower(zone) or nil end
+    if column == 6 then return row.lastAt end
+    return string.lower(characterLabel(row.character))
+end
+function View.BuffTie(a, b)
+    if a.casts ~= b.casts then return a.casts > b.casts end
+    if buffName(a) ~= buffName(b) then return buffName(a) < buffName(b) end
+    return characterTie(a, b)
+end
+
+local function sortedCounts(map, count)
+    local list = {}
+    for key, value in pairs(type(map) == 'table' and map or {}) do list[#list + 1] = { key, count(value), value } end
+    table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return tostring(a[1]) < tostring(b[1]) end)
+    return list
+end
+
+function View.BuffTooltip(tip, row)
+    local entry = row.entry
+    tip:AddLine(Style.Value(buffName(row)))
+    line(tip, 'Casts', Style.Value(row.casts))
+    if row.failed > 0 then line(tip, 'Failed casts', Style.Value(row.failed)) end
+    line(tip, 'Players', Style.Value(row.players))
+    line(tip, 'Character', Style.Value(characterLabel(row.character)))
+    local players = sortedCounts(entry.players, function(player) return type(player) == 'table' and player.n or 0 end)
+    if #players > 0 then
+        Style.Section(tip, 'Buffed most')
+        for index = 1, math.min(10, #players) do
+            local player = players[index]
+            local last = type(player[3]) == 'table' and player[3].lastAt
+            tip:AddDoubleLine(Style.Value(player[1]), Style.Value(player[2]) .. (last and (Style.Label(', last ') .. Style.Date(date('%Y-%m-%d', last))) or ''))
+            Style.Small(tip)
+        end
+    end
+    local maps = sortedCounts(entry.maps, function(n) return n end)
+    if #maps > 0 then
+        Style.Section(tip, 'Zones')
+        for _, map in ipairs(maps) do line(tip, List.Zone(map[1]) or ('Map ' .. map[1]), Style.Value(map[2])) end
+    end
+end
+
+function View.BuffFooter(_, rows)
+    local casts, players = 0, {}
+    for _, row in ipairs(rows) do
+        casts = casts + row.casts
+        for key in pairs(type(row.entry.players) == 'table' and row.entry.players or {}) do players[key] = true end
+    end
+    local distinct = 0
+    for _ in pairs(players) do distinct = distinct + 1 end
+    return Style.Label('Listed: ') .. Style.Value(#rows) .. Style.Label(#rows == 1 and ' buff, ' or ' buffs, ')
+        .. Style.Value(casts) .. Style.Label(casts == 1 and ' cast on ' or ' casts on ')
+        .. Style.Value(distinct) .. Style.Label(distinct == 1 and ' player.' or ' players.')
+end
+
 List.DefaultCharacter(View)
 
 -- One character choice for every view of the tab; each view lists the characters of its own records.
-local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation', chests = 'chests' }
+local stores = { levels = 'levels', deaths = 'deaths', reputation = 'reputation', chests = 'chests', buffs = 'buffs' }
 local function storeOf(mode)
     return stores[mode] or (ns.KillsView and ns.KillsView.store[mode]) or 'levels'
 end
@@ -386,6 +465,21 @@ local journalModes = {
         end,
         footer = View.ChestFooter, what = 'openings', tooltip = View.ChestTooltip, click = View.ChestClick,
         empty = 'No chest or object opened yet. Open one, or pick a lock, and it appears here.' },
+    { value = 'buffs', label = 'Buffs',
+        note = 'Buffs you cast on players outside your group, in the open world (cities included), since version 0.6.154. '
+            .. 'Failed casts are counted apart. Hover a row for the players buffed most and the zones.',
+        columns = { { 'Buff', 0, 200, 'text' }, { 'Casts', 205, 60, 'number' }, { 'Players', 270, 60, 'number' },
+            { 'Failed', 335, 55, 'number' }, { 'Zone', 395, 170, 'text' }, { 'Last cast', 570, 115, 'number' },
+            { 'Character', 690, 120, 'text' } },
+        sortKey = 'journalBuffs', default = { column = 2, descending = true },
+        rows = View.BuffRows, cells = View.BuffCells, sortValue = View.BuffSort, tie = View.BuffTie,
+        search = function(row)
+            local text = { buffName(row) }
+            for key in pairs(type(row.entry.players) == 'table' and row.entry.players or {}) do text[#text + 1] = key end
+            return string.lower(table.concat(text, ' '))
+        end,
+        footer = View.BuffFooter, what = 'buffs', tooltip = View.BuffTooltip,
+        empty = 'No buff cast on another player yet. Buff a player outside your group in the open world and it appears here.' },
 }
 
 -- The views in the combo box: the character's progress first, then the kill lists, then deaths and reputation.
@@ -395,6 +489,7 @@ for _, mode in ipairs(ns.KillsView and ns.KillsView.modes or {}) do modes[#modes
 modes[#modes + 1] = journalModes[2]
 modes[#modes + 1] = journalModes[3]
 modes[#modes + 1] = journalModes[4]
+if ns.Buffs then modes[#modes + 1] = journalModes[5] end
 if ns.KillsView and ns.KillsView.typeFilter then filters[#filters + 1] = ns.KillsView.typeFilter end
 if ns.KillsView and ns.KillsView.levelFilter then filters[#filters + 1] = ns.KillsView.levelFilter end
 
