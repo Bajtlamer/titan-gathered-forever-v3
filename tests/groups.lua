@@ -298,6 +298,61 @@ test('the group list keeps the newest 1000', function()
     eq(ns.Groups.MAX, 3); ns.Groups.MAX = 1000
 end)
 
+-- Task 4: the people list ---------------------------------------------------------------------------------------------
+
+test('a person is counted once per group and keeps the time together', function()
+    local ns = newNs(true)
+    party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 300; party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 100; party(STEF, SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 200; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local solis = ns.db.groups.people.Forever['Solis-Starfall']
+    eq(solis.name, 'Solis'); eq(solis.realm, 'Starfall'); eq(solis.class, 'DRUID'); eq(solis.level, 16)
+    eq(solis.groups, 1); eq(solis.seconds, 500); eq(solis.firstAt, 1000000); eq(solis.lastAt, 1000000 + 400)
+    wall = wall + 60; party(SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
+    enter(ns, 34, 'Stormwind Stockade'); fire(ns, 'ENCOUNTER_END', 1, 'Targorr', 1, 5, 0); fire(ns, 'PLAYER_DEAD')
+    eq(solis.groups, 2); eq(solis.runs, 1); eq(solis.wipes, 1); eq(solis.deaths, 1); eq(solis.bosses, nil)
+    local azjol = ns.People.Seen('Krag-Azjol-Nerub', {}, wall)
+    eq(ns.db.groups.people.Forever['Krag-Azjol-Nerub'].name, 'Krag'); eq(ns.db.groups.people.Forever['Krag-Azjol-Nerub'].realm, 'Azjol-Nerub')
+end)
+
+test('familiarity follows groups and time', function()
+    local ns = newNs(true)
+    local F = ns.People.Familiarity
+    eq(F({ groups = 1 }), 'New'); eq(F({ groups = 2 }), 'Met'); eq(F({ groups = 3 }), 'Met'); eq(F({ groups = 4 }), 'Regular')
+    eq(F({ groups = 9 }), 'Regular'); eq(F({ groups = 10 }), 'Trusted')
+    eq(F({ groups = 1, seconds = 7199 }), 'New'); eq(F({ groups = 1, seconds = 7200 }), 'Regular')
+    eq(F({ groups = 1, seconds = 36000 }), 'Trusted'); eq(F({}), 'New')
+end)
+
+test("stars and memo are the owner's and can be cleared", function()
+    local ns = newNs(true)
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local P, stef = ns.People, ns.db.groups.people.Forever['Stef-Sidors']
+    eq(stef.stars, nil, 'unrated stays unrated')
+    P.SetStars('Stef-Sidors', 4); eq(stef.stars, 4); eq(stef.ratedAt, wall)
+    P.SetStars('Stef-Sidors', 0); eq(stef.stars, 4); P.SetStars('Stef-Sidors', 6); eq(stef.stars, 4); P.SetStars('Stef-Sidors', 2.5); eq(stef.stars, 4)
+    P.SetStars('Stef-Sidors', nil); eq(stef.stars, nil)
+    P.SetMemo('Stef-Sidors', '  great tank, stayed for the whole run  '); eq(stef.memo, 'great tank, stayed for the whole run')
+    P.SetMemo('Stef-Sidors', string.rep('x', 400)); eq(#stef.memo, 300)
+    P.SetMemo('Stef-Sidors', '   '); eq(stef.memo, nil)
+    P.SetStars('Nobody-Here', 3); eq(ns.db.groups.people.Forever['Nobody-Here'], nil, 'only people already listed')
+end)
+
+test('buffs given are read from the buff counter by name', function()
+    local ns = newNs(true)
+    party(STEF, member('Fifth', nil, 'MAGE', 20)); fire(ns, 'GROUP_ROSTER_UPDATE')
+    ns.db.buffs = { Forever = {
+        ['Player-Me'] = { spells = { [1244] = { players = { ['Stef-Sidors'] = { n = 2 }, ['Fifth'] = { n = 1 } } } } },
+        ['Player-Alt'] = { spells = { [1459] = { players = { ['Stef-Sidors'] = { n = 3 } } } } } } }
+    local byKey = {}
+    for _, row in ipairs(ns.People.Rows('Forever')) do byKey[row.key] = row end
+    eq(byKey['Stef-Sidors'].buffs, 5); eq(byKey['Fifth-Forever'].buffs, 1); eq(byKey['Stef-Sidors'].familiarity, 'New')
+    eq(byKey['Stef-Sidors'].person.class, 'WARRIOR')
+    ns.db.buffs = nil
+    eq(ns.People.Rows('Forever')[1].buffs, 0)
+end)
+
 for _, t in ipairs(tests) do
     local ok, problem = pcall(t[2])
     if ok then print('PASS ' .. t[1]) else failed = failed + 1; print('FAIL ' .. t[1] .. ': ' .. tostring(problem)) end
