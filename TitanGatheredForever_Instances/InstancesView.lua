@@ -1,6 +1,6 @@
 -- Part of the Instances module (TitanGatheredForever_Instances): it runs on the shared core namespace.
 local ns = TitanGatheredForever or select(2, ...)
--- The Instances window: one row per dungeon or raid run (Instances.lua), newest first, in a separate window (the tab
+-- The Instances tab: one row per dungeon or raid run (Instances.lua), newest first, in the Adventures window (the tab
 -- strip of the main window is full). Filters: character and instance. Hover a run for the bosses with the time into the
 -- run, the bosses still alive, the loot, the rolls and the money.
 local View = {}
@@ -173,9 +173,12 @@ local instanceFilter = { width = 200, get = function() return View.map end,
 
 View.map = false
 List.DefaultCharacter(View)
+-- The Instances tab of the Adventures window (since 0.6.153; before, a standalone window). The core keeps the strip
+-- empty, so the window exists only with a module that adds a tab (Instances, Groups).
+ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
 View.view = List.Create({
-    id = 'instances', frameName = 'TitanGatheredForeverInstancesWindow', title = 'Titan Gathered Forever Instances',
-    standalone = true, filters = { characterFilter, instanceFilter },
+    id = 'instances', frameName = 'TitanGatheredForeverInstancesWindow', title = 'Titan Gathered Forever Adventures',
+    strip = 'adventures', filters = { characterFilter, instanceFilter },
     note = 'Every dungeon and raid run since version 0.6.122, from entering to leaving (back within 30 minutes is the same run; a '
         .. 'boss of the run dying again starts a new one). Bosses: killed of the total from the client\'s boss list; a total with * is not yet confirmed by a full '
         .. 'clear, and optional (summoned or rare) bosses are not counted. Kills are those of the whole group since 0.6.130. '
