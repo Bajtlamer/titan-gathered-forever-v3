@@ -318,6 +318,18 @@ function Gear.FormatEffect(entry)
 end
 
 local WEAPON_SLOTS = { [16] = true, [17] = true, [18] = true }
+-- The items with a weapon DPS: a shield, an off-hand item and a relic are not weapons.
+local WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_2HWEAPON = true,
+    INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+
+-- A weapon must have at least the weapon DPS of the one worn in the slot (owner, 2026-12-20): true when it has, false when
+-- it has less, nil when either DPS cannot be read. Anything else passes.
+local function reachesDPS(candidate, current, slot)
+    if not (WEAPON_SLOTS[slot] and WEAPONS[candidate.equip]) then return true end
+    local own, worn = candidate.stats.dps, current.stats.dps
+    if own == nil or worn == nil then return nil end
+    return own >= worn
+end
 Gear.DAMAGE_KEYS = { dps = { 'ITEM_MOD_DAMAGE_PER_SECOND_SHORT' }, ap = { 'ITEM_MOD_ATTACK_POWER_SHORT' },
     rap = { 'ITEM_MOD_RANGED_ATTACK_POWER_SHORT' }, spell = { 'ITEM_MOD_SPELL_POWER_SHORT', 'ITEM_MOD_SPELL_DAMAGE_DONE_SHORT' } }
 
@@ -345,9 +357,10 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
             and (candidate.equip ~= 'INVTYPE_WEAPON' and candidate.equip ~= 'INVTYPE_WEAPONOFFHAND' or character.dualWield))
         if (not selectedSlot or selectedSlot == slot) and allowed and current ~= nil then
             local armor = Gear.ArmorType(slot, armorChoice, current)
-            if current == false or (twoHand and offHand == false) then
+            local floor = current and reachesDPS(candidate, current, slot)
+            if current == false or (twoHand and offHand == false) or floor == nil then
                 unknown = true
-            elseif (not armor or candidate.armor == armor)
+            elseif floor and (not armor or candidate.armor == armor)
                 and not (WEAPON_SLOTS[slot] and kinds and not kinds[candidate.kind])
                 and not (WEAPON_SLOTS[slot] and not kinds and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
                 and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then

@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.156 (2026-12-20, branch feature/weapon-dps-floor, stacked on feature/groups-module): Gear upgrades requires a weapon to reach the worn weapon's DPS before its stats count (owner report with a screenshot: a priest's 11.9 DPS staff against 7.3 DPS maces with +1 Intellect). Also in Debug mode: the modules loaded at login, why a buff was not counted and what each group sync saw, to find why no group and no buff were recorded on 2026-12-20. Live check pending.
+
 Source 0.6.155 (2026-12-20, branch feature/groups-module, stacked on feature/buff-counter): the Groups module (Groups.lua recorder, People.lua people list, GroupsView.lua Groups tab), the procedural draft emblem (tools/generate_groups_art.py), /tgf groups and the menu entries. Automated checks pass; live check pending: the join moment, /reload while grouped, invite, add friend and whisper from the menu, a battleground with a party, and the Adventures window with Instances and Groups each disabled in turn. A CurseForge project for the module does not exist yet.
 
 Source 0.6.154 (2026-12-20, branch feature/buff-counter, stacked on feature/adventures-window): the buff counter (Buffs.lua, Journal Buffs view): buffs cast on players outside the group in the open world, counted on UNIT_SPELLCAST_SUCCEEDED of the cast GUID that UNIT_SPELLCAST_SENT named, the target confirmed as a player through the target or mouseover unit. Only Power Word: Fortitude (1244) is a confirmed ID; other ranks also count by spell name. Automated checks pass; live check pending.

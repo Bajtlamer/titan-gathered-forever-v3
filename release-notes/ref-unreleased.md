@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.156
+
+Owner report: Gear upgrades listed main-hand weapons with less damage than the worn one, only because they had one more point of the primary stat.
+
+### Fixed
+
+- **Gear upgrades lists no weapon weaker than yours.** A weapon now needs at least the weapon DPS of the one worn in the slot before its stats count; a priest with a 11.9 DPS staff no longer sees 7.3 DPS maces for +1 Intellect. The header says so: "with at least 11.9 weapon DPS (yours) and more Intellect". Off-hand items, shields, relics and every other slot are compared by the stat alone, as before.
+
 ## Source 0.6.155
 
 Owner request: remember the groups and the players you enjoyed (or did not enjoy) playing with, in the open world as well as in instances (design in plans/plan-groups-module-design.md, Phase 3).

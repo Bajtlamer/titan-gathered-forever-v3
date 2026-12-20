@@ -136,9 +136,13 @@ local function criteria()
     local preferred = prefs().stat
     local stat = Gear.SearchStat(character, slot, preferred)
     if not stat then return head .. Style.Label('. Your class is still loading.') end
+    -- A weapon must reach the weapon DPS of the worn one first (Gear.Evaluate).
+    local dps = (slot == 16 or slot == 17 or slot == 18) and item and item.stats and item.stats.dps
+    local floor = type(dps) == 'number' and dps > 0
+    if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
-        return head .. Style.Label(' with more ') .. Style.Value(Gear.StatLabel(stat))
+        return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
             .. Style.Label(why .. ' Other stat changes are in the tooltip.')
     end
     if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end

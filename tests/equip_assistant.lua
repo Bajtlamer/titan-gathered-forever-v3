@@ -112,6 +112,30 @@ assert(score(gearItem('INVTYPE_RANGEDRIGHT', '2:19', { dps = 12 }), { [18] = wan
 local unreadable = gearItem('INVTYPE_SHOULDER', '4:2'); unreadable.stats.ap = nil
 local none, unknownScore = score(unreadable, { [3] = worn }, rogue, 3)
 assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zero')
+-- A weapon is an upgrade only with at least the weapon DPS of the one worn; then its stats count (owner, 2026-12-20).
+local priest = { level = 18, class = 'PRIEST', dualWield = false }
+local stave = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, spell = 18 })
+local function byStat(candidate, equipped, who, slot, stat) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any') end
+assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 16, 'intellect'),
+    'a weapon below the worn weapon DPS is no upgrade, whatever its stats')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2 }), { [16] = stave }, priest, 16, 'intellect').gain == 2,
+    'the same weapon DPS is the minimum, then the stat counts')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1 }), { [16] = stave }, priest, 16, 'spirit') == nil,
+    'with enough DPS the stat chosen in Options must still rise')
+local unreadableDPS = gearItem('INVTYPE_2HWEAPON', '2:10', { intellect = 3 }); unreadableDPS.stats.dps = nil
+local _, dpsUnknown = byStat(unreadableDPS, { [16] = stave }, priest, 16, 'intellect')
+assert(dpsUnknown, 'an unreadable weapon DPS is unknown, not zero')
+assert(not score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 9, ap = 42 }), { [16] = dagger, [17] = dagger }, rogue, 16),
+    'melee: a weapon with less DPS is out even when attack power lifts the damage score')
+assert(score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 10, ap = 14 }), { [16] = dagger, [17] = dagger }, rogue, 16),
+    'melee: the same DPS with more attack power is an upgrade')
+local orb = gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 1 })
+assert(byStat(gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 3 }), { [16] = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7 }), [17] = orb }, priest, 17, 'intellect').gain == 2,
+    'an off-hand item without DPS is not a weapon: stats only')
+assert(byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 5, intellect = 1 }), { [16] = gear.Empty() }, priest, 16, 'intellect'),
+    'an empty hand takes any weapon')
+assert(byStat(gearItem('INVTYPE_HEAD', '4:1', { intellect = 1, spell = 0 }), { [1] = gearItem('INVTYPE_HEAD', '4:1', { spell = 18 }) }, priest, 1, 'intellect'),
+    'other slots: the stat alone decides')
 -- What the search compares, from the class and the slot: DPS only where the weapon's own DPS counts, the class's primary
 -- stat everywhere else (armor, neck, rings, trinkets, back, a weapon that counts only for its stats).
 local function searches(who, slot, expected) assert(gear.SearchStat(who, slot) == expected, who.class .. ' slot ' .. slot .. ': ' .. tostring(gear.SearchStat(who, slot))) end
@@ -472,6 +496,11 @@ assert(started.slot == 16 and started.kinds and started.kinds['2:15'] and not st
 panel.weapon.set('sword1')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].weapon16 == 'sword1', 'saved per character and hand')
 assert(plain(panel.criteria:GetText()):find('One-handed swords for level 30', 1, true), plain(panel.criteria:GetText()))
+dagger.stats.dps = 10; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) that adds damage', 1, true), plain(panel.criteria:GetText()))
+ns.settings.equipAssistantPrefs[ns.characterID].stat = 'stamina'; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) and more Stamina, your choice in Options.', 1, true), plain(panel.criteria:GetText()))
+ns.settings.equipAssistantPrefs[ns.characterID].stat = nil; dagger.stats.dps = nil; panel.slot.set(16)
 panel.find:OnClick()
 assert(started.kinds['2:7'] and not started.kinds['2:15'], 'swords only')
 panel.weapon.set('any')
