@@ -78,11 +78,13 @@ local function place()
 end
 Groups.Place = place
 
--- The other members by key: class, level, GUID. Nil when the character is not in a group.
+-- The other members by key: class, level, GUID; then raid, and the units whose name is not loaded yet (they keep their
+-- stints). Nil when the character is not in a group of its own (a battleground raid is not one).
 local function roster()
-    if not call(IsInGroup) then return end
+    local home = _G.LE_PARTY_CATEGORY_HOME
+    if not call(IsInGroup, home) then return end
     local own = call(UnitGUID, 'player')
-    local list, raid = {}, call(IsInRaid) == true
+    local list, raid, unnamed = {}, call(IsInRaid, home) == true, 0
     for index = 1, raid and 40 or 4 do
         local unit = (raid and 'raid' or 'party') .. index
         if call(UnitExists, unit) then
@@ -96,11 +98,13 @@ local function roster()
                     list[key] = { class = public(class) and type(class) == 'string' and class or nil,
                         level = integer(level) and level > 0 and level or nil,
                         guid = public(guid) and type(guid) == 'string' and guid or nil }
+                else
+                    unnamed = unnamed + 1
                 end
             end
         end
     end
-    return list, raid
+    return list, raid, unnamed
 end
 
 local function addTime(member, key, stint, to)
@@ -188,7 +192,15 @@ local function countRun(visit, key)
     people('Together', key, 'runs')
 end
 
--- Inside a dungeon or raid: a new visit unless it is the last one again within CONTINUE (a corpse run, a quest outside).
+local function newVisit(group, map, name, kind, at)
+    local current = { map = map, name = public(name) and type(name) == 'string' and name or nil, kind = kind, at = at }
+    group.visits[#group.visits + 1] = current
+    for _, key in ipairs(present(group)) do countRun(current, key) end
+    return current
+end
+
+-- Inside a dungeon or raid: a new visit unless it is the last one again within CONTINUE (a corpse run, a quest outside)
+-- and the instance was not reset since. A boss killed again starts one too (ENCOUNTER_END), as a run does in Instances.
 local function visit(group, at)
     local where = place()
     if where == 'party' or where == 'raid' then
@@ -196,13 +208,12 @@ local function visit(group, at)
         if not integer(map) or map == 0 then return end
         local last = group.visits[#group.visits]
         local current
-        if last and last.map == map and (not last.leftAt or at - last.leftAt <= Groups.CONTINUE) then
+        if last and last.map == map and not last.reset and (not last.leftAt or at - last.leftAt <= Groups.CONTINUE) then
             last.leftAt, current = nil, last
+            for _, key in ipairs(present(group)) do countRun(current, key) end
         else
-            current = { map = map, name = public(name) and type(name) == 'string' and name or nil, kind = where, at = at }
-            group.visits[#group.visits + 1] = current
+            newVisit(group, map, name, where, at)
         end
-        for _, key in ipairs(present(group)) do countRun(current, key) end
     elseif where == 'none' then
         local last = openVisit(group)
         if last then last.leftAt = at end
@@ -273,7 +284,7 @@ function Groups.Sync(at, settled)
         if group then pause(group, at) end
         return
     end
-    local members, raid = roster()
+    local members, raid, unnamed = roster()
     if not members then
         if not group then return end
         if group.pausedAt and settled == false then
@@ -287,9 +298,9 @@ function Groups.Sync(at, settled)
         close(db, group, group.pausedAt or at)
         return
     end
-    if not group then group = open(db, realm, character, at) end
+    if not group then group = open(db, realm, character, at); visit(group, at) end
     if group.pausedAt then resume(group, at) end
-    local count = 1
+    local count = 1 + (unnamed or 0)
     for key, info in pairs(members) do
         count = count + 1
         local member = group.members[key]
@@ -305,9 +316,12 @@ function Groups.Sync(at, settled)
         if inside and (where == 'party' or where == 'raid') then countRun(inside, key) end
         people('Seen', key, info, at)
     end
-    for key, member in pairs(group.members) do
-        local stint = openStint(member)
-        if stint and not members[key] then stint.to = at; addTime(member, key, stint, at) end
+    -- a name not loaded yet may be any member: nobody leaves until every unit has its name
+    if (unnamed or 0) == 0 then
+        for key, member in pairs(group.members) do
+            local stint = openStint(member)
+            if stint and not members[key] then stint.to = at; addTime(member, key, stint, at) end
+        end
     end
     group.maxSize = math.max(group.maxSize or 1, count)
     group.raid = group.raid or raid
@@ -321,12 +335,19 @@ Groups.handlers = handlers
 
 function handlers.GROUP_ROSTER_UPDATE() Groups.Sync(now()) end
 
-function handlers.GROUP_LEFT()
-    local group, db = Groups.Current()
-    if group then close(db, group, group.pausedAt or now()) end
+-- Fired for a battleground group too: the roster decides whether the character's own group is gone.
+function handlers.GROUP_LEFT() Groups.Sync(now()) end
+
+-- The last moment the character was surely in the group: a crash or a lost connection sends no logout, so the first
+-- login of a session pauses a group left running at this time and the offline hours are not counted.
+function Groups.Beat()
+    local group = Groups.Current()
+    if group and not group.pausedAt then group.lastAt = now() end
 end
 
-function handlers.PLAYER_ENTERING_WORLD()
+function handlers.PLAYER_ENTERING_WORLD(isInitialLogin)
+    local group = Groups.Current()
+    if isInitialLogin == true and group and not group.pausedAt then pause(group, group.lastAt or group.startAt or now()) end
     Groups.Sync(now(), false)
     local group = Groups.Current()
     if group and not group.pausedAt then addZone(group, now()); visit(group, now()) end
@@ -380,8 +401,25 @@ function handlers.PLAYER_XP_UPDATE()
     add(group, 'xp', xp < lastXP and (lastMax - lastXP) + xp or xp - lastXP)
 end
 
+local function resetPattern()
+    local text = _G.INSTANCE_RESET_SUCCESS
+    if type(text) ~= 'string' then return end
+    text = text:gsub('%%s', '\1'):gsub('([%%%(%)%.%+%-%*%?%[%]%^%$])', '%%%1'):gsub('\1', '.+')
+    return '^' .. text .. '$'
+end
+
+-- "The Hall of Thanes has been reset.": the next entry is a new visit, even within CONTINUE.
+function handlers.CHAT_MSG_SYSTEM(text)
+    if not public(text) or type(text) ~= 'string' then return end
+    local group = Groups.Current()
+    local last = group and group.visits[#group.visits]
+    if not (last and last.leftAt) then return end
+    local found = resetPattern()
+    if found and text:match(found) then last.reset = true end
+end
+
 -- A boss of a dungeon or raid: a kill (success 1) or a wipe, for the members present. The same kill reported again
--- within a minute counts once.
+-- within a minute counts once; a boss this visit already killed means a new copy of the instance, so a new visit.
 function handlers.ENCOUNTER_END(id, _, _, _, success)
     local group = Groups.Current()
     local where = place()
@@ -391,6 +429,16 @@ function handlers.ENCOUNTER_END(id, _, _, _, success)
         local last = group.lastBoss
         if type(last) == 'table' and last.id == id and at - (last.at or 0) < 60 then return end
         group.lastBoss = { id = id, at = at }
+        local current = openVisit(group)
+        if current then
+            if type(current.bosses) ~= 'table' then current.bosses = {} end
+            if current.bosses[id] then
+                current.leftAt = at
+                current = newVisit(group, current.map, current.name, current.kind, at)
+                current.bosses = {}
+            end
+            current.bosses[id] = true
+        end
         together(group, 'bosses')
     else
         together(group, 'wipes')
@@ -406,6 +454,7 @@ if CreateFrame then
     local frame = CreateFrame('Frame')
     Groups.frame = frame
     for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
+    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, function() pcall(Groups.Beat) end) end
     frame:SetScript('OnEvent', function(_, event, ...)
         local ok, problem = pcall(Groups.Handle, event, ...)
         if not ok and ns.DebugLog and ns.DebugLog.Add then pcall(ns.DebugLog.Add, 'groups', tostring(problem)) end

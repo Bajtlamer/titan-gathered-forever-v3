@@ -148,6 +148,8 @@ test('people rows show stars, familiarity and time together, unrated last', func
     has(cells[1], 'Stef-Sidors'); has(cells[2], 'Warrior'); has(cells[3], '24')
     has(cells[4], 'UI-RaidTargetingIcon_1'); has(cells[5], 'Regular'); has(cells[6], '4'); has(cells[7], '1h 36m')
     has(people.cells(solis)[4], 'Unrated')
+    stef.person.class = nil
+    eq(people.cells(stef)[2], ns.ListWindow.Unknown(), 'a missing class is the gray placeholder')
     local starColumn = 4
     eq(people.sortValue(solis, starColumn), nil, 'unrated sorts last'); eq(people.sortValue(stef, starColumn), 5)
     ns.GroupsView.rating = 'unrated'

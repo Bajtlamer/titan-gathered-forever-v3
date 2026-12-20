@@ -43,6 +43,7 @@ local function newNs(withPeople)
     _G.GetInstanceInfo = function() return state.instanceName, state.kind, 1, nil, 5, 0, false, state.instanceMap end
     _G.C_Map = { GetBestMapForUnit = function() return mapID end }
     _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    _G.INSTANCE_RESET_SUCCESS = '%s has been reset.'
     _G.GetMoney = function() return state.money or 0 end
     _G.UnitXP = function() return state.xp or 0 end
     _G.UnitXPMax = function() return state.xpMax or 1000 end
@@ -115,7 +116,7 @@ test('the group ends when it disbands or the character leaves', function()
     eq(groups(ns)[1].members['Stef-Sidors'].seconds, 900)
     party(SOLIS); fire(ns, 'GROUP_ROSTER_UPDATE')
     wall = wall + 60
-    fire(ns, 'GROUP_LEFT')
+    alone(); fire(ns, 'GROUP_LEFT')
     eq(#groups(ns), 2); eq(groups(ns)[2].endAt, wall); eq(ns.Groups.Current(), nil)
 end)
 
@@ -296,6 +297,80 @@ test('the group list keeps the newest 1000', function()
     eq(groups(ns)[3], ns.Groups.Current(), 'the open group is kept and still current')
     eq(groups(ns)[1].startAt, 1000000 + 60, 'the oldest closed groups were dropped')
     eq(ns.Groups.MAX, 3); ns.Groups.MAX = 1000
+end)
+
+-- Final review fixes -------------------------------------------------------------------------------------------------
+
+test('a crash without logout does not count the offline time', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; ns.Groups.Beat()
+    local last = wall
+    wall = wall + 8 * 3600; fire(ns, 'PLAYER_ENTERING_WORLD', true, false)
+    wall = wall + 300; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(#groups(ns), 1)
+    eq(groups(ns)[1].members['Stef-Sidors'].seconds, 900); eq(groups(ns)[1].active, 900)
+end)
+
+test('a crash with the roster not loaded yet at login neither splits nor closes the group at once', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; ns.Groups.Beat()
+    wall = wall + 3600; alone(); fire(ns, 'PLAYER_ENTERING_WORLD', true, false)
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE'); runTimers()
+    eq(#groups(ns), 1); eq(groups(ns)[1].endAt, nil)
+end)
+
+test('leaving a battleground with GROUP_LEFT keeps the home party group', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 300
+    state.inside, state.kind = true, 'pvp'
+    raid(member('Random', 'Elsewhere', 'PALADIN', 30)); fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+    wall = wall + 600
+    state.inside, state.kind = false, 'none'
+    party(STEF); fire(ns, 'GROUP_LEFT', 2); fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+    eq(#groups(ns), 1); eq(groups(ns)[1].endAt, nil)
+end)
+
+test('each run of the same dungeon is a visit of its own', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    enter(ns, 3065, 'The Hall of Thanes')
+    fire(ns, 'ENCOUNTER_END', 10, 'Faldrim', 1, 5, 1)
+    wall = wall + 1200; leave(ns); wall = wall + 180; enter(ns, 3065, 'The Hall of Thanes')   -- back in: the old copy so far
+    wall = wall + 120; fire(ns, 'ENCOUNTER_END', 10, 'Faldrim', 1, 5, 1)                       -- the same boss again: a new copy
+    local group = ns.Groups.Current()
+    eq(#group.visits, 2); eq(group.visits[2].at, wall); eq(group.visits[1].leftAt, wall)
+    eq(calls.together['Stef-Sidors:runs'], 2); eq(calls.together['Stef-Sidors:bosses'], 2)
+    wall = wall + 900; leave(ns)
+    state.inside = false; fire(ns, 'CHAT_MSG_SYSTEM', 'The Hall of Thanes has been reset.')
+    wall = wall + 60; enter(ns, 3065, 'The Hall of Thanes')
+    eq(#group.visits, 3, 'a reset starts a new visit'); eq(calls.together['Stef-Sidors:runs'], 3)
+    ns.db.instances = { runs = { { realm = 'Forever', character = 'Player-Me', map = 3065, startAt = group.visits[1].at },
+                                  { realm = 'Forever', character = 'Player-Me', map = 3065, startAt = group.visits[2].at - 120 } } }
+    eq(ns.Groups.RunOf(group.visits[1], group), ns.db.instances.runs[1])
+    eq(ns.Groups.RunOf(group.visits[2], group), ns.db.instances.runs[2], 'the split run started at the re-entry')
+end)
+
+test('a reload with names not yet loaded keeps one stint per member', function()
+    local ns = newNs()
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 600; fire(ns, 'PLAYER_LOGOUT')
+    wall = wall + 20
+    hidden.Stef = true; fire(ns, 'PLAYER_ENTERING_WORLD', false, true)
+    hidden.Stef = nil; wall = wall + 5; fire(ns, 'GROUP_ROSTER_UPDATE')
+    wall = wall + 400; alone(); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local stef = groups(ns)[1].members['Stef-Sidors']
+    eq(#stef.stints, 1); eq(stef.seconds, 1005)
+end)
+
+test('a group formed inside a dungeon gets its visit', function()
+    local ns = newNs()
+    enter(ns, 36, 'Deadmines')
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = ns.Groups.Current()
+    eq(#group.visits, 1); eq(group.visits[1].map, 36); eq(calls.together['Stef-Sidors:runs'], 1)
 end)
 
 -- Task 4: the people list ---------------------------------------------------------------------------------------------

@@ -84,7 +84,7 @@ function View.GroupCells(row)
         local class, level = className(member.class), member.levelEnd or member.level
         return {
             Style.Value('    ' .. row.key),
-            Style.Value((class or '') .. (level and (' ' .. level) or '')),
+            class and Style.Value(class .. (level and (' ' .. level) or '')) or List.Unknown(),
             Style.Value(List.Duration(member.seconds or 0)),
             memberSpan(member), '', '', '', '',
         }
@@ -189,7 +189,7 @@ function View.PeopleCells(row)
     local person = row.person
     return {
         Style.Value(row.key),
-        Style.Value(className(person.class) or 'n/a'),
+        className(person.class) and Style.Value(className(person.class)) or List.Unknown(),
         person.level and Style.Value(person.level) or List.Unknown(),
         stars(person),
         Style.Value(row.familiarity),
