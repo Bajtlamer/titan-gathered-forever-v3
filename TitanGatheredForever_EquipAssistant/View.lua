@@ -14,6 +14,25 @@ local ROWS_TOP = TOP - 20
 local panel
 local results, itemCache, requested = {}, {}, {}
 local generation, pending, comparing, offset, hiddenByPrice = 0, 0, false, 0, 0
+-- Why the compared items were no upgrades (Gear.Evaluate's reason), for the empty list: counts by reason, the items
+-- checked, and the words of the search (worn weapon DPS, damage stat, compared stat).
+local rejected = { counts = {}, checked = 0 }
+
+local function rejectedText()
+    local c, words = rejected.counts, rejected.words or {}
+    if rejected.checked == 0 then return '' end
+    local parts = {}
+    local function add(n, text) if (n or 0) > 0 then parts[#parts + 1] = Style.Value(n) .. Style.Label(' ' .. text) end end
+    add(c.stat, 'without more ' .. (words.stat or 'of the stat'))
+    add(c.power, 'with less ' .. (words.power or 'damage stat'))
+    add(c.dps, words.dps and ('below ' .. words.dps .. ' weapon DPS') or 'below your weapon DPS')
+    add(c.type, 'of another type or slot')
+    add(c.level, 'above your level')
+    add(c.usable, 'you cannot use')
+    if #parts == 0 then return '' end
+    return Style.Label(' Checked ') .. Style.Value(rejected.checked) .. Style.Label(rejected.checked == 1 and ' item: ' or ' items: ')
+        .. table.concat(parts, Style.Label(', ')) .. Style.Label('.')
+end
 local MAX_AHEAD = 5
 
 -- The worn gear, read once per comparison or slot change (not on every redraw or wheel step).
@@ -200,7 +219,7 @@ local function status()
     if comparing then return Style.Label('Comparing with your ') .. Style.Value(Gear.slots[slot]) .. Style.Label('...') end
     local text
     if #results == 0 then
-        text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.')
+        text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.') .. rejectedText()
     elseif #results > panel.visible then
         text = Style.Range(offset + 1, math.min(#results, offset + panel.visible), #results, 'upgrades')
             .. Style.Label(', ' .. orderWords() .. '.')
@@ -305,6 +324,7 @@ function Gear.Refresh()
     end
     local snapshot = currentSnapshot()
     results, pending, comparing, offset, hiddenByPrice = {}, 0, false, 0, 0
+    rejected = { counts = {}, checked = 0 }
     if not snapshot or #snapshot.listings == 0 then showRows(); return end
     comparing = true
     showRows()
@@ -319,6 +339,12 @@ function Gear.Refresh()
     if not stat then results, comparing = {}, false; showRows(); return end
     -- Levels ahead: items are compared as if the character were that many levels higher.
     local levels, limit = ahead(), maxPrice()
+    local wornDPS = (slot == 16 or slot == 17 or slot == 18) and equipped[slot] and equipped[slot].stats and equipped[slot].stats.dps
+    local counts = {}
+    local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
+        power = Gear.POWER_LABELS[Gear.PowerStat(character) or ''],
+        dps = type(wornDPS) == 'number' and wornDPS > 0 and string.format('%.1f', wornDPS) or nil }
+    local checked = 0
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
     reach.level = character.level + levels
@@ -337,7 +363,9 @@ function Gear.Refresh()
             if item then
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
-                local row, unknown = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match', kinds)
+                local row, unknown, reason = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match', kinds)
+                checked = checked + 1
+                if reason then counts[reason] = (counts[reason] or 0) + 1 end
                 if row then
                     row.character, row.stat = character, stat
                     if limit and row.price > limit then hidden = hidden + 1 else matches[#matches + 1] = row end
@@ -354,6 +382,7 @@ function Gear.Refresh()
         end
         if index <= total then C_Timer.After(0, step); return end
         results, pending, comparing, hiddenByPrice = matches, unavailable, false, hidden
+        rejected = { counts = counts, checked = checked, words = words }
         sortResults()
         showRows()
     end

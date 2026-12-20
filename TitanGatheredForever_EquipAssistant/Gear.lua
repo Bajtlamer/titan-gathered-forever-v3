@@ -362,12 +362,20 @@ local function compare(stat, candidate, current, extra, delta)
     return delta[stat], previous, incoming
 end
 
+-- Why an item is no upgrade, the check it came closest to passing last: 'usable', 'level', 'type' (armor or weapon
+-- type, or the slot it would conflict with), 'dps' (below the worn weapon DPS), 'power' (less of the class's damage
+-- stat), 'stat' (not more of the compared stat). Gear.Evaluate returns it third when there is no upgrade.
+local REASON_RANK = { type = 1, dps = 2, power = 3, stat = 4 }
+
 -- kinds (Gear.WantedKinds): the weapon types the main or off hand may take; without it a weapon slot keeps the worn type.
 function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds)
     local slots = slotsByEquip[candidate.equip]
     local required = math.max(candidate.required, auctionRequired or 0)
-    if not slots or not candidate.usable or required > character.level then return end
-    local best, unknown
+    if not slots then return nil, nil, 'type' end
+    if not candidate.usable then return nil, nil, 'usable' end
+    if required > character.level then return nil, nil, 'level' end
+    local best, unknown, why
+    local function note(reason) if not why or REASON_RANK[reason] > REASON_RANK[why] then why = reason end end
     for _, slot in ipairs(slots) do
         local current = equipped[slot]
         local offHand = equipped[17]
@@ -378,12 +386,17 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
         if (not selectedSlot or selectedSlot == slot) and allowed and current ~= nil then
             local armor = Gear.ArmorType(slot, armorChoice, current)
             local floor = current and reachesDPS(candidate, current, slot)
-            if current == false or (twoHand and offHand == false) or floor == nil then
-                unknown = true
-            elseif floor and (not armor or candidate.armor == armor)
+            local fits = current and (not armor or candidate.armor == armor)
                 and not (WEAPON_SLOTS[slot] and kinds and not kinds[candidate.kind])
                 and not (WEAPON_SLOTS[slot] and not kinds and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
-                and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
+                and not conflicts(candidate, equipped, slot, twoHand and 17 or nil)
+            if current == false or (twoHand and offHand == false) or (fits and floor == nil) then
+                unknown = true
+            elseif not fits then
+                note('type')
+            elseif floor == false then
+                note('dps')
+            else
                 local extra = twoHand and offHand or nil
                 local delta, gain, before, after = {}, nil, nil, nil
                 local keeps = keepsPower(candidate, current, extra, character)
@@ -414,14 +427,16 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                     end
                     if valid then gain = total end
                 end
-                if keeps and gain and gain > (stat == 'damage' and 0.005 or 0) and (not best or gain > best.gain) then
+                local enough = gain and gain > (stat == 'damage' and 0.005 or 0)
+                if keeps and enough and (not best or gain > best.gain) then
                     best = { slot = slot, item = candidate, current = current, extra = extra,
                         price = price, required = required, gain = gain, before = before, after = after, delta = delta }
-                end
+                elseif keeps == false then note('power')
+                elseif keeps and not enough and (gain ~= nil or not unknown) then note('stat') end
             end
         end
     end
-    return best, unknown
+    return best, unknown, not best and why or nil
 end
 
 -- A slot with nothing on it: every stat 0, so any item that adds something is an upgrade.

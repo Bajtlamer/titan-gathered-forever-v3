@@ -157,6 +157,18 @@ assert(not gear.Evaluate(gearItem('INVTYPE_CLOAK', '4:1', { agility = 3 }), { [1
 local blind = gearItem('INVTYPE_FINGER', '4:0', { intellect = 2 }); blind.stats.spell = nil
 local noRow, spellUnknown = byStat(blind, { [11] = ring, [12] = ring }, priest, 11, 'intellect')
 assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not zero')
+-- Why an item is no upgrade, for the empty list: the check closest to passing.
+local function why(...) return select(3, gear.Evaluate(...)) end
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'dps')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 18 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'stat')
+local tooHigh = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }); tooHigh.required = 25
+assert(why(tooHigh, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'level')
+local unusable = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }); unusable.usable = false
+assert(why(unusable, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'usable')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:7', { dps = 14, spell = 30, intellect = 5 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', { ['2:10'] = true }) == 'type')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == nil,
+    'an upgrade has no reason')
 -- What the search compares, from the class and the slot: DPS only where the weapon's own DPS counts, the class's primary
 -- stat everywhere else (armor, neck, rings, trinkets, back, a weapon that counts only for its stats).
 local function searches(who, slot, expected) assert(gear.SearchStat(who, slot) == expected, who.class .. ' slot ' .. slot .. ': ' .. tostring(gear.SearchStat(who, slot))) end
@@ -648,6 +660,7 @@ snapshot.listings = { { itemID = 28, link = 'item:28', variant = 'item:28', pric
 gear.LiveChanged(snapshot)
 drain()
 assert(plain(panel.status:GetText()):find('No upgrades', 1, true) and not panel.rows[1]:IsShown())
+assert(plain(panel.status:GetText()):find('Checked 1 item: 1 without more Agility.', 1, true), plain(panel.status:GetText()))
 -- No test records: a comparison saves nothing, and the records of the test builds are removed at start.
 ns.db = { equipAssistantLog = { {} }, equipAssistantCheck = { rows = {} }, equipLinks = { plain = true } }
 gear.Initialize()

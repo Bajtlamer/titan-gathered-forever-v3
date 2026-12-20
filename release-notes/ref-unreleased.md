@@ -10,6 +10,7 @@ Owner report: Gear upgrades listed main-hand weapons with less damage than the w
 
 - **Gear upgrades lists no weapon weaker than yours.** A weapon now needs at least the weapon DPS of the one worn in the slot before its stats count; a priest with a 11.9 DPS staff no longer sees 7.3 DPS maces for +1 Intellect. The header says so: "with at least 11.9 weapon DPS (yours) and more Intellect". Off-hand items, shields and relics have no weapon DPS and skip that step.
 - **Gear upgrades offers nothing that lowers your damage stat.** Every item's stats are compared with the worn item first: in any slot, an item with less spell power (casters), attack power (melee classes) or ranged attack power (hunters) is left out, even with more of the primary stat. The header ends with "Nothing with less spell power." (or attack power).
+- **An empty Gear upgrades list says why.** "No upgrades for your Main hand right now" is followed by what was checked and why each item failed, for example "Checked 57 items: 3 without more Intellect, 20 with less spell power, 34 below 11.9 weapon DPS."
 
 ## Source 0.6.155
 
