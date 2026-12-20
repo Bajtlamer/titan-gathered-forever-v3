@@ -30,6 +30,12 @@ function ns.OpenInstances()
     ns.Print('The dungeon and raid runs come with the Instances module (TitanGatheredForever_Instances); enable it in the AddOns list.')
 end
 
+-- The Groups tab lives in the optional Groups module (TitanGatheredForever_Groups).
+function ns.OpenGroups()
+    if ns.GroupsView and ns.OpenAdventures('groups') then return end
+    ns.Print('Groups come with the Groups module (TitanGatheredForever_Groups); enable it in the AddOns list.')
+end
+
 function ns.ItemName(itemID)
     local name = C_Item.GetItemInfo(itemID)
     if ns.IsPublic(name) and type(name) == 'string' then return name end
@@ -367,7 +373,7 @@ local function start()
         ns.Print('NPC world axes swapped: ' .. tostring(ns.settings.npcAxisSwap))
         ns.NpcNearest()
     end
-    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends, /tgf instances the dungeon and raid runs (Instances module).'
+    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends, /tgf instances the dungeon and raid runs (Instances module), /tgf groups the groups and the people you grouped with (Groups module).'
     function ns.ShowStatus(toChat)
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
@@ -457,6 +463,7 @@ local function start()
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
         if command == 'trends' then ns.TrendsView.Show(); return end
         if command == 'instances' then ns.OpenInstances(); return end
+        if command == 'groups' then ns.OpenGroups(); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
             return

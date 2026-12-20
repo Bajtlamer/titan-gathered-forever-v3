@@ -396,6 +396,21 @@ test('/tgf instances opens the Instances tab of the Adventures window, and witho
     ns.InstancesView, ns.Nav.views.instances = nil, nil
 end)
 
+test('/tgf groups opens the Groups tab, and without the module says where it went', function()
+    local s, ns = fixture(); s:Start()
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)  -- not in the fixture's file list
+    SlashCmdList.TITANGATHEREDFOREVERV3('groups')
+    assert(tostring(s.messages[#s.messages]):find('Groups module', 1, true), tostring(s.messages[#s.messages]))
+    local opened
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    ns.Nav.views.groups = { Show = function() opened = 'groups' end }
+    ns.GroupsView = {}
+    local count = #s.messages
+    SlashCmdList.TITANGATHEREDFOREVERV3('groups')
+    eq(opened, 'groups'); eq(#s.messages, count)
+    ns.GroupsView, ns.Nav.views.groups = nil, nil
+end)
+
 test('without the Auction house module the core starts, keeps the auction data and says where the features went', function()
     local s, ns = fixture(nil, nil, false, false, true); s:Start()
     eq(ns.AuctionScan, nil); eq(ns.Sales, nil)
