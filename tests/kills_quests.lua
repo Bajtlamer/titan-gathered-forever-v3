@@ -510,6 +510,35 @@ test('the Kills tab lists creatures sorted by your kills, with search, filters a
     eq(buttons, 2 * #ns.Nav.tabs)                                    -- two windows were opened: Journal and Quests
 end)
 
+test('the Buffs view lists buffs with players, failed casts and the last cast', function()
+    local ns = newNs()
+    installFrames()
+    local spellInfo = _G.C_Spell
+    _G.C_Spell = { GetSpellInfo = function(id) if id == 1244 then return { name = 'Power Word: Fortitude' } end end }
+    assert(loadfile(path('Buffs.lua')))('TitanGatheredForever', ns)
+    loadViews(ns)
+    ns.db.buffs = { Realm = { ['Player-1-AAA'] = { days = {}, spells = { [1244] = { casts = 5, failed = 1, lastAt = 50,
+        maps = { [1429] = 4, [1426] = 1 }, players = { ['Redbull Coco'] = { n = 3, lastAt = 50 }, ['Stef-Sidors'] = { n = 2, lastAt = 40 } } } } } } }
+    local labels = {}
+    for _, mode in ipairs(ns.JournalView.view.spec.modes) do labels[#labels + 1] = mode.label end
+    local joined = table.concat(labels, ',')
+    assert(joined:find('Chests,Buffs', 1, true), joined)
+    ns.Nav.Open('journal')
+    local view = ns.Nav.views.journal
+    view.SetMode('buffs')
+    local w = view.window
+    eq(view.total, 1)
+    local cells = cellsOf(w, 1)
+    eq(cells[1], 'Power Word: Fortitude'); eq(cells[2], '5'); eq(cells[3], '2'); eq(cells[4], '1'); eq(cells[5], 'Elwynn Forest')
+    local footer = strip(w.footer:GetText())
+    assert(footer:find('5 casts', 1, true), footer); assert(footer:find('2 players', 1, true), footer)
+    w.search:SetText('stef'); w.search.scripts.OnTextChanged(w.search, true)
+    eq(view.total, 1)                                                -- a player name finds the buff
+    w.search.scripts.OnEscapePressed(w.search)
+    view.SetMode('levels')
+    _G.C_Spell = spellInfo
+end)
+
 test('a list window of the adventures strip shows that strip only and leaves the main window open', function()
     local ns = newNs()
     installFrames()

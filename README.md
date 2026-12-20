@@ -179,7 +179,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 ### Journal and history
 
-- **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation** and **Chests** views, kept per character. Levels shows when each level began and the time at it; the level under way when recording began gets the date it was first seen and its time from the game's /played.
+- **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation**, **Chests** and **Buffs** views, kept per character. Buffs counts the buffs you cast on players outside your group in the open world (cities included): casts, how many different players, failed casts apart, the zone used most and the players buffed most. Levels shows when each level began and the time at it; the level under way when recording began gets the date it was first seen and its time from the game's /played.
 - Kill and drop counts come only from what the game reports. Experience per kill is shown only when a single kill is measured.
 
 ### PvP Board

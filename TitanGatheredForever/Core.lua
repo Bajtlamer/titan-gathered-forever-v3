@@ -579,6 +579,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
     if event == 'UNIT_SPELLCAST_SENT' then
         local unit, target, castGUID, spellID = ...
         if ns.Chests and ns.IsPublic(unit) and ns.IsPublic(castGUID) and ns.IsPublic(spellID) then pcall(ns.Chests.Sent, unit, target, castGUID, spellID) end
+        if ns.Buffs and ns.IsPublic(unit) and ns.IsPublic(castGUID) and ns.IsPublic(spellID) then pcall(ns.Buffs.Sent, unit, target, castGUID, spellID) end
         return
     elseif event == 'UI_ERROR_MESSAGE' then
         local _, message = ...
@@ -597,6 +598,7 @@ frame:SetScript('OnEvent', function(_, event, ...)
         local unit, castGUID, spellID = ...
         if ns.IsPublic(unit) and ns.IsPublic(castGUID) and ns.IsPublic(spellID) then
             if ns.Chests then pcall(ns.Chests.Cast, event, unit, castGUID, spellID) end
+            if ns.Buffs then pcall(ns.Buffs.Cast, event, unit, castGUID, spellID) end
             ns.actions:Cast(event, unit, castGUID, spellID)
             ns.production:Cast(event, unit, castGUID, spellID)
             if event == 'UNIT_SPELLCAST_START' or event == 'UNIT_SPELLCAST_SUCCEEDED'

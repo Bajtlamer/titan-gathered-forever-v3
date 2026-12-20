@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.154
+
+Owner request: know how often the character buffs players met while traveling (design in plans/plan-groups-module-design.md, Phase 1).
+
+### Added
+
+- **Buff counter.** Every buff the character casts on a player outside its group, in the open world (cities included), is counted when the cast succeeds: per buff, per player (with the realm of a player from another realm), per zone and per day. Failed casts are counted apart. Casts on group members, on the character, on creatures, and inside dungeons, raids, battlegrounds and arenas are not counted. The Journal has a new Buffs view with casts, players, failed casts, the zone used most and the last cast; hover a row for the players buffed most.
+
 ## Source 0.6.153
 
 Owner request: a Groups module next to Instances, sharing one window (design in plans/plan-groups-module-design.md). This version prepares the window.
