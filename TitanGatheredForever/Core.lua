@@ -30,6 +30,12 @@ function ns.OpenInstances()
     ns.Print('The dungeon and raid runs come with the Instances module (TitanGatheredForever_Instances); enable it in the AddOns list.')
 end
 
+-- The Groups tab lives in the optional Groups module (TitanGatheredForever_Groups).
+function ns.OpenGroups()
+    if ns.GroupsView and ns.OpenAdventures('groups') then return end
+    ns.Print('Groups come with the Groups module (TitanGatheredForever_Groups); enable it in the AddOns list.')
+end
+
 function ns.ItemName(itemID)
     local name = C_Item.GetItemInfo(itemID)
     if ns.IsPublic(name) and type(name) == 'string' then return name end
@@ -201,6 +207,21 @@ function ns.AuctionModuleNotice()
     return true
 end
 
+-- With Debug mode on, which optional modules the client loaded at login, and why one did not (C_AddOns reason).
+local function traceModules()
+    if not (ns.DebugLog and ns.DebugLog.Enabled()) then return end
+    local info = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo
+    local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+    local parts = { 'buffs=' .. tostring(ns.Buffs ~= nil) }
+    for _, suffix in ipairs({ 'Instances', 'Groups', 'Quests', 'AuctionItems' }) do
+        local name = 'TitanGatheredForever_' .. suffix
+        local loaded = type(isLoaded) == 'function' and select(2, pcall(isLoaded, name))
+        local reason = type(info) == 'function' and select(6, pcall(info, name))
+        parts[#parts + 1] = suffix .. '=' .. (loaded == true and 'loaded' or ('not loaded ' .. tostring(reason)))
+    end
+    ns.DebugLog.Add('modules', table.concat(parts, ', '))
+end
+
 local function start()
     if ns.inventory or ns.disabled then return end
     local version, build, _, interface = GetBuildInfo()
@@ -212,6 +233,7 @@ local function start()
     ns.db, ns.settings = ns.Settings.Initialize(TitanGatheredForeverV3DB)
     TitanGatheredForeverV3DB = ns.db
     ns.ProfessionSwitches.Init(ns.db, ns.characterID, ns.settings)
+    pcall(traceModules)
     ns.Catalog.Rebuild(ns.settings)
     ns.inventory = ns.Inventory.New(inventoryAPI(build), ns.db)
     local characterName = UnitName and UnitName('player')
@@ -367,7 +389,7 @@ local function start()
         ns.Print('NPC world axes swapped: ' .. tostring(ns.settings.npcAxisSwap))
         ns.NpcNearest()
     end
-    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends, /tgf instances the dungeon and raid runs (Instances module).'
+    local help = 'Most functions are in the right-click menu of the minimap button (or the Titan Panel entry) and in Esc > Options > AddOns > Titan Gathered. Command with a parameter: /tgf recipe <recipeID> [operations]. /tgf sales lists the auction sales read from the mail (Auction house module). /tgf kills, /tgf quests and /tgf journal open the kill and quest logs and the journal. /tgf trends opens the daily trends, /tgf instances the dungeon and raid runs (Instances module), /tgf groups the groups and the people you grouped with (Groups module).'
     function ns.ShowStatus(toChat)
         local report = toChat and ns.Print or ns.Debug
         local count = ns.inventory:Get(0)
@@ -457,6 +479,7 @@ local function start()
         if command == 'kills' or command == 'quests' or command == 'journal' or command == 'materials' then ns.Nav.Open(command); return end
         if command == 'trends' then ns.TrendsView.Show(); return end
         if command == 'instances' then ns.OpenInstances(); return end
+        if command == 'groups' then ns.OpenGroups(); return end
         if command == 'settings' then
             if not (ns.Options and ns.Options.Open()) then ns.Titan.Menu(UIParent) end
             return

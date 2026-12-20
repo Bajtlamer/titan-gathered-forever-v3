@@ -81,6 +81,15 @@
     "bookCount": 0
   },
   {
+    "id": "Groups",
+    "label": "Groups",
+    "kind": "groups",
+    "folder": "TitanGatheredForever_Groups",
+    "itemCount": 0,
+    "recipeCount": 0,
+    "bookCount": 0
+  },
+  {
     "id": "Herbs",
     "label": "Herbalism",
     "kind": "profession",

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 PROFESSIONS = {'Alchemy', 'Blacksmithing', 'Cooking', 'Enchanting', 'Engineering',
                'First Aid', 'Fishing', 'Herbalism', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'}
 MODULE_IDS = {'First Aid': 'FirstAid', 'Herbalism': 'Herbs'}
-VERSION = '0.6.154'
+VERSION = '0.6.155'
 MINING_ORES = {2770, 2771, 2772, 2775, 2776, 3858, 7911, 10620, 11370, 18562}
 SCARCE_MINERALS = {249391, 249425, 249426}
 SCARCE_HERBS = {249274, 249399, 249424}
@@ -395,6 +395,9 @@ def build_modules(dataset, curated, memberships):
     # The Instances module carries code and the instance seed, no catalogue items.
     modules['Instances'] = {'id': 'Instances', 'label': 'Instances', 'kind': 'instances',
                             'folder': 'TitanGatheredForever_Instances', 'items': {}}
+    # The Groups module carries code only, no catalogue items.
+    modules['Groups'] = {'id': 'Groups', 'label': 'Groups', 'kind': 'groups',
+                         'folder': 'TitanGatheredForever_Groups', 'items': {}}
     for module in modules.values():
         if module['id'] == 'Mining':
             module['gatheringResources'] = {i: 0 if i in MINING_ORES else 1
@@ -448,6 +451,15 @@ MODULE_EXTRAS = {
         'notes': 'Optional instance module for Titan Gathered Forever: every dungeon and raid run with its bosses, time, '
                  'loot and rolls, the Instances window and the entrance pins on the world map.',
         'files': ['InstanceSeed.lua', 'Instances.lua', 'InstancesView.lua', 'InstancePins.lua'],
+    },
+    # Since 0.6.155 the groups: the recorder, the people list and the Groups tab of the Adventures window. Its data stays
+    # in the core SavedVariables; the core runs without it.
+    'Groups': {
+        'title': 'Groups',
+        'notes': 'Optional group module for Titan Gathered Forever: every group with its members and their time in it, '
+                 'open-world statistics, links to the instance runs, and a list of the players you grouped with, with '
+                 'your rating and notes.',
+        'files': ['People.lua', 'Groups.lua', 'GroupsView.lua'],
     },
 }
 

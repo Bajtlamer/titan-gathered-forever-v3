@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Titan Gathered Forever: Groups
+## Notes: Optional group module for Titan Gathered Forever: every group with its members and their time in it, open-world statistics, links to the instance runs, and a list of the players you grouped with, with your rating and notes.
+## Version: 0.6.155
+## IconTexture: Interface\AddOns\TitanGatheredForever_Groups\Artwork\AddonIcon
+## Dependencies: TitanGatheredForever
+## Category: Professions
+## Group: TitanGatheredForever
+
+Data.lua
+People.lua
+Groups.lua
+GroupsView.lua

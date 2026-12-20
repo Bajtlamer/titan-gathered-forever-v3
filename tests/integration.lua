@@ -396,6 +396,21 @@ test('/tgf instances opens the Instances tab of the Adventures window, and witho
     ns.InstancesView, ns.Nav.views.instances = nil, nil
 end)
 
+test('/tgf groups opens the Groups tab, and without the module says where it went', function()
+    local s, ns = fixture(); s:Start()
+    assert(loadfile('TitanGatheredForever/Navigation.lua'))('TitanGatheredForever', ns)  -- not in the fixture's file list
+    SlashCmdList.TITANGATHEREDFOREVERV3('groups')
+    assert(tostring(s.messages[#s.messages]):find('Groups module', 1, true), tostring(s.messages[#s.messages]))
+    local opened
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    ns.Nav.views.groups = { Show = function() opened = 'groups' end }
+    ns.GroupsView = {}
+    local count = #s.messages
+    SlashCmdList.TITANGATHEREDFOREVERV3('groups')
+    eq(opened, 'groups'); eq(#s.messages, count)
+    ns.GroupsView, ns.Nav.views.groups = nil, nil
+end)
+
 test('without the Auction house module the core starts, keeps the auction data and says where the features went', function()
     local s, ns = fixture(nil, nil, false, false, true); s:Start()
     eq(ns.AuctionScan, nil); eq(ns.Sales, nil)
@@ -1053,7 +1068,8 @@ test('debug mode defaults off, writes to the saved log instead of chat and persi
     ns.Debug('visible debug message'); eq(s.message, 'visible debug message'); eq(#ns.db.debugLog, 2)
     chat.callback(); eq(ns.settings.debugChat, false)
     local saved = TitanGatheredForeverV3DB
-    s, ns = fixture(nil, saved); s:Start(); eq(ns.settings.debugMode, true); eq(#ns.db.debugLog, 2)
+    s, ns = fixture(nil, saved); s:Start(); eq(ns.settings.debugMode, true); eq(#ns.db.debugLog, 3)
+    assert(ns.db.debugLog[3]:find(' modules buffs=', 1, true), ns.db.debugLog[3])   -- the modules loaded, written at login
     s.broker.OnClick({}, 'RightButton'); s.menu.checkboxes['Debug mode'].callback()
     local before, logged = #s.messages, #ns.db.debugLog
     ns.Debug('hidden again'); eq(#s.messages, before); eq(#ns.db.debugLog, logged)

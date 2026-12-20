@@ -8,7 +8,7 @@
 
 **Tech Stack:** Lua 5.1 semantics (LuaJIT tests), Python 3.10+ tooling.
 
-**Spec:** plans/plan-groups-module-design.md (Phase 3). Evidence: ref-wow-forever-progress.md, "Probe for the Groups module" (2026-12-20). Depends on: PR #80 (Adventures window, Nav.AddTab) merged or this branch cut from it; the buff counter (plans/plan-buff-counter-implementation.md) for the "buffs given" figure, read only when `ns.Buffs` and `ns.db.buffs` exist.
+**Spec:** plans/plan-groups-module-design.md (Phase 3). Evidence: ref-wow-forever-progress.md, "Probe for the Groups module" (2026-12-20). Depends on: PR #80 (Adventures window, Nav.AddTab) merged or this branch cut from it. Superseded 2026-12-20 (owner): the people list no longer shows buffs given; the buff counter is a world statistic, separate from Groups.
 
 ## Global Constraints
 

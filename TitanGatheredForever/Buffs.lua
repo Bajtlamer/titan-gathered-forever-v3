@@ -8,7 +8,7 @@ local _, ns = ...
 --                               days = { ['YYYY-MM-DD'] = casts } }   -- the newest MAX_DAYS days
 -- A player key is the name, with "-Realm" for a player of another realm. A target that cannot be confirmed as a player
 -- (the target and mouseover units do not carry its name) is not counted: unknown stays unknown.
-local Buffs = { pending = {} }
+local Buffs = { pending = {}, skipped = {} }
 ns.Buffs = Buffs
 
 Buffs.WINDOW, Buffs.MAX_DAYS = 10, 60
@@ -42,6 +42,10 @@ local function call(fn, ...)
     if ok then return a, b end
 end
 local function now() return time and time() or 0 end
+-- With Debug mode on, why a listed buff was or was not counted (the debug log writes nothing otherwise).
+local function trace(spellID, target, text)
+    if ns.DebugLog and ns.DebugLog.Add then pcall(ns.DebugLog.Add, 'buffs', tostring(spellID) .. ' ' .. tostring(target) .. ': ' .. text) end
+end
 
 local function spellName(spellID)
     if C_Spell and C_Spell.GetSpellInfo then
@@ -124,15 +128,26 @@ function Buffs.Sent(unit, target, castGUID, spellID)
     if unit ~= 'player' or not public(castGUID, 'string') or not public(spellID, 'number') then return end
     local at = now()
     for guid, cast in pairs(Buffs.pending) do if at - cast.at > Buffs.WINDOW then Buffs.pending[guid] = nil end end
-    if not public(target, 'string') or target == '' or not Buffs.IsBuff(spellID) or not openWorld() then return end
+    if not Buffs.IsBuff(spellID) then return end
+    Buffs.skipped[castGUID] = at
+    for guid, seen in pairs(Buffs.skipped) do if at - seen > Buffs.WINDOW then Buffs.skipped[guid] = nil end end
+    if not public(target, 'string') or target == '' then trace(spellID, target, 'no target name'); return end
+    if not openWorld() then
+        local inside, kind = call(IsInInstance)
+        trace(spellID, target, 'not the open world (' .. tostring(inside) .. ', ' .. tostring(kind) .. ')'); return
+    end
     local found, name, realm = unitOf(target)
+    if not found then
+        trace(spellID, target, 'neither your target nor mouseover (target ' .. tostring(call(UnitName, 'target')) .. ')'); return
+    end
+    if not call(UnitIsPlayer, found) then trace(spellID, target, 'not a player'); return end
     -- A player the character cannot assist (an enemy, a duel opponent): the buff went elsewhere, by self-cast.
-    if not found or not call(UnitIsPlayer, found) or not call(UnitCanAssist, 'player', found) then return end
+    if not call(UnitCanAssist, 'player', found) then trace(spellID, target, 'cannot assist'); return end
     local own = call(UnitName, 'player')
-    if public(own, 'string') and name == own and Buffs.PlayerKey(name, realm) == name then return end
-    if call(UnitInParty, found) or call(UnitInRaid, found) then return end
+    if public(own, 'string') and name == own and Buffs.PlayerKey(name, realm) == name then trace(spellID, target, 'yourself'); return end
+    if call(UnitInParty, found) or call(UnitInRaid, found) then trace(spellID, target, 'in your group'); return end
     local key = Buffs.PlayerKey(name, realm)
-    if not key then return end
+    if not key then trace(spellID, target, 'no player key'); return end
     local mapID = C_Map and call(C_Map.GetBestMapForUnit, 'player')
     Buffs.pending[castGUID] = { spellID = spellID, key = key, at = at, mapID = public(mapID, 'number') and mapID or nil }
 end
@@ -140,11 +155,18 @@ end
 function Buffs.Cast(event, unit, castGUID, spellID)
     if unit ~= 'player' then return end
     local cast = Buffs.pending[castGUID]
-    if not cast then return end
+    if not cast then
+        if event == 'UNIT_SPELLCAST_SUCCEEDED' and Buffs.IsBuff(spellID) and not Buffs.skipped[castGUID] then
+            trace(spellID, '?', 'succeeded without a sent event')
+        end
+        Buffs.skipped[castGUID] = nil
+        return
+    end
     if event == 'UNIT_SPELLCAST_SUCCEEDED' then
         Buffs.pending[castGUID] = nil
         local own = store()
-        if not own then return end
+        if not own then trace(cast.spellID, cast.key, 'no place to store it'); return end
+        trace(cast.spellID, cast.key, 'counted')
         local at, entry = now(), entryOf(own, cast.spellID)
         entry.casts = (entry.casts or 0) + 1
         entry.lastAt = at
