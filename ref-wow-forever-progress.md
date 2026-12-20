@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.159 (2026-12-20, branch feature/weapon-dps-floor): Auto ranks a spell caster by spell power, then Intellect, like Spells (owner); the wand slot keeps wand DPS.
+
 Source 0.6.158 (2026-12-20, branch feature/weapon-dps-floor): a one-hand weapon with an off-hand item needs no minimum weapon DPS (owner decision after the live result: 343 main-hand items checked, 309 below the 11.9 DPS of the staff, 34 with less spell power, so no pair could pass), and Auto for a spell caster (mage, priest, warlock) needs no minimum weapon DPS either (owner: "On Auto-spellpower we don't need to look for the DPS it self").
 
 Source 0.6.157 (2026-12-20, branch feature/weapon-dps-floor): Gear upgrades pairs a one-hand weapon with the best off-hand item for sale when it replaces a two-hand weapon (a second live search of the off hand after the main hand), and Options has Damage from (Auto, Melee, Spells; owner chose the auction house as the off-hand source and no DPS floor with Spells). Live check pending: the two-step search on the live Auction House. Debug traces of 2026-12-20 21:16 to 21:47 found why Groups recorded nothing: GetRealmName() returns '' on Forever (the Instances runs also store realm ''), and Groups took it for an unknown character; fixed in 0.6.157 (an empty realm is the character's realm, own-realm players keyed by name alone). The Groups module itself loads (modules line: Groups=loaded).

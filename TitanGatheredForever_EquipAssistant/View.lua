@@ -24,7 +24,16 @@ local function rejectedText()
     local parts = {}
     local function add(n, text) if (n or 0) > 0 then parts[#parts + 1] = Style.Value(n) .. Style.Label(' ' .. text) end end
     add(c.stat, 'without more ' .. (words.stat or 'of the stat'))
-    add(c.power, 'with less ' .. (words.power or 'damage stat'))
+    -- The most of the damage stat for sale (with an off-hand item too, when paired) against the worn amount.
+    local most = ''
+    if words.most and words.worn then
+        most = Style.Label(' (the most for sale: ') .. Style.Value(words.most)
+        if words.pairMost and words.pairMost > words.most then
+            most = most .. Style.Label(', with an off-hand item: ') .. Style.Value(words.pairMost)
+        end
+        most = most .. Style.Label(', yours: ') .. Style.Value(words.worn) .. Style.Label(')')
+    end
+    if (c.power or 0) > 0 then parts[#parts + 1] = Style.Value(c.power) .. Style.Label(' with less ' .. (words.power or 'damage stat')) .. most end
     add(c.dps, words.dps and ('below ' .. words.dps .. ' weapon DPS') or 'below your weapon DPS')
     add(c.type, 'of another type or slot')
     add(c.level, 'above your level')
@@ -176,7 +185,10 @@ local function criteria()
     end
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
-        if stat == 'spell' then why = ' (or the same and more Intellect), Spells in Options.' end
+        if stat == 'spell' then
+            why = focus() == 'spells' and ' (or the same and more Intellect), Spells in Options.'
+                or ' (or the same and more Intellect), as your class casts spells.'
+        end
         return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
             .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
     end
@@ -373,6 +385,9 @@ function Gear.Refresh()
     local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
         power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''],
         dps = type(wornDPS) == 'number' and wornDPS > 0 and Gear.Focus(character, focus()) ~= 'spells' and string.format('%.1f', wornDPS) or nil }
+    local powerKey = Gear.PowerStat(character, focus())
+    local worn = powerKey and equipped[slot] and equipped[slot].stats and equipped[slot].stats[powerKey]
+    words.worn = type(worn) == 'number' and worn or nil
     local checked = 0
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
@@ -389,6 +404,12 @@ function Gear.Refresh()
         elseif item == nil then
             requestItem(listing.itemID)
         end
+    end
+    -- The most of the damage stat on an off-hand item the character can hold, for the empty-list note.
+    local offerMost
+    for _, offer in ipairs(offers) do
+        local amount = powerKey and offer.item.stats and offer.item.stats[powerKey]
+        if offer.item.usable ~= false and type(amount) == 'number' and (not offerMost or amount > offerMost) then offerMost = amount end
     end
     local total, index, matches, unavailable, hidden = #snapshot.listings, 1, {}, snapshot.missingLinks or 0, 0
     local function step()
@@ -409,6 +430,11 @@ function Gear.Refresh()
                     kinds, offers, focus())
                 checked = checked + 1
                 if reason then counts[reason] = (counts[reason] or 0) + 1 end
+                local own = powerKey and item.stats and item.stats[powerKey]
+                if reason == 'power' and type(own) == 'number' then
+                    if not words.most or own > words.most then words.most = own end
+                    if offerMost and (not words.pairMost or own + offerMost > words.pairMost) then words.pairMost = own + offerMost end
+                end
                 if row then
                     row.character, row.stat = character, stat
                     if limit and row.price > limit then hidden = hidden + 1 else matches[#matches + 1] = row end
@@ -530,7 +556,10 @@ end
 -- Options: the stat to compare (Auto is the class's primary stat, with DPS on weapons), the levels ahead and the highest
 -- buyout. A folded block over the top of the list; every change applies at once.
 local function statChoices()
-    local primary = Gear.PRIMARY[Client.Character(worn()).class]
+    local character = Client.Character(worn())
+    local primary = Gear.PRIMARY[character.class]
+    -- Auto for a spell caster ranks by spell power (Gear.SearchStat).
+    if primary and Gear.Focus(character, focus()) == 'spells' then primary = 'spell' end
     local choices = { { label = primary and ('Auto (' .. Gear.StatLabel(primary) .. ')') or 'Auto', value = 'auto' } }
     for _, stat in ipairs(Gear.PREFERRED) do choices[#choices + 1] = { label = Gear.StatLabel(stat), value = stat } end
     return choices

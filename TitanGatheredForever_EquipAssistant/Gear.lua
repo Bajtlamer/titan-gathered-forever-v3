@@ -141,13 +141,15 @@ Gear.PRIMARY = { ROGUE = 'agility', HUNTER = 'agility', WARRIOR = 'strength', PA
 Gear.PREFERRED = { 'agility', 'strength', 'intellect', 'stamina', 'spirit' }
 
 -- What a search of this slot compares: a preferred stat from the options in every slot; with Spells chosen in Damage from,
--- 'spell' (spell power, then Intellect) in every slot; otherwise the damage score (shown as DPS) where the weapon's own
+-- 'spell' (spell power, then Intellect) in every slot, and the same with Auto for a spell caster except the wand slot,
+-- ranked by wand DPS (owner, 2026-12-20); otherwise the damage score (shown as DPS) where the weapon's own
 -- DPS counts and the class's primary stat everywhere else. nil while the class is unknown.
 function Gear.SearchStat(character, slot, preferred, focus)
     for _, stat in ipairs(Gear.PREFERRED) do if stat == preferred then return stat end end
     if not Gear.PRIMARY[character.class] then return end
     if focus == 'spells' then return 'spell' end
     if Gear.CountsWeaponDPS(character, slot, focus) then return 'damage' end
+    if Gear.Focus(character, focus) == 'spells' then return 'spell' end
     return Gear.PRIMARY[character.class]
 end
 

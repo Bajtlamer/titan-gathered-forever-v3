@@ -177,6 +177,10 @@ assert(gear.Focus(priest) == 'spells' and gear.Focus(rogue) == 'melee' and gear.
 assert(gear.SearchStat(priest, 16, nil, 'spells') == 'spell' and gear.SearchStat(priest, 5, nil, 'spells') == 'spell', 'Spells ranks every slot by spell power')
 assert(gear.SearchStat(priest, 16, nil, 'melee') == 'damage' and gear.SearchStat(priest, 5, nil, 'melee') == 'intellect', 'Melee: the weapon by damage, the rest by the primary stat')
 assert(gear.SearchStat(priest, 16, 'stamina', 'spells') == 'stamina', 'a stat chosen in Options still decides the ranking')
+assert(gear.SearchStat(priest, 16) == 'spell' and gear.SearchStat(priest, 5) == 'spell' and gear.SearchStat(mage, 1) == 'spell',
+    'Auto for a spell caster ranks by spell power, as Spells does (owner, 2026-12-20)')
+assert(gear.SearchStat(priest, 18) == 'damage', 'Auto for a caster: the wand slot is still ranked by wand DPS')
+assert(gear.SearchStat(rogue, 1) == 'agility', 'Auto for a melee class: the primary stat')
 assert(gear.PowerStat(priest, 'melee') == 'ap' and gear.PowerStat(rogue, 'spells') == 'spell' and gear.PowerStat(priest) == 'spell')
 local function focused(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, nil, focus) end
 r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 22 }), { [16] = stave }, priest, 16, 'spell', 'spells')
@@ -225,8 +229,9 @@ searches(rogue, 16, 'damage'); searches(rogue, 17, 'damage'); searches(rogue, 18
 searches(warrior, 5, 'strength'); searches(warrior, 16, 'damage'); searches(warrior, 18, 'strength')
 searches({ class = 'PALADIN' }, 1, 'strength'); searches({ class = 'SHAMAN' }, 1, 'strength'); searches({ class = 'DRUID' }, 1, 'strength')
 searches(hunter, 5, 'agility'); searches(hunter, 16, 'agility'); searches(hunter, 18, 'damage')
-searches(mage, 5, 'intellect'); searches(mage, 16, 'intellect'); searches(mage, 18, 'damage')
-searches({ class = 'PRIEST' }, 5, 'intellect'); searches({ class = 'WARLOCK' }, 5, 'intellect')
+-- A spell caster: spell power (then Intellect), the wand by wand DPS.
+searches(mage, 5, 'spell'); searches(mage, 16, 'spell'); searches(mage, 18, 'damage')
+searches({ class = 'PRIEST' }, 5, 'spell'); searches({ class = 'WARLOCK' }, 5, 'spell')
 assert(gear.SearchStat({}, 5) == nil, 'no class yet, no search')
 -- A preferred stat set in the options replaces the automatic one in every slot, weapons included; auto keeps it.
 assert(gear.SearchStat(rogue, 5, 'stamina') == 'stamina' and gear.SearchStat(rogue, 16, 'stamina') == 'stamina')
@@ -709,6 +714,15 @@ gear.LiveChanged(snapshot)
 drain()
 assert(plain(panel.status:GetText()):find('No upgrades', 1, true) and not panel.rows[1]:IsShown())
 assert(plain(panel.why:GetText()) == 'Checked 1 item:\n1 without more Agility', plain(panel.why:GetText()))
+-- Items losing the damage stat: the most of it for sale against yours, so the player can see how far off they are.
+helmet.stats.ap = 10
+local weakAP, someAP = upgrade(20, 'item:31'), upgrade(15, 'item:32'); weakAP.stats.ap, someAP.stats.ap = 2, 6
+items['item:31'], items['item:32'] = weakAP, someAP
+snapshot.listings = { { itemID = 31, link = 'item:31', variant = 'item:31', price = 100 }, { itemID = 32, link = 'item:32', variant = 'item:32', price = 100 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(plain(panel.why:GetText()) == 'Checked 2 items:\n2 with less attack power (the most for sale: 6, yours: 10)', plain(panel.why:GetText()))
+helmet.stats.ap = 0
 -- No test records: a comparison saves nothing, and the records of the test builds are removed at start.
 ns.db = { equipAssistantLog = { {} }, equipAssistantCheck = { rows = {} }, equipLinks = { plain = true } }
 gear.Initialize()
