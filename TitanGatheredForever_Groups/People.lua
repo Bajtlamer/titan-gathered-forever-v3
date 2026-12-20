@@ -110,31 +110,12 @@ function People.Familiarity(person)
     return 'New'
 end
 
--- Buffs given to a player by any of the owner's characters on the realm (Buffs.lua): by the key, or by the bare name
--- for a player of the same realm, as the buff counter stores it.
-local function buffsGiven(realm)
-    local totals = {}
-    local characters = ns.db and type(ns.db.buffs) == 'table' and type(ns.db.buffs[realm]) == 'table' and ns.db.buffs[realm] or {}
-    for _, own in pairs(characters) do
-        for _, entry in pairs(type(own) == 'table' and type(own.spells) == 'table' and own.spells or {}) do
-            for key, player in pairs(type(entry) == 'table' and type(entry.players) == 'table' and entry.players or {}) do
-                if type(player) == 'table' and integer(player.n) then
-                    local full = key:find('-', 1, true) and key or (key .. '-' .. realm)
-                    totals[full] = (totals[full] or 0) + player.n
-                end
-            end
-        end
-    end
-    return totals
-end
-
 function People.Rows(realm)
     local rows, people = {}, ns.db and type(ns.db.groups) == 'table' and type(ns.db.groups.people) == 'table'
         and ns.db.groups.people[realm]
-    local buffs = buffsGiven(realm)
     for key, person in pairs(type(people) == 'table' and people or {}) do
         if type(person) == 'table' then
-            rows[#rows + 1] = { key = key, person = person, familiarity = People.Familiarity(person), buffs = buffs[key] or 0 }
+            rows[#rows + 1] = { key = key, person = person, familiarity = People.Familiarity(person) }
         end
     end
     return rows

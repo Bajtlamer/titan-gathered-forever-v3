@@ -414,18 +414,12 @@ test("stars and memo are the owner's and can be cleared", function()
     P.SetStars('Nobody-Here', 3); eq(ns.db.groups.people.Forever['Nobody-Here'], nil, 'only people already listed')
 end)
 
-test('buffs given are read from the buff counter by name', function()
+test('the people list does not read the buff counter', function()
     local ns = newNs(true)
-    party(STEF, member('Fifth', nil, 'MAGE', 20)); fire(ns, 'GROUP_ROSTER_UPDATE')
-    ns.db.buffs = { Forever = {
-        ['Player-Me'] = { spells = { [1244] = { players = { ['Stef-Sidors'] = { n = 2 }, ['Fifth'] = { n = 1 } } } } },
-        ['Player-Alt'] = { spells = { [1459] = { players = { ['Stef-Sidors'] = { n = 3 } } } } } } }
-    local byKey = {}
-    for _, row in ipairs(ns.People.Rows('Forever')) do byKey[row.key] = row end
-    eq(byKey['Stef-Sidors'].buffs, 5); eq(byKey['Fifth-Forever'].buffs, 1); eq(byKey['Stef-Sidors'].familiarity, 'New')
-    eq(byKey['Stef-Sidors'].person.class, 'WARRIOR')
-    ns.db.buffs = nil
-    eq(ns.People.Rows('Forever')[1].buffs, 0)
+    party(STEF); fire(ns, 'GROUP_ROSTER_UPDATE')
+    ns.db.buffs = { Forever = { ['Player-Me'] = { spells = { [1244] = { players = { ['Stef-Sidors'] = { n = 2 } } } } } } }
+    local row = ns.People.Rows('Forever')[1]
+    eq(row.key, 'Stef-Sidors'); eq(row.buffs, nil); eq(row.familiarity, 'New'); eq(row.person.class, 'WARRIOR')
 end)
 
 for _, t in ipairs(tests) do

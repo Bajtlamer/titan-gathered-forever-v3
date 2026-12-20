@@ -17,6 +17,7 @@ Players spend a lot of time grouped outside instances: quests, elites, travel. T
 
 - Healing or damage done per member. Forever restricts the combat-log event for addons (ref-feature-details.md, plans/plan-pvp-board-and-world-spots-design.md); there is no per-caster damage or healing source. The design shows no such column, not even as unknown.
 - Adding players to the people list who were only buffed and never grouped; they appear only in the buff counter.
+- Any link between the buff counter and Groups (owner, 2026-12-20): the buff counter is a world statistic like hides skinned or ore mined, meant for community statistics such as a contest; the people list does not show buffs given.
 - Sharing ratings with other players or any network sync.
 - Backfilling groups or buffs from before the feature was installed.
 

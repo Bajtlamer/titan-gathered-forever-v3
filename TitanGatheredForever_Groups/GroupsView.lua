@@ -235,7 +235,6 @@ end
 
 function View.PeopleTooltip(tip, row)
     View.PersonTooltip(tip, row.key)
-    if row.buffs > 0 then line(tip, 'Buffs you gave', Style.Value(row.buffs)) end
     Style.Note(tip, Style.Label('Right-click to invite, whisper, add a friend, rate or write a memo.'))
 end
 
