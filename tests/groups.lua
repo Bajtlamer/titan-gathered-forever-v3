@@ -299,6 +299,19 @@ test('the group list keeps the newest 1000', function()
     eq(ns.Groups.MAX, 3); ns.Groups.MAX = 1000
 end)
 
+test('with Debug mode each sync leaves what it saw in the debug log', function()
+    local ns = newNs()
+    local log = {}
+    ns.DebugLog = { Add = function(category, text) log[#log + 1] = category .. ' ' .. text end }
+    fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(log[#log], 'groups GROUP_ROSTER_UPDATE: none, not in a group')
+    party(STEF); hidden.Stef = nil; party(STEF, member('Hidden', 'X', 'MAGE', 3)); hidden.Hidden = true
+    fire(ns, 'GROUP_ROSTER_UPDATE')
+    eq(log[#log], 'groups GROUP_ROSTER_UPDATE: none, party, 1 named, 1 not loaded, group opened')
+    state.inside, state.kind = true, 'pvp'; fire(ns, 'PLAYER_ENTERING_WORLD', false, false)
+    eq(log[#log], 'groups PLAYER_ENTERING_WORLD: pvp, group paused')
+end)
+
 -- Final review fixes -------------------------------------------------------------------------------------------------
 
 test('a crash without logout does not count the offline time', function()

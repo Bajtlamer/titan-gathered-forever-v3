@@ -1068,7 +1068,8 @@ test('debug mode defaults off, writes to the saved log instead of chat and persi
     ns.Debug('visible debug message'); eq(s.message, 'visible debug message'); eq(#ns.db.debugLog, 2)
     chat.callback(); eq(ns.settings.debugChat, false)
     local saved = TitanGatheredForeverV3DB
-    s, ns = fixture(nil, saved); s:Start(); eq(ns.settings.debugMode, true); eq(#ns.db.debugLog, 2)
+    s, ns = fixture(nil, saved); s:Start(); eq(ns.settings.debugMode, true); eq(#ns.db.debugLog, 3)
+    assert(ns.db.debugLog[3]:find(' modules buffs=', 1, true), ns.db.debugLog[3])   -- the modules loaded, written at login
     s.broker.OnClick({}, 'RightButton'); s.menu.checkboxes['Debug mode'].callback()
     local before, logged = #s.messages, #ns.db.debugLog
     ns.Debug('hidden again'); eq(#s.messages, before); eq(#ns.db.debugLog, logged)

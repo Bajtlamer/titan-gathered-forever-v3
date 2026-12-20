@@ -207,6 +207,21 @@ function ns.AuctionModuleNotice()
     return true
 end
 
+-- With Debug mode on, which optional modules the client loaded at login, and why one did not (C_AddOns reason).
+local function traceModules()
+    if not (ns.DebugLog and ns.DebugLog.Enabled()) then return end
+    local info = (C_AddOns and C_AddOns.GetAddOnInfo) or _G.GetAddOnInfo
+    local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+    local parts = { 'buffs=' .. tostring(ns.Buffs ~= nil) }
+    for _, suffix in ipairs({ 'Instances', 'Groups', 'Quests', 'AuctionItems' }) do
+        local name = 'TitanGatheredForever_' .. suffix
+        local loaded = type(isLoaded) == 'function' and select(2, pcall(isLoaded, name))
+        local reason = type(info) == 'function' and select(6, pcall(info, name))
+        parts[#parts + 1] = suffix .. '=' .. (loaded == true and 'loaded' or ('not loaded ' .. tostring(reason)))
+    end
+    ns.DebugLog.Add('modules', table.concat(parts, ', '))
+end
+
 local function start()
     if ns.inventory or ns.disabled then return end
     local version, build, _, interface = GetBuildInfo()
@@ -218,6 +233,7 @@ local function start()
     ns.db, ns.settings = ns.Settings.Initialize(TitanGatheredForeverV3DB)
     TitanGatheredForeverV3DB = ns.db
     ns.ProfessionSwitches.Init(ns.db, ns.characterID, ns.settings)
+    pcall(traceModules)
     ns.Catalog.Rebuild(ns.settings)
     ns.inventory = ns.Inventory.New(inventoryAPI(build), ns.db)
     local characterName = UnitName and UnitName('player')

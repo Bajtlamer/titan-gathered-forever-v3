@@ -43,6 +43,24 @@ test('a buff on a stranger outside the group is counted once it succeeds', funct
     eq(ns.db.buffs.Realm['Player-A'].days[os.date('%Y-%m-%d', wall)], 1)
 end)
 
+test('with Debug mode a buff that is not counted leaves its reason in the debug log', function()
+    local ns = newNs()
+    local log = {}
+    ns.DebugLog = { Add = function(category, text) log[#log + 1] = category .. ' ' .. text end }
+    units.target.party = true; cast(ns, 'Redbull Coco', 'Cast-1', 1244)
+    assert(log[#log]:find('buffs 1244 Redbull Coco: in your group', 1, true), log[#log])
+    units.target.party = false; inside, kind = true, 'party'; cast(ns, 'Redbull Coco', 'Cast-2', 1244)
+    assert(log[#log]:find('not the open world (true, party)', 1, true), log[#log])
+    inside, kind = false, 'none'; units.target = { name = 'Someone Else', player = true }; cast(ns, 'Redbull Coco', 'Cast-3', 1244)
+    assert(log[#log]:find('neither your target nor mouseover (target Someone Else)', 1, true), log[#log])
+    units.target = { name = 'Redbull Coco', player = true }; cast(ns, 'Redbull Coco', 'Cast-4', 1244)
+    assert(log[#log]:find('buffs 1244 Redbull Coco: counted', 1, true), log[#log])
+    local count = #log
+    ns.Buffs.Cast('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-5', 1244)
+    assert(log[#log]:find('succeeded without a sent event', 1, true), log[#log])
+    cast(ns, 'Redbull Coco', 'Cast-6', 591); eq(#log, count + 1)          -- other spells stay out of the log
+end)
+
 test('a failed cast is an attempt, not a cast', function()
     local ns = newNs()
     cast(ns, 'Redbull Coco', 'Cast-1', 1244, 'UNIT_SPELLCAST_FAILED')

@@ -32,6 +32,12 @@ local function people(name, ...)
     if People and People[name] then pcall(People[name], ...) end
 end
 
+-- With Debug mode on, what each sync saw (the debug log writes nothing otherwise).
+local handling
+local function trace(text)
+    if ns.DebugLog and ns.DebugLog.Add then pcall(ns.DebugLog.Add, 'groups', tostring(handling or 'sync') .. ': ' .. text) end
+end
+
 local function realmName()
     local realm = call(GetRealmName)
     if public(realm) and type(realm) == 'string' and realm ~= '' then return realm end
@@ -276,18 +282,20 @@ function Groups.Sync(at, settled)
     at = at or now()
     local realm, character = who()
     local db = store()
-    if not (realm and db) then return end
+    if not (realm and db) then trace('no realm, character or saved data'); return end
     local where = place()
-    if not where then return end
+    if not where then trace('the client cannot say where you are'); return end
     local group = Groups.Current()
     if where == 'pvp' or where == 'arena' then
         if group then pause(group, at) end
+        trace(where .. (group and ', group paused' or ', nothing to record'))
         return
     end
     local members, raid, unnamed = roster()
     if not members then
-        if not group then return end
+        if not group then trace(where .. ', not in a group'); return end
         if group.pausedAt and settled == false then
+            trace(where .. ', not in a group yet, close checked again shortly')
             if C_Timer and C_Timer.After then
                 C_Timer.After(Groups.SETTLE, function() pcall(Groups.Sync, now(), true) end)
             else
@@ -296,10 +304,12 @@ function Groups.Sync(at, settled)
             return
         end
         close(db, group, group.pausedAt or at)
+        trace(where .. ', not in a group, group closed')
         return
     end
-    if not group then group = open(db, realm, character, at); visit(group, at) end
-    if group.pausedAt then resume(group, at) end
+    local action = 'group continued'
+    if not group then group = open(db, realm, character, at); visit(group, at); action = 'group opened' end
+    if group.pausedAt then resume(group, at); action = 'group resumed' end
     local count = 1 + (unnamed or 0)
     for key, info in pairs(members) do
         count = count + 1
@@ -326,6 +336,9 @@ function Groups.Sync(at, settled)
     group.maxSize = math.max(group.maxSize or 1, count)
     group.raid = group.raid or raid
     group.lastAt = at
+    local named = 0
+    for _ in pairs(members) do named = named + 1 end
+    trace(where .. ', ' .. (raid and 'raid' or 'party') .. ', ' .. named .. ' named, ' .. (unnamed or 0) .. ' not loaded, ' .. action)
 end
 
 -- Events --------------------------------------------------------------------------------------------------------------
@@ -447,7 +460,11 @@ end
 
 function Groups.Handle(event, ...)
     local handler = handlers[event]
-    if handler then handler(...) end
+    if not handler then return end
+    handling = event
+    local ok, problem = pcall(handler, ...)
+    handling = nil
+    if not ok then error(problem, 0) end
 end
 
 if CreateFrame then
