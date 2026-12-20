@@ -140,15 +140,18 @@ local function criteria()
     local dps = (slot == 16 or slot == 17 or slot == 18) and item and item.stats and item.stats.dps
     local floor = type(dps) == 'number' and dps > 0
     if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
+    -- No item may lower the class's damage stat (Gear.Evaluate).
+    local power = Gear.POWER_LABELS[Gear.PowerStat(character) or ''] or nil
+    local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
         return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
-            .. Style.Label(why .. ' Other stat changes are in the tooltip.')
+            .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
     end
-    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end
+    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') .. keep end
     local weapon = slot == 17 and 'half the weapon DPS, plus ' or 'weapon DPS, plus '
-    local power = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
-    return head .. Style.Label(' that adds damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. power .. '.')
+    local rate = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
+    return head .. Style.Label(' that adds damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. rate .. '.') .. keep
 end
 
 -- The search of the selected slot, if it reached as many levels as the options now ask for.

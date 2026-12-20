@@ -118,9 +118,9 @@ local stave = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, spell = 18 })
 local function byStat(candidate, equipped, who, slot, stat) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any') end
 assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 16, 'intellect'),
     'a weapon below the worn weapon DPS is no upgrade, whatever its stats')
-assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2 }), { [16] = stave }, priest, 16, 'intellect').gain == 2,
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2, spell = 18 }), { [16] = stave }, priest, 16, 'intellect').gain == 2,
     'the same weapon DPS is the minimum, then the stat counts')
-assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1 }), { [16] = stave }, priest, 16, 'spirit') == nil,
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'spirit') == nil,
     'with enough DPS the stat chosen in Options must still rise')
 local unreadableDPS = gearItem('INVTYPE_2HWEAPON', '2:10', { intellect = 3 }); unreadableDPS.stats.dps = nil
 local _, dpsUnknown = byStat(unreadableDPS, { [16] = stave }, priest, 16, 'intellect')
@@ -134,8 +134,29 @@ assert(byStat(gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 3 }), { [16] = g
     'an off-hand item without DPS is not a weapon: stats only')
 assert(byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 5, intellect = 1 }), { [16] = gear.Empty() }, priest, 16, 'intellect'),
     'an empty hand takes any weapon')
-assert(byStat(gearItem('INVTYPE_HEAD', '4:1', { intellect = 1, spell = 0 }), { [1] = gearItem('INVTYPE_HEAD', '4:1', { spell = 18 }) }, priest, 1, 'intellect'),
-    'other slots: the stat alone decides')
+assert(byStat(gearItem('INVTYPE_HEAD', '4:1', { intellect = 1 }), { [1] = gearItem('INVTYPE_HEAD', '4:1', { spirit = 3 }) }, priest, 1, 'intellect'),
+    'other slots: no weapon DPS, the stat decides (other stats such as Spirit may drop)')
+-- Every item is checked on the damage stats before it is offered: spell power for casters, attack power for melee
+-- classes, ranged attack power for hunters must not go down, in any slot (owner, 2026-12-20).
+local sp = function(n, more) local f = { spell = n }; for k, v in pairs(more or {}) do f[k] = v end; return f end
+assert(not byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(0, { dps = 12, intellect = 1 })), { [16] = stave }, priest, 16, 'intellect'),
+    'a caster weapon that loses spell power is not offered')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(18, { dps = 12, intellect = 1 })), { [16] = stave }, priest, 16, 'intellect').gain == 1,
+    'the same spell power and more Intellect is an upgrade')
+local ring = gearItem('INVTYPE_FINGER', '4:0', sp(5))
+assert(not byStat(gearItem('INVTYPE_FINGER', '4:0', sp(0, { intellect = 2 })), { [11] = ring, [12] = ring }, priest, 11, 'intellect'),
+    'other slots too: a ring losing spell power is not offered')
+local apRing = gearItem('INVTYPE_FINGER', '4:0', { ap = 10 })
+assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { agility = 8 }), { [11] = apRing, [12] = apRing }, rogue, 'damage', 11, 100, nil, 'any'),
+    'melee: losing attack power is not offset by Agility')
+assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { stamina = 8 }), { [11] = apRing, [12] = apRing }, rogue, 'stamina', 11, 100, nil, 'any'),
+    'melee with Stamina chosen in Options: attack power must still not drop')
+local rapCloak = gearItem('INVTYPE_CLOAK', '4:1', { rap = 12 })
+assert(not gear.Evaluate(gearItem('INVTYPE_CLOAK', '4:1', { agility = 3 }), { [15] = rapCloak }, hunter, 'agility', 15, 100, nil, 'any'),
+    'hunters: ranged attack power must not drop')
+local blind = gearItem('INVTYPE_FINGER', '4:0', { intellect = 2 }); blind.stats.spell = nil
+local noRow, spellUnknown = byStat(blind, { [11] = ring, [12] = ring }, priest, 11, 'intellect')
+assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not zero')
 -- What the search compares, from the class and the slot: DPS only where the weapon's own DPS counts, the class's primary
 -- stat everywhere else (armor, neck, rings, trinkets, back, a weapon that counts only for its stats).
 local function searches(who, slot, expected) assert(gear.SearchStat(who, slot) == expected, who.class .. ' slot ' .. slot .. ': ' .. tostring(gear.SearchStat(who, slot))) end
@@ -499,7 +520,7 @@ assert(plain(panel.criteria:GetText()):find('One-handed swords for level 30', 1,
 dagger.stats.dps = 10; panel.slot.set(16)
 assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) that adds damage', 1, true), plain(panel.criteria:GetText()))
 ns.settings.equipAssistantPrefs[ns.characterID].stat = 'stamina'; panel.slot.set(16)
-assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) and more Stamina, your choice in Options.', 1, true), plain(panel.criteria:GetText()))
+assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) and more Stamina, your choice in Options. Nothing with less attack power.', 1, true), plain(panel.criteria:GetText()))
 ns.settings.equipAssistantPrefs[ns.characterID].stat = nil; dagger.stats.dps = nil; panel.slot.set(16)
 panel.find:OnClick()
 assert(started.kinds['2:7'] and not started.kinds['2:15'], 'swords only')

@@ -324,6 +324,26 @@ local WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_
 
 -- A weapon must have at least the weapon DPS of the one worn in the slot (owner, 2026-12-20): true when it has, false when
 -- it has less, nil when either DPS cannot be read. Anything else passes.
+-- The damage stat of the class that no upgrade may lower, in any slot (owner, 2026-12-20): spell power for casters,
+-- ranged attack power for hunters, attack power for melee classes. nil for a class not known yet.
+function Gear.PowerStat(character)
+    if CASTERS[character.class] then return 'spell' end
+    if character.class == 'HUNTER' then return 'rap' end
+    if MELEE[character.class] then return 'ap' end
+end
+Gear.POWER_LABELS = { spell = 'spell power', rap = 'ranged attack power', ap = 'attack power' }
+
+-- true when the item keeps the class's damage stat (against the worn item, plus the off hand a two-hand weapon
+-- displaces), false when it loses some, nil when a value cannot be read.
+local function keepsPower(candidate, current, extra, character)
+    local key = Gear.PowerStat(character)
+    if not key then return true end
+    local incoming, outgoing = candidate.stats[key], current.stats[key]
+    local displaced = extra and extra.stats[key] or 0
+    if incoming == nil or outgoing == nil or displaced == nil then return nil end
+    return incoming >= outgoing + displaced
+end
+
 local function reachesDPS(candidate, current, slot)
     if not (WEAPON_SLOTS[slot] and WEAPONS[candidate.equip]) then return true end
     local own, worn = candidate.stats.dps, current.stats.dps
@@ -366,6 +386,8 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                 and not conflicts(candidate, equipped, slot, twoHand and 17 or nil) then
                 local extra = twoHand and offHand or nil
                 local delta, gain, before, after = {}, nil, nil, nil
+                local keeps = keepsPower(candidate, current, extra, character)
+                if keeps == nil then unknown = true end
                 if stat == 'damage' then
                     after, before = Gear.Damage(candidate, slot, character), Gear.Damage(current, slot, character)
                     local displaced = extra and Gear.Damage(extra, 17, character) or 0
@@ -392,7 +414,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                     end
                     if valid then gain = total end
                 end
-                if gain and gain > (stat == 'damage' and 0.005 or 0) and (not best or gain > best.gain) then
+                if keeps and gain and gain > (stat == 'damage' and 0.005 or 0) and (not best or gain > best.gain) then
                     best = { slot = slot, item = candidate, current = current, extra = extra,
                         price = price, required = required, gain = gain, before = before, after = after, delta = delta }
                 end
