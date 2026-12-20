@@ -206,7 +206,7 @@ class PackageTests(unittest.TestCase):
             version = re.search(r'^## Version: (.+)$', (ROOT / 'TitanGatheredForever/TitanGatheredForever.toc').read_text(), re.M).group(1)
             staging = packager.stage_release(ROOT, version, output=Path(directory) / 'release')
             files = {p.name for p in staging.iterdir() if not p.name.startswith('CHANGELOG')}
-            self.assertEqual(len(files), 21)
+            self.assertEqual(len(files), 22)
             # the written notes of this version sit beside the downloads, outside the checksums
             notes = sorted((ROOT / 'release-notes').glob(f'ref-{version}-*.md'))
             for note in notes:
@@ -214,10 +214,10 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual((staging / f'CHANGELOG-{folder}.md').read_text(), note.read_text())
             self.assertEqual((staging / 'CHANGELOG.md').is_file(), (ROOT / f'release-notes/ref-{version}.md').is_file())
             self.assertNotIn('CHANGELOG', (staging / 'SHA256SUMS').read_text())
-            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 19)
+            self.assertEqual(len([name for name in files if name.endswith('.zip')]), 20)
             index = json.loads((staging / 'downloads.json').read_text())
             self.assertEqual(index['version'], version)
-            self.assertEqual(len(index['downloads']), 19)
+            self.assertEqual(len(index['downloads']), 20)
             discovery = next(item for item in index['downloads'] if item['id'] == 'TitanGatheredForever_Discovery')
             self.assertEqual(discovery['file'], 'TitanGatheredForever_Discovery-' + packager.module_version(ROOT, 'TitanGatheredForever_Discovery') + '.zip')
             for item in index['downloads']:
