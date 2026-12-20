@@ -312,6 +312,20 @@ test('with Debug mode each sync leaves what it saw in the debug log', function()
     eq(log[#log], 'groups PLAYER_ENTERING_WORLD: pvp, group paused')
 end)
 
+test('the realm name is empty on WoW Forever: groups and people are still recorded', function()
+    local ns = newNs(true)
+    _G.GetRealmName = function() return '' end
+    party(STEF, member('Local', nil, 'MAGE', 18)); fire(ns, 'GROUP_ROSTER_UPDATE')
+    local group = ns.Groups.Current()
+    assert(group, 'a group opens')
+    eq(group.realm, ''); eq(group.members['Stef-Sidors'].class, 'WARRIOR')
+    eq(group.members['Local'].class, 'MAGE', 'a player of your own realm is keyed by the name alone')
+    eq(ns.db.groups.people[''].Local.name, 'Local'); eq(ns.db.groups.people[''].Local.realm, nil)
+    eq(ns.db.groups.people['']['Stef-Sidors'].realm, 'Sidors')
+    ns.db.instances = { runs = { { realm = '', character = 'Player-Me', map = 36, startAt = wall } } }
+    eq(ns.Groups.RunOf({ map = 36, at = wall }, group), ns.db.instances.runs[1], 'the Instances run of the same empty realm')
+end)
+
 -- Final review fixes -------------------------------------------------------------------------------------------------
 
 test('a crash without logout does not count the offline time', function()

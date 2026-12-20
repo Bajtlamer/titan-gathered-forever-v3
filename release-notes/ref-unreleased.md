@@ -2,6 +2,48 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.159
+
+Owner decision: Auto ranks a spell caster by spell power.
+
+### Changed
+
+- **Auto ranks a mage, priest or warlock by spell power.** As with Spells in Damage from, every slot is ranked by spell power, and the same spell power with more Intellect is an upgrade too; the Stat option reads "Auto (spell power)". The wand slot is still ranked by wand DPS. Melee classes keep their primary stat.
+- **The empty list shows how far off the items are.** "338 with less spell power" now adds the most spell power for sale, with the best off-hand item too, and yours: "(the most for sale: 12, with an off-hand item: 16, yours: 18)". Owner report: the list stayed empty after 0.6.158, every one of 338 main-hand items below the +18 spell power of the staff.
+
+## Source 0.6.158
+
+Owner decisions: a one-hand weapon with an off-hand item needs no minimum weapon DPS, and neither does Auto for a spell caster.
+
+### Changed
+
+- **Auto in Damage from needs no minimum weapon DPS for a spell caster.** For a mage, priest or warlock, Auto means spell damage, so weapon DPS is not checked, as with Spells; the damage stat that must not drop is still spell power (0.6.159 also ranks by spell power). Melee, and Auto for every other class, keep the minimum.
+
+- **A one-hand weapon paired with an off-hand item skips the weapon DPS minimum.** In place of a two-hand weapon, one-hand weapons of the same level have far less DPS, so the minimum rejected almost every pair (on the live Auction House 309 of 343 main-hand items for a level 18 priest with an 11.9 DPS staff). The pair is now judged on its stats and the damage stat that must not drop; a one-hand weapon alone still needs the minimum. The Gear upgrades header says so when a two-hand weapon is worn.
+
+## Source 0.6.157
+
+Owner request: count an off-hand item with a one-hand weapon, and let the player choose melee or spell damage.
+
+### Fixed
+
+- **The Groups module records groups on WoW Forever.** The client gives an empty realm name, and the module took that for an unknown character and recorded nothing (the debug log said "no realm, character or saved data" at every login). An empty realm now counts as the character's realm, as in the Instances module, so the group links to its runs still match; a player of your own realm is listed by name alone.
+
+### Added
+
+- **Gear upgrades pairs a one-hand weapon with an off-hand item.** When the main hand holds a two-hand weapon, Find upgrades searches the main hand and then the off-hand items the character can use (held items, shields, off-hand weapons for a dual-wielder), and compares each one-hand weapon together with the off-hand item that makes the best pair. The row names both ("Face Smasher + Lesser Orb") with the price of both; the tooltip's gain and stats are for both items.
+- **Damage from in the Gear upgrades options.** Auto (by class), Melee (weapon DPS and attack power, also for a caster: 1 attack power per Strength) or Spells (every slot ranked by spell power, then Intellect; no minimum weapon DPS). The damage stat that must not drop follows the choice.
+
+## Source 0.6.156
+
+Owner report: Gear upgrades listed main-hand weapons with less damage than the worn one, only because they had one more point of the primary stat.
+
+### Fixed
+
+- **Gear upgrades lists no weapon weaker than yours.** A weapon now needs at least the weapon DPS of the one worn in the slot before its stats count; a priest with a 11.9 DPS staff no longer sees 7.3 DPS maces for +1 Intellect. The header says so: "with at least 11.9 weapon DPS (yours) and more Intellect". Off-hand items, shields and relics have no weapon DPS and skip that step.
+- **Gear upgrades offers nothing that lowers your damage stat.** Every item's stats are compared with the worn item first: in any slot, an item with less spell power (casters), attack power (melee classes) or ranged attack power (hunters) is left out, even with more of the primary stat. The header ends with "Nothing with less spell power." (or attack power).
+- **An empty Gear upgrades list says why.** Under "No upgrades for your Main hand right now" the empty list shows what was checked and why the items failed, one reason a line, for example "Checked 57 items:", "3 without more Intellect", "20 with less spell power", "34 below 11.9 weapon DPS".
+
 ## Source 0.6.155
 
 Owner request: remember the groups and the players you enjoyed (or did not enjoy) playing with, in the open world as well as in instances (design in plans/plan-groups-module-design.md, Phase 3).
