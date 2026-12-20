@@ -437,7 +437,11 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
     local function note(reason) if not why or REASON_RANK[reason] > REASON_RANK[why] then why = reason end end
     -- One candidate (an item, or a weapon with an off-hand item) against what it replaces in the slot.
     local function judge(item, slot, current, extra, itemPrice, offHand)
-        local floor = focus == 'spells' or reachesDPS(item, current, slot)
+        -- A one-hand weapon with an off-hand item in place of a two-hand weapon needs no minimum weapon DPS (owner rule,
+        -- 2026-12-20): one-hand weapons have far less DPS than two-hand ones of the same level, and the pair is judged on
+        -- its stats and damage stat alone.
+        -- Spell damage, chosen or Auto for a caster, needs no minimum weapon DPS (owner rule, 2026-12-20).
+        local floor = Gear.Focus(character, focus) == 'spells' or offHand ~= nil or reachesDPS(item, current, slot)
         if floor == nil then unknown = true; return end
         if floor == false then note('dps'); return end
         local delta, gain, before, after = {}, nil, nil, nil

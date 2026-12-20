@@ -2,6 +2,16 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.158
+
+Owner decisions: a one-hand weapon with an off-hand item needs no minimum weapon DPS, and neither does Auto for a spell caster.
+
+### Changed
+
+- **Auto in Damage from needs no minimum weapon DPS for a spell caster.** For a mage, priest or warlock, Auto means spell damage, so weapon DPS is not checked, as with Spells; the damage stat that must not drop is still spell power, and the ranked stat stays the primary stat (Intellect). Melee, and Auto for every other class, keep the minimum.
+
+- **A one-hand weapon paired with an off-hand item skips the weapon DPS minimum.** In place of a two-hand weapon, one-hand weapons of the same level have far less DPS, so the minimum rejected almost every pair (on the live Auction House 309 of 343 main-hand items for a level 18 priest with an 11.9 DPS staff). The pair is now judged on its stats and the damage stat that must not drop; a one-hand weapon alone still needs the minimum. The Gear upgrades header says so when a two-hand weapon is worn.
+
 ## Source 0.6.157
 
 Owner request: count an off-hand item with a one-hand weapon, and let the player choose melee or spell damage.

@@ -115,15 +115,16 @@ assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zer
 -- A weapon is an upgrade only with at least the weapon DPS of the one worn; then its stats count (owner, 2026-12-20).
 local priest = { level = 18, class = 'PRIEST', dualWield = false }
 local stave = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, spell = 18 })
-local function byStat(candidate, equipped, who, slot, stat) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any') end
-assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 16, 'intellect'),
+local function byStat(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, nil, focus) end
+-- The minimum weapon DPS holds for melee damage: Melee in Options, or Auto for a class that is not a spell caster.
+assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'intellect', 'melee'),
     'a weapon below the worn weapon DPS is no upgrade, whatever its stats')
-assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2, spell = 18 }), { [16] = stave }, priest, 16, 'intellect').gain == 2,
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2, spell = 18 }), { [16] = stave }, priest, 16, 'intellect', 'melee').gain == 2,
     'the same weapon DPS is the minimum, then the stat counts')
-assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'spirit') == nil,
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'spirit', 'melee') == nil,
     'with enough DPS the stat chosen in Options must still rise')
 local unreadableDPS = gearItem('INVTYPE_2HWEAPON', '2:10', { intellect = 3 }); unreadableDPS.stats.dps = nil
-local _, dpsUnknown = byStat(unreadableDPS, { [16] = stave }, priest, 16, 'intellect')
+local _, dpsUnknown = byStat(unreadableDPS, { [16] = stave }, priest, 16, 'intellect', 'melee')
 assert(dpsUnknown, 'an unreadable weapon DPS is unknown, not zero')
 assert(not score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 9, ap = 42 }), { [16] = dagger, [17] = dagger }, rogue, 16),
     'melee: a weapon with less DPS is out even when attack power lifts the damage score')
@@ -159,7 +160,9 @@ local noRow, spellUnknown = byStat(blind, { [11] = ring, [12] = ring }, priest, 
 assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not zero')
 -- Why an item is no upgrade, for the empty list: the check closest to passing.
 local function why(...) return select(3, gear.Evaluate(...)) end
-assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'dps')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', nil, nil, 'melee') == 'dps')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power',
+    'Auto for a priest: no DPS minimum, the lost spell power is the reason')
 assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power')
 assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 18 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'stat')
 local tooHigh = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }); tooHigh.required = 25
@@ -199,6 +202,14 @@ assert(not gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500
 local oneHand = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 12, spell = 18 })
 r = gear.Evaluate(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 13, spell = 18, intellect = 1 }), { [16] = oneHand, [17] = orb }, priest, 'intellect', 16, 500, nil, 'any', nil, { frill })
 assert(r and r.pair == nil and r.gain == 1, 'with a one-hand weapon worn the off hand stays as it is')
+local slowMace = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 8, spell = 12 })
+local spellOrb = { item = gearItem('INVTYPE_HOLDABLE', '4:0', { spell = 9, intellect = 4 }), price = 40 }
+r = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, { spellOrb })
+assert(r and r.pair == spellOrb.item and r.gain == 4, 'a weapon with an off-hand item needs no minimum weapon DPS (owner rule)')
+local _, _, why = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, {}, 'melee')
+assert(why == 'dps', 'the weapon alone still needs the minimum DPS')
+r = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 18, intellect = 3 }), { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any')
+assert(r and r.gain == 3, 'Auto for a spell caster: no minimum weapon DPS (owner rule)')
 local daggerOff = { item = gearItem('INVTYPE_WEAPON', '2:15', { dps = 8, agility = 2 }), price = 50 }
 local twoHander = gearItem('INVTYPE_2HWEAPON', '2:1', { dps = 15 })
 r = score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 15 }), { [16] = twoHander }, rogue, 16)
@@ -789,6 +800,7 @@ assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
 local maul = item('INVTYPE_2HWEAPON', 0, 0); maul.kind, maul.subType, maul.name, maul.stats.dps = '2:1', 'Two-handed axe', 'Old maul', 15
 gear.Client.Equipped = function() return { [1] = helmet, [16] = maul }, {} end
 panel.slot.set(16); panel.weapon.set('any')
+assert(plain(panel.criteria:GetText()):find('A one-hand weapon with an off-hand item needs no minimum DPS.', 1, true), plain(panel.criteria:GetText()))
 local mainDagger = item('INVTYPE_WEAPON', 0, 0); mainDagger.kind, mainDagger.name, mainDagger.stats.dps = '2:15', 'Main dagger', 15
 local offDagger = item('INVTYPE_WEAPON', 2, 0); offDagger.kind, offDagger.name, offDagger.stats.dps = '2:15', 'Off dagger', 8
 items['item:40'], items['item:41'] = mainDagger, offDagger

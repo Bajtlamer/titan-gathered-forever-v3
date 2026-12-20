@@ -164,11 +164,16 @@ local function criteria()
     if not stat then return head .. Style.Label('. Your class is still loading.') end
     -- A weapon must reach the weapon DPS of the worn one first (Gear.Evaluate).
     local dps = (slot == 16 or slot == 17 or slot == 18) and item and item.stats and item.stats.dps
-    local floor = type(dps) == 'number' and dps > 0 and focus() ~= 'spells'
+    local floor = type(dps) == 'number' and dps > 0 and Gear.Focus(character, focus()) ~= 'spells'
     if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
     -- No item may lower the class's damage stat (Gear.Evaluate).
     local power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''] or nil
     local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
+    -- In place of a two-hand weapon, a one-hand weapon with an off-hand item needs no minimum DPS (Gear.Evaluate).
+    local held = slot == 16 and worn()[16]
+    if floor and type(held) == 'table' and held.equip == 'INVTYPE_2HWEAPON' then
+        keep = keep .. Style.Label(' A one-hand weapon with an off-hand item needs no minimum DPS.')
+    end
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
         if stat == 'spell' then why = ' (or the same and more Intellect), Spells in Options.' end
@@ -367,7 +372,7 @@ function Gear.Refresh()
     local counts = {}
     local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
         power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''],
-        dps = type(wornDPS) == 'number' and wornDPS > 0 and focus() ~= 'spells' and string.format('%.1f', wornDPS) or nil }
+        dps = type(wornDPS) == 'number' and wornDPS > 0 and Gear.Focus(character, focus()) ~= 'spells' and string.format('%.1f', wornDPS) or nil }
     local checked = 0
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
