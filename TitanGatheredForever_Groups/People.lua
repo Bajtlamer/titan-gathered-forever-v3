@@ -20,7 +20,8 @@ local function now() return time and time() or 0 end
 
 local function realmName()
     local ok, realm = pcall(GetRealmName)
-    if ok and public(realm) and type(realm) == 'string' and realm ~= '' then return realm end
+    -- WoW Forever answers '' (the Instances module stores the same): an empty realm is still the character's realm.
+    if ok and public(realm) and type(realm) == 'string' then return realm end
 end
 
 local function list(realm)

@@ -39,8 +39,10 @@ local function trace(text)
 end
 
 local function realmName()
+    -- WoW Forever answers '' (the Instances module stores the same, so the runs still match): an empty realm is still
+    -- the character's realm.
     local realm = call(GetRealmName)
-    if public(realm) and type(realm) == 'string' and realm ~= '' then return realm end
+    if public(realm) and type(realm) == 'string' then return realm end
 end
 
 local function store()
@@ -66,12 +68,13 @@ function Groups.Current()
     if type(group) == 'table' and not group.endAt then return group, db end
 end
 
--- 'Name-Realm' for every member: the member's realm, or the character's for a player of the same realm. Nil for a name
--- the client hides or has not loaded yet.
+-- 'Name-Realm' for every member: the member's realm, or the character's for a player of the same realm; the name alone
+-- when the client names no realm for the character (WoW Forever). Nil for a name the client hides or has not loaded yet.
 function Groups.MemberKey(name, realm)
     if not public(name) or type(name) ~= 'string' or name == '' or name == 'Unknown' or name == _G.UNKNOWNOBJECT then return end
     if not public(realm) or type(realm) ~= 'string' or realm == '' then realm = realmName() end
     if not realm then return end
+    if realm == '' then return name end
     return name .. '-' .. realm
 end
 

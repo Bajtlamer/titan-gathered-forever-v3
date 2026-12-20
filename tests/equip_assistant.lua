@@ -697,7 +697,7 @@ snapshot.listings = { { itemID = 28, link = 'item:28', variant = 'item:28', pric
 gear.LiveChanged(snapshot)
 drain()
 assert(plain(panel.status:GetText()):find('No upgrades', 1, true) and not panel.rows[1]:IsShown())
-assert(plain(panel.status:GetText()):find('Checked 1 item: 1 without more Agility.', 1, true), plain(panel.status:GetText()))
+assert(plain(panel.why:GetText()) == 'Checked 1 item:\n1 without more Agility', plain(panel.why:GetText()))
 -- No test records: a comparison saves nothing, and the records of the test builds are removed at start.
 ns.db = { equipAssistantLog = { {} }, equipAssistantCheck = { rows = {} }, equipLinks = { plain = true } }
 gear.Initialize()

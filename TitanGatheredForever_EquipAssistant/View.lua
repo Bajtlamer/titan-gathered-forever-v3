@@ -30,8 +30,9 @@ local function rejectedText()
     add(c.level, 'above your level')
     add(c.usable, 'you cannot use')
     if #parts == 0 then return '' end
-    return Style.Label(' Checked ') .. Style.Value(rejected.checked) .. Style.Label(rejected.checked == 1 and ' item: ' or ' items: ')
-        .. table.concat(parts, Style.Label(', ')) .. Style.Label('.')
+    -- One reason a line, in the empty list under the status line.
+    return Style.Label('Checked ') .. Style.Value(rejected.checked) .. Style.Label(rejected.checked == 1 and ' item:' or ' items:')
+        .. '\n' .. table.concat(parts, '\n')
 end
 local MAX_AHEAD = 5
 
@@ -237,7 +238,7 @@ local function status()
     if comparing then return Style.Label('Comparing with your ') .. Style.Value(Gear.slots[slot]) .. Style.Label('...') end
     local text
     if #results == 0 then
-        text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.') .. rejectedText()
+        text = Style.Label('No upgrades for your ') .. Style.Value(Gear.slots[slot]) .. Style.Label(' right now.')
     elseif #results > panel.visible then
         text = Style.Range(offset + 1, math.min(#results, offset + panel.visible), #results, 'upgrades')
             .. Style.Label(', ' .. orderWords() .. '.')
@@ -307,6 +308,10 @@ local function showRows()
     panel.visible = rows
     offset = math.max(0, math.min(offset, #results - rows))
     panel.status:SetText(status())
+    if panel.why then
+        local empty = #results == 0 and not comparing and currentSnapshot() ~= nil and not (Live and Live.active)
+        panel.why:SetText(empty and rejectedText() or '')
+    end
     if panel.find then panel.find:SetText((Live and (Live.active or Live.autoContinue)) and 'Stop' or 'Find upgrades') end
     if panel.scroll then ns.Nav.SyncScrollbar(panel.scroll, offset, math.max(0, #results - rows)) end
     for index, line in ipairs(panel.rows) do
@@ -676,6 +681,9 @@ local function build(auction)
     panel.find:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, -94)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -122, WIDTH - 32)
+    -- Why nothing is an upgrade: shown in the empty list, one reason a line.
+    panel.why = text(panel, 'GameFontNormalSmall', 16, ROWS_TOP - 6, WIDTH - 32)
+    panel.why:SetWordWrap(true)
     local cells = { text(panel, 'GameFontNormalSmall', 16, TOP - 2, 150), text(panel, 'GameFontNormalSmall', 178, TOP - 2, 60),
         text(panel, 'GameFontNormalSmall', 252, TOP - 2, 72, 'RIGHT') }
     cells[1]:SetText(Style.Label('Item')); cells[2]:SetText(Style.Label('Gain')); cells[3]:SetText(Style.Label('Buyout'))
