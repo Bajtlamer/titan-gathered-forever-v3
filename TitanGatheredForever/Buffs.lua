@@ -84,10 +84,11 @@ local function unitOf(target)
     end
 end
 
+-- Only a known open world: a client that cannot say where the character is counts nothing.
 local function openWorld()
     local inside, kind = call(IsInInstance)
     if not ns.IsPublic(inside) or not ns.IsPublic(kind) then return false end
-    return not inside and (kind == nil or kind == 'none')
+    return inside == false and (kind == nil or kind == 'none')
 end
 
 local function store()
@@ -125,7 +126,8 @@ function Buffs.Sent(unit, target, castGUID, spellID)
     for guid, cast in pairs(Buffs.pending) do if at - cast.at > Buffs.WINDOW then Buffs.pending[guid] = nil end end
     if not public(target, 'string') or target == '' or not Buffs.IsBuff(spellID) or not openWorld() then return end
     local found, name, realm = unitOf(target)
-    if not found or not call(UnitIsPlayer, found) then return end
+    -- A player the character cannot assist (an enemy, a duel opponent): the buff went elsewhere, by self-cast.
+    if not found or not call(UnitIsPlayer, found) or not call(UnitCanAssist, 'player', found) then return end
     local own = call(UnitName, 'player')
     if public(own, 'string') and name == own and Buffs.PlayerKey(name, realm) == name then return end
     if call(UnitInParty, found) or call(UnitInRaid, found) then return end

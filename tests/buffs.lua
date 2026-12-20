@@ -17,6 +17,7 @@ local function newNs()
     _G.UnitIsPlayer = function(unit) local u = units[unit]; return u and u.player or false end
     _G.UnitInParty = function(unit) local u = units[unit]; return u and u.party or false end
     _G.UnitInRaid = function(unit) local u = units[unit]; return u and u.raid or nil end
+    _G.UnitCanAssist = function(_, unit) local u = units[unit]; return u ~= nil and not u.enemy end
     _G.IsInInstance = function() return inside, kind end
     _G.C_Map = { GetBestMapForUnit = function() return 1426 end }
     _G.C_Spell = { GetSpellInfo = function(id) return NAMES[id] and { name = NAMES[id] } or nil end }
@@ -62,6 +63,23 @@ test('casts on group members, self, creatures, and inside instances are not coun
         cast(ns, 'Redbull Coco', 'Cast-' .. place, 1244)
         eq(spells(ns)[1244], nil)
     end
+end)
+
+test('a player the character cannot assist is not counted (a self-cast while an enemy is targeted)', function()
+    local ns = newNs()
+    units.target = { name = 'Horde Rogue', player = true, enemy = true }
+    cast(ns, 'Horde Rogue', 'Cast-1', 1244)
+    eq(ns.db.buffs, nil)
+end)
+
+test('an unknown instance state is not the open world', function()
+    local ns = newNs()
+    _G.IsInInstance = function() error('not available') end
+    cast(ns, 'Redbull Coco', 'Cast-1', 1244)
+    eq(ns.db.buffs, nil)
+    _G.IsInInstance = nil
+    cast(ns, 'Redbull Coco', 'Cast-2', 1244)
+    eq(ns.db.buffs, nil)
 end)
 
 test('a cast whose target unit does not match the name is not counted', function()
