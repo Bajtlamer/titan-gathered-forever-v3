@@ -70,7 +70,7 @@ local function wornIn(slot)
 end
 
 local function formatGain(row)
-    return Gear.FormatGain(row.stat, row.gain)
+    return Gear.FormatGain(row.stat, row.gain, row)
 end
 
 -- The options of this character: stat ('auto' or one of Gear.PREFERRED), ahead (levels above the character, 0 to
@@ -86,6 +86,12 @@ local function setPref(key, value)
     local id = ns.characterID or 'player'
     ns.settings.equipAssistantPrefs[id] = ns.settings.equipAssistantPrefs[id] or {}
     ns.settings.equipAssistantPrefs[id][key] = value
+end
+
+-- Damage from (Options): 'melee', 'spells', or nil for Auto (by class).
+local function focus()
+    local value = prefs().focus
+    return (value == 'melee' or value == 'spells') and value or nil
 end
 
 local function ahead()
@@ -131,7 +137,7 @@ end
 
 -- What the selected slot compares for this character (Gear.SearchStat), read from the worn gear and the options.
 local function searchStat(slot)
-    return Gear.SearchStat(Client.Character(worn()), slot, prefs().stat)
+    return Gear.SearchStat(Client.Character(worn()), slot, prefs().stat, focus())
 end
 
 local AP_WORDS = { ROGUE = 'Agility and Strength give 1 attack power each', HUNTER = 'Agility gives 2 ranged attack power',
@@ -148,22 +154,23 @@ local function criteria()
     if item and item.armor and Gear.IsArmorSlot(slot) then what = item.armor .. ' ' .. what
     elseif weaponLabel(slot) then what = weaponLabel(slot)
     elseif item and item.subType and (slot == 16 or slot == 17 or slot == 18) then what = item.subType end
-    local kind = Gear.DamageKind(character, slot)
+    local kind = Gear.DamageKind(character, slot, focus())
     local head = Style.Value(what) .. Style.Label(' for level ') .. Style.Value(character.level)
     if ahead() > 0 then head = head .. Style.Label(' to ') .. Style.Value(character.level + ahead()) end
     if maxPrice() then head = head .. Style.Label(', up to ') .. ns.Economy.Coin(maxPrice()) .. Style.Label(',') end
     local preferred = prefs().stat
-    local stat = Gear.SearchStat(character, slot, preferred)
+    local stat = Gear.SearchStat(character, slot, preferred, focus())
     if not stat then return head .. Style.Label('. Your class is still loading.') end
     -- A weapon must reach the weapon DPS of the worn one first (Gear.Evaluate).
     local dps = (slot == 16 or slot == 17 or slot == 18) and item and item.stats and item.stats.dps
-    local floor = type(dps) == 'number' and dps > 0
+    local floor = type(dps) == 'number' and dps > 0 and focus() ~= 'spells'
     if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
     -- No item may lower the class's damage stat (Gear.Evaluate).
-    local power = Gear.POWER_LABELS[Gear.PowerStat(character) or ''] or nil
+    local power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''] or nil
     local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
+        if stat == 'spell' then why = ' (or the same and more Intellect), Spells in Options.' end
         return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
             .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
     end
@@ -174,8 +181,19 @@ local function criteria()
 end
 
 -- The search of the selected slot, if it reached as many levels as the options now ask for.
+-- A one-hand weapon in place of the worn two-hand weapon frees the off hand: Find upgrades then searches the main hand
+-- and, when that is done, the off hand, and pairs them (Gear.Evaluate offHands). stage: 'main', 'off' or nil; main and
+-- off: the two snapshots, kept apart from Live.snapshot, which holds only the last search.
+local pair = {}
+
+local function freesOffHand(slot)
+    local weapon = slot == 16 and worn()[16]
+    return type(weapon) == 'table' and weapon.equip == 'INVTYPE_2HWEAPON'
+end
+
 local function currentSnapshot()
     local snapshot = Live and Live.snapshot
+    if pair.main and pair.main.slot == selectedSlot() then snapshot = pair.main end
     if not snapshot or snapshot.slot ~= selectedSlot() then return end
     if snapshot.kindsKey ~= Gear.KindsKey(wantedKinds(snapshot.slot)) then return end
     local wanted = Client.Character(worn()).level + ahead()
@@ -296,6 +314,7 @@ local function showRows()
         line.row = row
         if row then
             local name = qualityName(row.item)
+            if row.pair then name = name .. Style.Label(' + ') .. qualityName(row.pair) end
             -- Levels ahead: an item you can wear only later says from which level.
             if row.required and row.character and row.required > row.character.level then
                 name = name .. Style.Label(' Lv ') .. Style.Value(row.required)
@@ -335,19 +354,32 @@ function Gear.Refresh()
     local slot = selectedSlot()
     if equipped[slot] == nil then equipped[slot] = Gear.Empty() end
     local kinds = wantedKinds(slot)
-    local stat = Gear.SearchStat(character, slot, prefs().stat)
+    local stat = Gear.SearchStat(character, slot, prefs().stat, focus())
     if not stat then results, comparing = {}, false; showRows(); return end
     -- Levels ahead: items are compared as if the character were that many levels higher.
     local levels, limit = ahead(), maxPrice()
     local wornDPS = (slot == 16 or slot == 17 or slot == 18) and equipped[slot] and equipped[slot].stats and equipped[slot].stats.dps
     local counts = {}
     local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
-        power = Gear.POWER_LABELS[Gear.PowerStat(character) or ''],
-        dps = type(wornDPS) == 'number' and wornDPS > 0 and string.format('%.1f', wornDPS) or nil }
+        power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''],
+        dps = type(wornDPS) == 'number' and wornDPS > 0 and focus() ~= 'spells' and string.format('%.1f', wornDPS) or nil }
     local checked = 0
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
     reach.level = character.level + levels
+    -- The off-hand items for sale, when the search found them for this main hand.
+    local offers = {}
+    local offSnapshot = slot == 16 and pair.main == snapshot and pair.off
+    for _, listing in ipairs(offSnapshot and offSnapshot.listings or {}) do
+        local item = itemCache[listing.variant]
+        if item == nil then item = Client.Item(listing.link); itemCache[listing.variant] = item end
+        if item then
+            item.usable = offSnapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
+            if (listing.required or 0) <= reach.level then offers[#offers + 1] = { item = item, price = listing.price } end
+        elseif item == nil then
+            requestItem(listing.itemID)
+        end
+    end
     local total, index, matches, unavailable, hidden = #snapshot.listings, 1, {}, snapshot.missingLinks or 0, 0
     local function step()
         if revision ~= generation or not panel:IsShown() then return end
@@ -363,7 +395,8 @@ function Gear.Refresh()
             if item then
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
-                local row, unknown, reason = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match', kinds)
+                local row, unknown, reason = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match',
+                    kinds, offers, focus())
                 checked = checked + 1
                 if reason then counts[reason] = (counts[reason] or 0) + 1 end
                 if row then
@@ -391,6 +424,20 @@ end
 
 
 function Gear.LiveChanged(snapshot)
+    if snapshot and not Live.autoContinue then
+        if pair.stage == 'main' and snapshot.slot == 16 then
+            -- The main hand is done: the off-hand items next, every type the character can hold there.
+            pair.main, pair.stage = snapshot, 'off'
+            local kinds = Gear.WantedKinds(17, 'any', Gear.Empty(), Client.KnownWeapons(), Client.Character(worn()))
+            C_Timer.After(0.25, function()
+                if pair.stage == 'off' and not Live.active then Live.Start(17, pair.stat, 'match', ahead(), kinds) end
+            end)
+        elseif pair.stage == 'off' and snapshot.slot == 17 then
+            pair.off, pair.stage = snapshot, nil
+        end
+    elseif not snapshot and not Live.active and pair.stage == 'off' then
+        pair.stage = nil                         -- the off-hand search stopped: the main-hand results stay
+    end
     if snapshot then Gear.Refresh() else showRows() end
 end
 
@@ -406,6 +453,9 @@ local function tooltip(line)
     if row.current.empty then Style.Note(GameTooltip, Style.Label('Goes into an empty slot.'))
     else Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or '')) end
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
+    if row.pair then
+        Style.Note(GameTooltip, Style.Label('With ') .. (row.pair.link or row.pair.name or '') .. Style.Label(' in the off hand, which the two-hand weapon kept empty. Gain and stats are for both items.'))
+    end
     Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
     -- Every other stat change, losses included: the score does not count them, the player may.
     local changes = {}
@@ -441,7 +491,7 @@ local function tooltip(line)
         end
     end
     if #now > 0 then Style.Note(GameTooltip, Style.Label('Now: ') .. table.concat(now, Style.Label(', '))) end
-    Style.Note(GameTooltip, Style.Label('Lowest buyout: ') .. ns.Economy.Coin(row.price))
+    Style.Note(GameTooltip, Style.Label(row.pair and 'Lowest buyout of both: ' or 'Lowest buyout: ') .. ns.Economy.Coin(row.price))
     Style.Note(GameTooltip, Style.Label('Click to open it in Buy.'))
     GameTooltip:Show()
 end
@@ -463,6 +513,7 @@ local function find()
     if scan and scan.scanning then Live.Cancel('Wait for the price scan to finish.'); return end
     local stat = searchStat(slot)
     if not stat then Live.Cancel('Your class is still loading; try again in a moment.'); return end
+    pair = freesOffHand(slot) and { stage = 'main', stat = stat } or {}
     Live.Start(slot, stat, 'match', ahead(), wantedKinds(slot))
 end
 
@@ -475,11 +526,19 @@ local function statChoices()
     return choices
 end
 
+-- Damage from: Auto names what the class gets (spells for mage, priest and warlock, melee for the rest).
+local function focusChoices()
+    local auto = Gear.Focus(Client.Character(worn())) == 'spells' and 'Auto (Spells)' or 'Auto (Melee)'
+    return { { label = auto, value = 'auto' }, { label = 'Melee: weapon DPS, attack power', value = 'melee' },
+        { label = 'Spells: spell power, Intellect', value = 'spells' } }
+end
+
 local function syncOptions()
     local options = panel and panel.options
     if not options then return end
     options.ahead:SetText(Style.Value('+' .. ahead()))
     if options.stat.Sync then options.stat.Sync() end
+    if options.focus and options.focus.Sync then options.focus.Sync() end
     local limit = maxPrice()
     if not (options.price.HasFocus and options.price:HasFocus()) then
         options.price:SetText(limit and tostring(math.floor(limit / 10000)) or '')
@@ -497,7 +556,7 @@ local function buildOptions()
     panel.options = options
     options:SetPoint('TOPLEFT', panel, 'TOPLEFT', 10, -138)
     options:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -10, -138)
-    options:SetHeight(112)
+    options:SetHeight(144)
     options:SetFrameLevel(panel:GetFrameLevel() + 20)
     options:EnableMouse(true)
     options:SetBackdrop({
@@ -513,27 +572,33 @@ local function buildOptions()
             setPref('stat', value ~= 'auto' and value or nil)
             optionChanged(false)
         end)
-    text(options, 'GameFontNormalSmall', 12, -48):SetText(Style.Label('Levels ahead'))
+    text(options, 'GameFontNormalSmall', 12, -48):SetText(Style.Label('Damage from'))
+    options.focus = ns.Nav.Dropdown(options, 110, -42, 150, focusChoices, function() return focus() or 'auto' end,
+        function(value)
+            setPref('focus', value ~= 'auto' and value or nil)
+            optionChanged(true)
+        end)
+    text(options, 'GameFontNormalSmall', 12, -80):SetText(Style.Label('Levels ahead'))
     local function step(delta)
         setPref('ahead', math.max(0, math.min(MAX_AHEAD, ahead() + delta)))
         optionChanged(true)
     end
     options.down = CreateFrame('Button', nil, options, 'UIPanelButtonTemplate')
     options.down:SetSize(24, 20)
-    options.down:SetPoint('TOPLEFT', options, 'TOPLEFT', 110, -43)
+    options.down:SetPoint('TOPLEFT', options, 'TOPLEFT', 110, -75)
     options.down:SetText('-')
     options.down:SetScript('OnClick', function() step(-1) end)
-    options.ahead = text(options, 'GameFontHighlightSmall', 136, -48, 30, 'CENTER')
+    options.ahead = text(options, 'GameFontHighlightSmall', 136, -80, 30, 'CENTER')
     options.up = CreateFrame('Button', nil, options, 'UIPanelButtonTemplate')
     options.up:SetSize(24, 20)
-    options.up:SetPoint('TOPLEFT', options, 'TOPLEFT', 168, -43)
+    options.up:SetPoint('TOPLEFT', options, 'TOPLEFT', 168, -75)
     options.up:SetText('+')
     options.up:SetScript('OnClick', function() step(1) end)
-    text(options, 'GameFontNormalSmall', 198, -48, 130):SetText(Style.Label('items for later'))
-    text(options, 'GameFontNormalSmall', 12, -80):SetText(Style.Label('Max buyout'))
+    text(options, 'GameFontNormalSmall', 198, -80, 130):SetText(Style.Label('items for later'))
+    text(options, 'GameFontNormalSmall', 12, -112):SetText(Style.Label('Max buyout'))
     options.price = CreateFrame('EditBox', nil, options, 'InputBoxTemplate')
     options.price:SetSize(56, 20)
-    options.price:SetPoint('TOPLEFT', options, 'TOPLEFT', 116, -75)
+    options.price:SetPoint('TOPLEFT', options, 'TOPLEFT', 116, -107)
     options.price:SetAutoFocus(false)
     options.price:SetNumeric(true)
     options.price:SetMaxLetters(6)
@@ -549,7 +614,7 @@ local function buildOptions()
         if (gold and gold > 0 and gold * 10000 or nil) ~= maxPrice() then savePrice(box) end
     end)
     options.price:SetScript('OnEscapePressed', function(box) box:ClearFocus(); syncOptions() end)
-    text(options, 'GameFontNormalSmall', 178, -80, 150):SetText(Style.Label('gold, empty for no limit'))
+    text(options, 'GameFontNormalSmall', 178, -112, 150):SetText(Style.Label('gold, empty for no limit'))
     options:Hide()
     panel.optionsButton = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate')
     panel.optionsButton:SetSize(70, 20)

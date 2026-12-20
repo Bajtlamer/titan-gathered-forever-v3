@@ -105,16 +105,31 @@ local MELEE = { WARRIOR = { strength = 2 }, PALADIN = { strength = 2 }, SHAMAN =
 local CASTERS = { MAGE = true, PRIEST = true, WARLOCK = true }
 Gear.MELEE, Gear.CASTERS = MELEE, CASTERS
 
-function Gear.DamageKind(character, slot)
-    if CASTERS[character.class] then return slot == 18 and 'wand' or 'spell' end
+-- A caster fighting in melee gets 1 attack power per Strength (the class table of Titan Approx DPS).
+local CASTER_MELEE = { strength = 1 }
+
+-- Where the character's damage comes from, the 'Damage from' choice in Options: 'melee' or 'spells' as chosen; Auto
+-- (nil or 'auto') by class: spells for mage, priest and warlock, melee for the rest.
+function Gear.Focus(character, focus)
+    if focus == 'melee' or focus == 'spells' then return focus end
+    return CASTERS[character.class] and 'spells' or 'melee'
+end
+
+function Gear.DamageKind(character, slot, focus)
+    local chosen = Gear.Focus(character, focus)
+    if CASTERS[character.class] then
+        if slot == 18 then return 'wand' end
+        return chosen == 'melee' and 'melee' or 'spell'
+    end
+    if chosen == 'spells' then return 'spell' end
     if character.class == 'HUNTER' then return 'ranged' end
     if MELEE[character.class] then return 'melee' end
 end
 
 -- Whether the weapon's own DPS is part of the score in this slot (as in Gear.Damage): a melee class's main and off hand,
 -- a hunter's ranged weapon, a wand.
-function Gear.CountsWeaponDPS(character, slot)
-    local kind = Gear.DamageKind(character, slot)
+function Gear.CountsWeaponDPS(character, slot, focus)
+    local kind = Gear.DamageKind(character, slot, focus)
     return kind == 'wand' or (kind == 'melee' and (slot == 16 or slot == 17)) or (kind == 'ranged' and slot == 18)
 end
 
@@ -125,40 +140,53 @@ Gear.PRIMARY = { ROGUE = 'agility', HUNTER = 'agility', WARRIOR = 'strength', PA
 -- The stats a player may prefer in the options instead of the automatic choice.
 Gear.PREFERRED = { 'agility', 'strength', 'intellect', 'stamina', 'spirit' }
 
--- What a search of this slot compares: a preferred stat from the options in every slot; otherwise ('auto' or nil) the
--- damage score (shown as DPS) where the weapon's own DPS counts and the class's primary stat everywhere else. nil while
--- the class is unknown.
-function Gear.SearchStat(character, slot, preferred)
+-- What a search of this slot compares: a preferred stat from the options in every slot; with Spells chosen in Damage from,
+-- 'spell' (spell power, then Intellect) in every slot; otherwise the damage score (shown as DPS) where the weapon's own
+-- DPS counts and the class's primary stat everywhere else. nil while the class is unknown.
+function Gear.SearchStat(character, slot, preferred, focus)
     for _, stat in ipairs(Gear.PREFERRED) do if stat == preferred then return stat end end
     if not Gear.PRIMARY[character.class] then return end
-    if Gear.CountsWeaponDPS(character, slot) then return 'damage' end
+    if focus == 'spells' then return 'spell' end
+    if Gear.CountsWeaponDPS(character, slot, focus) then return 'damage' end
     return Gear.PRIMARY[character.class]
 end
 
 function Gear.StatLabel(stat)
+    if stat == 'spell' then return 'spell power' end
     for _, entry in ipairs(Gear.stats) do if entry.value == stat then return entry.label end end
     return stat
 end
 
--- The gain as the list shows it: +1.2 DPS for a weapon, +3 Agility for the rest.
-function Gear.FormatGain(stat, gain)
+local function whole(value) return value >= 0 and math.floor(value + 0.5) or -math.floor(-value + 0.5) end
+
+-- The gain as the list shows it: +1.2 DPS for a weapon, +3 Agility for the rest; spell power and Intellect for the
+-- 'spell' ranking (row.spellGain, row.intellectGain), the spell power first.
+function Gear.FormatGain(stat, gain, row)
     if stat == 'damage' then return string.format('+%.1f DPS', gain) end
+    if stat == 'spell' and row then
+        local parts = {}
+        if (row.spellGain or 0) ~= 0 then parts[#parts + 1] = string.format('%+d spell power', whole(row.spellGain)) end
+        if (row.intellectGain or 0) ~= 0 then parts[#parts + 1] = string.format('%+d Intellect', whole(row.intellectGain)) end
+        return table.concat(parts, ', ')
+    end
     return '+' .. tostring(math.floor(gain + 0.5)) .. ' ' .. Gear.StatLabel(stat)
 end
 
-function Gear.Damage(item, slot, character)
-    local s, kind = item.stats, Gear.DamageKind(character, slot)
+-- offDPS: the weapon DPS of an off-hand weapon paired with a main-hand one (Gear.Evaluate), half of it counts.
+function Gear.Damage(item, slot, character, focus)
+    local s, kind = item.stats, Gear.DamageKind(character, slot, focus)
     if kind == 'spell' then return s.spell end
     if kind == 'wand' then return s.dps end
     if kind == 'ranged' then
         if s.rap == nil or s.agility == nil or (slot == 18 and s.dps == nil) then return end
         return (slot == 18 and s.dps or 0) + (s.rap + 2 * s.agility) / 14
     end
-    local rule = MELEE[character.class]
+    local rule = MELEE[character.class] or (CASTERS[character.class] and CASTER_MELEE)
     if not rule or s.ap == nil or s.strength == nil or s.agility == nil then return end
     local hand = slot == 16 and 1 or slot == 17 and 0.5 or 0
     if hand > 0 and s.dps == nil then return end
-    return hand * (s.dps or 0) + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
+    return hand * (s.dps or 0) + (slot == 16 and (item.offDPS or 0) * 0.5 or 0)
+        + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
 end
 
 -- What an upgrade does to the character, by the class table of Titan Approx DPS (ref-item-stat-effects.md, from the
@@ -232,7 +260,8 @@ Gear.PERCENT_KEYS = PERCENT_KEYS
 
 function Gear.Effects(row, character, totals)
     totals = totals or {}
-    local item, current, extra, slot = row.item, row.current, row.extra, row.slot
+    -- A weapon paired with an off-hand item counts as both together (row.combined).
+    local item, current, extra, slot = row.combined or row.item, row.current, row.extra, row.slot
     local function d(key)
         local a, b, c = item.stats[key], current.stats[key], extra and extra.stats[key] or 0
         if a == nil or b == nil or c == nil then return end
@@ -246,11 +275,11 @@ function Gear.Effects(row, character, totals)
     end
     local rule = EFFECT_RULES[character.class] or {}
     local agility, strength = d('agility'), d('strength')
-    local kind = Gear.DamageKind(character, slot)
+    local kind = Gear.DamageKind(character, slot, row.focus)
     -- The damage score of the search: melee for a melee class, ranged for a hunter, a wand for a caster.
     if kind == 'melee' or kind == 'ranged' or kind == 'wand' then
-        local after, before = Gear.Damage(item, slot, character), Gear.Damage(current, slot, character)
-        local displaced = extra and Gear.Damage(extra, 17, character) or 0
+        local after, before = Gear.Damage(item, slot, character, row.focus), Gear.Damage(current, slot, character, row.focus)
+        local displaced = extra and Gear.Damage(extra, 17, character, row.focus) or 0
         if after and before and displaced then
             local label = kind == 'melee' and 'Melee damage' or kind == 'wand' and 'Wand damage' or 'Ranged damage'
             add('damage', label, after - before - displaced, kind == 'melee' and totals.dps or totals.rangedDps)
@@ -326,17 +355,18 @@ local WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_
 -- it has less, nil when either DPS cannot be read. Anything else passes.
 -- The damage stat of the class that no upgrade may lower, in any slot (owner, 2026-12-20): spell power for casters,
 -- ranged attack power for hunters, attack power for melee classes. nil for a class not known yet.
-function Gear.PowerStat(character)
-    if CASTERS[character.class] then return 'spell' end
+function Gear.PowerStat(character, focus)
+    local chosen = Gear.Focus(character, focus)
+    if chosen == 'spells' then return 'spell' end
     if character.class == 'HUNTER' then return 'rap' end
-    if MELEE[character.class] then return 'ap' end
+    if MELEE[character.class] or CASTERS[character.class] then return 'ap' end
 end
 Gear.POWER_LABELS = { spell = 'spell power', rap = 'ranged attack power', ap = 'attack power' }
 
 -- true when the item keeps the class's damage stat (against the worn item, plus the off hand a two-hand weapon
 -- displaces), false when it loses some, nil when a value cannot be read.
-local function keepsPower(candidate, current, extra, character)
-    local key = Gear.PowerStat(character)
+local function keepsPower(candidate, current, extra, character, focus)
+    local key = Gear.PowerStat(character, focus)
     if not key then return true end
     local incoming, outgoing = candidate.stats[key], current.stats[key]
     local displaced = extra and extra.stats[key] or 0
@@ -367,8 +397,37 @@ end
 -- stat), 'stat' (not more of the compared stat). Gear.Evaluate returns it third when there is no upgrade.
 local REASON_RANK = { type = 1, dps = 2, power = 3, stat = 4 }
 
+local ONE_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
+local OFF_HAND = { INVTYPE_HOLDABLE = true, INVTYPE_SHIELD = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_WEAPON = true }
+
+-- A one-hand weapon and an off-hand item as one candidate for the main hand: the stats added up, the weapon's own DPS
+-- for the DPS check, the off-hand weapon's DPS apart (offDPS, half of it counts in the damage score). A stat one of them
+-- cannot read stays unreadable.
+local function paired(weapon, offHand)
+    local stats = {}
+    for key, value in pairs(weapon.stats) do
+        local other = offHand.stats[key]
+        if key == 'dps' then stats.dps = value
+        elseif value ~= nil and other ~= nil then stats[key] = value + other end
+    end
+    local offDPS = WEAPONS[offHand.equip] and offHand.stats.dps or nil
+    return { equip = weapon.equip, kind = weapon.kind, armor = weapon.armor, usable = true, required = weapon.required,
+        stats = stats, offDPS = offDPS, bonus = weapon.bonus, other = weapon.other, pairOf = offHand }
+end
+
+-- Whether an off-hand item may join a one-hand weapon: usable, not above the level, held in the off hand (a one-hand
+-- weapon only for a character who can dual-wield).
+local function joins(offHand, character)
+    if not (offHand and offHand.usable and OFF_HAND[offHand.equip]) then return false end
+    if (offHand.required or 0) > character.level then return false end
+    return offHand.equip ~= 'INVTYPE_WEAPON' or character.dualWield == true
+end
+
 -- kinds (Gear.WantedKinds): the weapon types the main or off hand may take; without it a weapon slot keeps the worn type.
-function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds)
+-- offHands: { { item, price } } for sale; a one-hand weapon that replaces a two-hand weapon frees the off hand and is also
+-- compared together with each of them (the row then names the pair and the price of both). focus: Damage from in
+-- Options ('auto', 'melee', 'spells'); with Spells a weapon has no DPS floor.
+function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds, offHands, focus)
     local slots = slotsByEquip[candidate.equip]
     local required = math.max(candidate.required, auctionRequired or 0)
     if not slots then return nil, nil, 'type' end
@@ -376,6 +435,59 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
     if required > character.level then return nil, nil, 'level' end
     local best, unknown, why
     local function note(reason) if not why or REASON_RANK[reason] > REASON_RANK[why] then why = reason end end
+    -- One candidate (an item, or a weapon with an off-hand item) against what it replaces in the slot.
+    local function judge(item, slot, current, extra, itemPrice, offHand)
+        local floor = focus == 'spells' or reachesDPS(item, current, slot)
+        if floor == nil then unknown = true; return end
+        if floor == false then note('dps'); return end
+        local delta, gain, before, after = {}, nil, nil, nil
+        local keeps = keepsPower(item, current, extra, character, focus)
+        if keeps == nil then unknown = true end
+        local spellGain, intellectGain
+        if stat == 'damage' then
+            after, before = Gear.Damage(item, slot, character, focus), Gear.Damage(current, slot, character, focus)
+            local displaced = extra and Gear.Damage(extra, 17, character, focus) or 0
+            if after == nil or before == nil or displaced == nil then unknown = true
+            else
+                before = before + displaced
+                gain = after - before
+                for _, tracked in ipairs(Gear.stats) do compare(tracked.value, item, current, extra, delta) end
+            end
+        elseif stat == 'spell' then
+            -- Spell power first; the same spell power with more Intellect is an upgrade too.
+            spellGain, before, after = compare('spell', item, current, extra, delta)
+            intellectGain = compare('intellect', item, current, extra, delta)
+            if spellGain == nil or intellectGain == nil then unknown = true
+            else
+                if spellGain > 0 or (spellGain == 0 and intellectGain > 0) then gain = spellGain + intellectGain / 1000 else gain = 0 end
+                for _, tracked in ipairs(Gear.stats) do compare(tracked.value, item, current, extra, delta) end
+            end
+        elseif stat then
+            gain, before, after = compare(stat, item, current, extra, delta)
+            if gain == nil then unknown = true
+            elseif after <= 0 then gain = nil
+            else
+                for _, tracked in ipairs(Gear.stats) do compare(tracked.value, item, current, extra, delta) end
+            end
+        else
+            local total, valid = 0, true
+            for _, tracked in ipairs(Gear.stats) do
+                local difference = compare(tracked.value, item, current, extra, delta)
+                if difference == nil then unknown = true; valid = false; break end
+                if difference < 0 then valid = false; break end
+                total = total + difference
+            end
+            if valid then gain = total end
+        end
+        local enough = gain and gain > (stat == 'damage' and 0.005 or 0)
+        if keeps and enough and (not best or gain > best.gain) then
+            best = { slot = slot, item = candidate, current = current, extra = extra, pair = offHand,
+                combined = offHand and item or nil, focus = focus,
+                price = itemPrice, required = required, gain = gain, before = before, after = after, delta = delta,
+                spellGain = spellGain, intellectGain = intellectGain }
+        elseif keeps == false then note('power')
+        elseif keeps and not enough and (gain ~= nil or not unknown) then note('stat') end
+    end
     for _, slot in ipairs(slots) do
         local current = equipped[slot]
         local offHand = equipped[17]
@@ -385,54 +497,25 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
             and (candidate.equip ~= 'INVTYPE_WEAPON' and candidate.equip ~= 'INVTYPE_WEAPONOFFHAND' or character.dualWield))
         if (not selectedSlot or selectedSlot == slot) and allowed and current ~= nil then
             local armor = Gear.ArmorType(slot, armorChoice, current)
-            local floor = current and reachesDPS(candidate, current, slot)
             local fits = current and (not armor or candidate.armor == armor)
                 and not (WEAPON_SLOTS[slot] and kinds and not kinds[candidate.kind])
                 and not (WEAPON_SLOTS[slot] and not kinds and armorChoice == 'match' and current.kind and candidate.kind ~= current.kind)
                 and not conflicts(candidate, equipped, slot, twoHand and 17 or nil)
-            if current == false or (twoHand and offHand == false) or (fits and floor == nil) then
+            if current == false or (twoHand and offHand == false) then
                 unknown = true
             elseif not fits then
                 note('type')
-            elseif floor == false then
-                note('dps')
             else
                 local extra = twoHand and offHand or nil
-                local delta, gain, before, after = {}, nil, nil, nil
-                local keeps = keepsPower(candidate, current, extra, character)
-                if keeps == nil then unknown = true end
-                if stat == 'damage' then
-                    after, before = Gear.Damage(candidate, slot, character), Gear.Damage(current, slot, character)
-                    local displaced = extra and Gear.Damage(extra, 17, character) or 0
-                    if after == nil or before == nil or displaced == nil then unknown = true
-                    else
-                        before = before + displaced
-                        gain = after - before
-                        for _, tracked in ipairs(Gear.stats) do compare(tracked.value, candidate, current, extra, delta) end
+                judge(candidate, slot, current, extra, price, nil)
+                -- The off hand a two-hand weapon leaves free: the weapon with each off-hand item for sale.
+                if slot == 16 and ONE_HAND[candidate.equip] and current.equip == 'INVTYPE_2HWEAPON' then
+                    for _, offer in ipairs(offHands or {}) do
+                        if joins(offer.item, character) then
+                            judge(paired(candidate, offer.item), slot, current, nil, price + (offer.price or 0), offer.item)
+                        end
                     end
-                elseif stat then
-                    gain, before, after = compare(stat, candidate, current, extra, delta)
-                    if gain == nil then unknown = true
-                    elseif after <= 0 then gain = nil
-                    else
-                        for _, tracked in ipairs(Gear.stats) do compare(tracked.value, candidate, current, extra, delta) end
-                    end
-                else
-                    local total, valid = 0, true
-                    for _, tracked in ipairs(Gear.stats) do
-                        local difference = compare(tracked.value, candidate, current, extra, delta)
-                        if difference == nil then unknown = true; valid = false; break end
-                        if difference < 0 then valid = false; break end
-                        total = total + difference
-                    end
-                    if valid then gain = total end
                 end
-                local enough = gain and gain > (stat == 'damage' and 0.005 or 0)
-                if keeps and enough and (not best or gain > best.gain) then
-                    best = { slot = slot, item = candidate, current = current, extra = extra,
-                        price = price, required = required, gain = gain, before = before, after = after, delta = delta }
-                elseif keeps == false then note('power')
-                elseif keeps and not enough and (gain ~= nil or not unknown) then note('stat') end
             end
         end
     end
