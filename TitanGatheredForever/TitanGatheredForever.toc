@@ -63,6 +63,7 @@ QuestIncome.lua
 Kills.lua
 Journal.lua
 Chests.lua
+Buffs.lua
 EconomyView.lua
 Yields.lua
 Profit.lua
