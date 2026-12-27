@@ -1,6 +1,12 @@
 # Unreleased development updates
 
-Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-27. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Source 0.6.168
+
+### Changed
+
+- **Groups artwork matches the painted module icon set.** Replaced the flat procedural party placeholder with a detailed three-companion emblem in the same beveled gold frame and painterly navy style as Quests and Instances. Updated the master, logo, avatar, 64px icon and in-game addon icon.
 
 ## Source 0.6.167
 
