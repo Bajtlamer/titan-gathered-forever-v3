@@ -140,8 +140,8 @@ assert(byStat(gearItem('INVTYPE_HEAD', '4:1', { intellect = 1 }), { [1] = gearIt
 -- Every item is checked on the damage stats before it is offered: spell power for casters, attack power for melee
 -- classes, ranged attack power for hunters must not go down, in any slot (owner, 2026-12-20).
 local sp = function(n, more) local f = { spell = n }; for k, v in pairs(more or {}) do f[k] = v end; return f end
-assert(not byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(0, { dps = 12, intellect = 1 })), { [16] = stave }, priest, 16, 'intellect'),
-    'a caster weapon that loses spell power is not offered')
+assert(not byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(0, { dps = 12, spirit = 4 })), { [16] = stave }, priest, 16, 'spirit'),
+    'a caster weapon that loses spell power without more Intellect is not offered')
 assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(18, { dps = 12, intellect = 1 })), { [16] = stave }, priest, 16, 'intellect').gain == 1,
     'the same spell power and more Intellect is an upgrade')
 local ring = gearItem('INVTYPE_FINGER', '4:0', sp(5))
@@ -161,7 +161,7 @@ assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not ze
 -- Why an item is no upgrade, for the empty list: the check closest to passing.
 local function why(...) return select(3, gear.Evaluate(...)) end
 assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', nil, 'melee') == 'dps')
-assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power',
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, spirit = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power',
     'Auto for a priest: no DPS minimum, the lost spell power is the reason')
 assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power')
 assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 18 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'stat')
@@ -191,6 +191,19 @@ assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 20, spell = 18 }
 r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9 }) }, priest, 16, 'damage', 'melee')
 assert(r and near(r.gain, 2.1 + 3 / 14), 'Melee for a priest: weapon DPS plus 1 attack power per Strength')
 assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = stave }, priest, 16, 'damage', 'spells') , 'the damage score is not offered with Spells')
+
+-- A weapon may lower spell power when it raises Intellect (owner, 2026-12-27); other slots may not.
+local intWeapon = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10, intellect = 5 })
+r = gear.Evaluate(intWeapon, { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+assert(r and gear.FormatGain('spell', r.gain, r) == '-8 spell power, +5 Intellect', 'a weapon trading spell power for Intellect is offered')
+local _, _, lessWhy = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+assert(lessWhy == 'power', 'less spell power without more Intellect is still out')
+assert(gear.Evaluate(intWeapon, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any'), 'with Intellect chosen in Options too')
+local better = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 18, intellect = 1 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+assert(better and better.gain > r.gain, 'keeping the spell power ranks above trading it for Intellect')
+local spRing = gearItem('INVTYPE_FINGER', '4:0', { spell = 5 })
+assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { spell = 1, intellect = 6 }), { [11] = spRing, [12] = spRing }, priest, 'spell', 11, 100, nil, 'any'),
+    'a ring may not trade spell power for Intellect')
 
 -- Only the chosen weapon against the worn one: no off-hand item is added (owner, 2026-12-27).
 local smasher = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3, stamina = 3 })
@@ -793,6 +806,13 @@ panel.find:OnClick()
 assert(started.stat == 'spell', 'the live search ranks by spell power')
 opts.focus.set('auto')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
+
+-- A caster's weapon may trade spell power for Intellect, and the header says so; armor may not.
+character.class = 'PRIEST'; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('Nothing with less spell power unless it adds Intellect.', 1, true), plain(panel.criteria:GetText()))
+panel.slot.set(1)
+assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
+character.class = 'ROGUE'
 
 -- In place of a two-hand weapon only the main hand is searched, and a one-hand weapon is offered on its own.
 local maul = item('INVTYPE_2HWEAPON', 0, 0); maul.kind, maul.subType, maul.name, maul.stats.dps = '2:1', 'Two-handed axe', 'Old maul', 15

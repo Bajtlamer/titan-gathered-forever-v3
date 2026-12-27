@@ -364,13 +364,20 @@ Gear.POWER_LABELS = { spell = 'spell power', rap = 'ranged attack power', ap = '
 
 -- true when the item keeps the class's damage stat (against the worn item, plus the off hand a two-hand weapon
 -- displaces), false when it loses some, nil when a value cannot be read.
-local function keepsPower(candidate, current, extra, character, focus)
+-- A weapon may lower spell power when it raises Intellect (owner, 2026-12-27); no other item may.
+local function keepsPower(candidate, current, extra, character, focus, slot)
     local key = Gear.PowerStat(character, focus)
     if not key then return true end
-    local incoming, outgoing = candidate.stats[key], current.stats[key]
-    local displaced = extra and extra.stats[key] or 0
-    if incoming == nil or outgoing == nil or displaced == nil then return nil end
-    return incoming >= outgoing + displaced
+    local function rises(stat, strictly)
+        local incoming, outgoing = candidate.stats[stat], current.stats[stat]
+        local displaced = extra and extra.stats[stat] or 0
+        if incoming == nil or outgoing == nil or displaced == nil then return nil end
+        if strictly then return incoming > outgoing + displaced end
+        return incoming >= outgoing + displaced
+    end
+    local keeps = rises(key)
+    if keeps == false and key == 'spell' and WEAPON_SLOTS[slot] and WEAPONS[candidate.equip] then return rises('intellect', true) end
+    return keeps
 end
 
 local function reachesDPS(candidate, current, slot)
@@ -414,7 +421,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
         if floor == nil then unknown = true; return end
         if floor == false then note('dps'); return end
         local delta, gain, before, after = {}, nil, nil, nil
-        local keeps = keepsPower(item, current, extra, character, focus)
+        local keeps = keepsPower(item, current, extra, character, focus, slot)
         if keeps == nil then unknown = true end
         local spellGain, intellectGain
         if stat == 'damage' then
@@ -432,7 +439,10 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
             intellectGain = compare('intellect', item, current, extra, delta)
             if spellGain == nil or intellectGain == nil then unknown = true
             else
-                if spellGain > 0 or (spellGain == 0 and intellectGain > 0) then gain = spellGain + intellectGain / 1000 else gain = 0 end
+                if spellGain > 0 or (spellGain == 0 and intellectGain > 0) then gain = spellGain + intellectGain / 1000
+                -- A weapon trading spell power for Intellect (keepsPower): below every item that keeps the spell power.
+                elseif spellGain < 0 and intellectGain > 0 then gain = intellectGain / 1000000
+                else gain = 0 end
                 for _, tracked in ipairs(Gear.stats) do compare(tracked.value, item, current, extra, delta) end
             end
         elseif stat then

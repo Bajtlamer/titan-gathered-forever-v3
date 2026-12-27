@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.161
+
+Owner decision: a weapon may lower spell power when it raises Intellect.
+
+### Changed
+
+- **Gear upgrades offers a weapon that trades spell power for Intellect.** In the main hand, off hand and ranged slot, a weapon with less spell power than the worn one is now offered when it has more Intellect; its gain reads like "-8 spell power, +5 Intellect", and it is ranked below every weapon that keeps the spell power. Armor, rings, neck, back and trinkets still may not lower spell power. The header says "Nothing with less spell power unless it adds Intellect." for a weapon slot, and the empty list counts "with less spell power and no more Intellect".
+
 ## Source 0.6.160
 
 Owner decision: compare only the chosen weapon with the worn one.
