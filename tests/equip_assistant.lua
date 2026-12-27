@@ -174,6 +174,28 @@ assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellec
     'an upgrade has no reason')
 -- Damage from (Options): Auto by class, Melee (weapon DPS and attack power) or Spells (spell power, then Intellect).
 assert(gear.Focus(priest) == 'spells' and gear.Focus(rogue) == 'melee' and gear.Focus(priest, 'melee') == 'melee' and gear.Focus(rogue, 'spells') == 'spells')
+-- Auto guesses from the worn weapons (main hand and off hand) and falls back to the class (owner, 2026-12-27).
+local paladin = { level = 20, class = 'PALADIN' }
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { spell = 6 }) }, paladin) == 'spells', 'spell power on the weapon: spells')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { intellect = 4, strength = 1 }), [17] = gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 3 }) }, paladin) == 'spells',
+    'more Intellect than Strength and Agility on the weapon and the off-hand item: spells')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { strength = 5, intellect = 2 }) }, priest) == 'melee', 'Strength on the weapon: melee, even for a priest')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { ap = 10 }) }, priest) == 'melee', 'attack power on the weapon: melee')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { stamina = 5 }) }, priest) == nil, 'a weapon without either says nothing')
+assert(gear.WeaponFocus({ [16] = gear.Empty() }, priest) == nil and gear.WeaponFocus({ [16] = false }, priest) == nil, 'an empty or unreadable hand says nothing')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:8', { intellect = 6 }) }, hunter) == nil, 'a hunter stays on ranged damage')
+local guessed = { level = 20, class = 'PALADIN', weaponFocus = 'spells' }
+assert(gear.Focus(guessed) == 'spells' and select(2, gear.Focus(guessed)) == 'weapon', 'Auto follows the worn weapon')
+assert(gear.Focus(guessed, 'melee') == 'melee', 'the choice in Options always wins')
+assert(gear.Focus(paladin) == 'melee' and select(2, gear.Focus(paladin)) == 'class', 'no guess: by class')
+assert(gear.SearchStat(guessed, 16) == 'spell', 'a paladin with a spell weapon is ranked by spell power')
+do
+    local saved = { UnitClass, UnitLevel, CanDualWield }
+    UnitClass, UnitLevel, CanDualWield = function() return 'Paladin', 'PALADIN' end, function() return 20 end, function() return false end
+    local who = gear.Client.Character({ [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { spell = 6 }) })
+    assert(who.class == 'PALADIN' and who.weaponFocus == 'spells', 'the character carries the guess from the worn weapons')
+    UnitClass, UnitLevel, CanDualWield = saved[1], saved[2], saved[3]
+end
 assert(gear.SearchStat(priest, 16, nil, 'spells') == 'spell' and gear.SearchStat(priest, 5, nil, 'spells') == 'spell', 'Spells ranks every slot by spell power')
 assert(gear.SearchStat(priest, 16, nil, 'melee') == 'damage' and gear.SearchStat(priest, 5, nil, 'melee') == 'intellect', 'Melee: the weapon by damage, the rest by the primary stat')
 assert(gear.SearchStat(priest, 16, 'stamina', 'spells') == 'stamina', 'a stat chosen in Options still decides the ranking')
@@ -799,6 +821,11 @@ ns.settings.equipAssistantPrefs[ns.characterID] = {}
 local focusLabels = {}
 for _, option in ipairs(opts.focus.options()) do focusLabels[#focusLabels + 1] = option.label end
 assert(table.concat(focusLabels, ', ') == 'Auto (Melee), Melee: weapon DPS, attack power, Spells: spell power, Intellect', table.concat(focusLabels, ', '))
+character.weaponFocus = 'spells'
+assert(plain(opts.focus.options()[1].label) == 'Auto (Spells, from your weapon)', plain(opts.focus.options()[1].label))
+panel.slot.set(1)
+assert(plain(panel.criteria:GetText()):find('as your worn weapon suggests.', 1, true), plain(panel.criteria:GetText()))
+character.weaponFocus = nil
 opts.focus.set('spells')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == 'spells')
 assert(plain(panel.criteria:GetText()):find('more spell power (or the same and more Intellect), Spells in Options. Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))

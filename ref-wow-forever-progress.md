@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.162 (2026-12-27, branch feature/weapon-dps-floor): Auto in Damage from guesses from the worn main hand and off hand, falling back to the class (owner: no talent reading, the player's choice is final). Client confirmed still 1.60.1 build 71619 (World of Warcraft.app CFBundleVersion and .build.info, checked 2026-12-27).
+
 Source 0.6.161 (2026-12-27, branch feature/weapon-dps-floor): a weapon may lower spell power when it raises Intellect (owner), ranked below every weapon that keeps the spell power; other slots keep the spell power rule.
 
 Source 0.6.160 (2026-12-27, branch feature/weapon-dps-floor): off-hand pairs removed again (owner: too complicated for players); Find upgrades compares only the chosen weapon with the worn one. Live result before: 338 of 338 main-hand items had less spell power than the +18 staff, so the list stays empty for that character by the spell power rule.

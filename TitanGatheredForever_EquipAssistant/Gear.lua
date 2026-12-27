@@ -108,11 +108,32 @@ Gear.MELEE, Gear.CASTERS = MELEE, CASTERS
 -- A caster fighting in melee gets 1 attack power per Strength (the class table of Titan Approx DPS).
 local CASTER_MELEE = { strength = 1 }
 
+-- What the worn weapons suggest (owner, 2026-12-27): the main hand and off hand together; spell power, or more Intellect
+-- than Strength and Agility, says 'spells'; Strength, Agility or attack power says 'melee'. nil when they say nothing
+-- (no such stat, an empty or unreadable hand) and for a hunter, whose damage is ranged.
+function Gear.WeaponFocus(equipped, character)
+    if type(equipped) ~= 'table' or (character and character.class == 'HUNTER') then return end
+    local spell, intellect, melee = 0, 0, 0
+    for _, slot in ipairs({ 16, 17 }) do
+        local item = equipped[slot]
+        local s = type(item) == 'table' and item.stats
+        if s then
+            spell = spell + (s.spell or 0)
+            intellect = intellect + (s.intellect or 0)
+            melee = melee + (s.strength or 0) + (s.agility or 0) + (s.ap or 0)
+        end
+    end
+    if spell > 0 or intellect > melee then return 'spells' end
+    if melee > 0 then return 'melee' end
+end
+
 -- Where the character's damage comes from, the 'Damage from' choice in Options: 'melee' or 'spells' as chosen; Auto
--- (nil or 'auto') by class: spells for mage, priest and warlock, melee for the rest.
+-- (nil or 'auto') from the worn weapons (character.weaponFocus, Client.Character), else by class: spells for mage,
+-- priest and warlock, melee for the rest. Second value: 'choice', 'weapon' or 'class'.
 function Gear.Focus(character, focus)
-    if focus == 'melee' or focus == 'spells' then return focus end
-    return CASTERS[character.class] and 'spells' or 'melee'
+    if focus == 'melee' or focus == 'spells' then return focus, 'choice' end
+    if character.weaponFocus == 'melee' or character.weaponFocus == 'spells' then return character.weaponFocus, 'weapon' end
+    return CASTERS[character.class] and 'spells' or 'melee', 'class'
 end
 
 function Gear.DamageKind(character, slot, focus)
@@ -722,8 +743,10 @@ function Client.Character(equipped)
     local off = equipped[17]
     local usingOffHandWeapon = off and (off.equip == 'INVTYPE_WEAPON' or off.equip == 'INVTYPE_WEAPONOFFHAND')
     local classOK, _, class = call(UnitClass, 'player')
-    return { level = public(UnitLevel('player'), 'number') or 0, class = classOK and public(class, 'string') or nil,
+    local character = { level = public(UnitLevel('player'), 'number') or 0, class = classOK and public(class, 'string') or nil,
         dualWield = (ok and public(dual, 'boolean') == true) or usingOffHandWeapon == true }
+    character.weaponFocus = Gear.WeaponFocus(equipped, character)
+    return character
 end
 
 -- Old items carry parry, dodge, block, hit, crit and Defense as green Equip lines, which GetItemStats leaves out.

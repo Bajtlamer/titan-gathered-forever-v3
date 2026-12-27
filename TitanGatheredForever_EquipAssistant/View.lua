@@ -182,7 +182,8 @@ local function criteria()
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
         if stat == 'spell' then
             why = focus() == 'spells' and ' (or the same and more Intellect), Spells in Options.'
-                or ' (or the same and more Intellect), as your class casts spells.'
+                or (select(2, Gear.Focus(character, focus())) == 'weapon' and ' (or the same and more Intellect), as your worn weapon suggests.'
+                    or ' (or the same and more Intellect), as your class casts spells.')
         end
         return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
             .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
@@ -513,7 +514,9 @@ end
 
 -- Damage from: Auto names what the class gets (spells for mage, priest and warlock, melee for the rest).
 local function focusChoices()
-    local auto = Gear.Focus(Client.Character(worn())) == 'spells' and 'Auto (Spells)' or 'Auto (Melee)'
+    -- Auto names what it guessed and from what: the worn weapon, else the class.
+    local guess, source = Gear.Focus(Client.Character(worn()))
+    local auto = 'Auto (' .. (guess == 'spells' and 'Spells' or 'Melee') .. (source == 'weapon' and ', from your weapon)' or ')')
     return { { label = auto, value = 'auto' }, { label = 'Melee: weapon DPS, attack power', value = 'melee' },
         { label = 'Spells: spell power, Intellect', value = 'spells' } }
 end
