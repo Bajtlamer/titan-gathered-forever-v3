@@ -580,8 +580,17 @@ end
 -- The weapon types a search of the slot takes, as a set of 'classID:subclassID', from the choice: a type id, 'any'
 -- (every type offered) or 'match' (the worn one; every type when the hand is empty). A type no longer offered counts as
 -- 'match'. nil means no restriction (an armor slot, or a weapon slot without any type to offer).
+-- A tool in the weapon hand (Miscellaneous weapons: skinning knife, mining pick, blacksmith hammer) or a fishing pole:
+-- it names no weapon type, so 'Like the worn one' searches every learned type, as for an empty hand.
+function Gear.IsTool(item)
+    local kind = type(item) == 'table' and item.kind
+    local sub = Enum and Enum.ItemWeaponSubclass
+    local generic, pole = sub and sub.Generic or 14, sub and (sub.Fishingpole or sub.FishingPole) or 20
+    return kind == ('2:' .. generic) or kind == ('2:' .. pole)
+end
+
 function Gear.WantedKinds(slot, choice, current, known, character)
-    local worn = type(current) == 'table' and current.kind or nil
+    local worn = type(current) == 'table' and not Gear.IsTool(current) and current.kind or nil
     if slot ~= 16 and slot ~= 17 and slot ~= 18 then return end
     local choices, kinds = Gear.WeaponChoices(slot, known, character), {}
     for _, entry in ipairs(choices) do

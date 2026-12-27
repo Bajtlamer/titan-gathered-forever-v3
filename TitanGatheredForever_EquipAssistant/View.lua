@@ -123,7 +123,9 @@ end
 local function weaponChoices()
     local slot = selectedSlot()
     local current = wornIn(slot)
-    local like = 'Like the worn one' .. (not current.empty and current.subType and (' (' .. current.subType .. ')') or '')
+    -- A worn tool names no type (Gear.IsTool): 'Like the worn one' then searches every learned type and says so.
+    local named = not current.empty and not Gear.IsTool(current) and current.subType
+    local like = 'Like the worn one' .. (named and (' (' .. named .. ')') or Gear.IsTool(current) and ' (a tool: any type)' or '')
     local choices = { { label = like, value = 'match' }, { label = 'Any learned type', value = 'any' } }
     for _, entry in ipairs(Gear.WeaponChoices(slot, Client.KnownWeapons(), Client.Character(worn()))) do
         choices[#choices + 1] = { label = entry.label, value = entry.value }
@@ -156,6 +158,7 @@ local function criteria()
     local what = Gear.slots[slot]
     if item and item.armor and Gear.IsArmorSlot(slot) then what = item.armor .. ' ' .. what
     elseif weaponLabel(slot) then what = weaponLabel(slot)
+    elseif Gear.IsTool(item) then what = 'Any learned weapon'
     elseif item and item.subType and (slot == 16 or slot == 17 or slot == 18) then what = item.subType end
     local kind = Gear.DamageKind(character, slot, focus())
     local head = Style.Value(what) .. Style.Label(' for level ') .. Style.Value(character.level)

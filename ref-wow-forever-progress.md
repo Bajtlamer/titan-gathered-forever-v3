@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.166 (2026-12-27, branch feature/weapon-dps-floor): a worn tool (Miscellaneous weapon, subclass 14) or fishing pole (20) counts as no weapon type for "Like the worn one" (owner tested a priest with a skinning knife: only four tools were searched). Live checks of the same session: rogue main hand (2 upgrades), hunter main hand (10) and ranged (2 guns, 5 with any type), priest wand (1) behaved as designed.
+
 Source 0.6.165 (2026-12-27, branch feature/weapon-dps-floor): live rogue result (level 30, one-handed swords, 22.1 DPS: Zealot Blade +0.1 DPS, City Guard's Tarnished Blade +0.3 DPS) showed the Buyout column and the melee header cut off; both fixed, and a Lua error in the header for a caster on Melee found and fixed.
 
 Source 0.6.164 (2026-12-27, branch feature/weapon-dps-floor): the 0.6.161 Intellect exception undone (owner chose option 1 after the live tooltip of Carving Knife of the Owl: +1 Intellect +1 Spirit for -18 spell power, about -14% spell damage); no item may lower spell power again.

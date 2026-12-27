@@ -618,6 +618,15 @@ gear.Live.snapshot = weaponSnapshot
 gear.LiveChanged(weaponSnapshot); drain()
 assert(plain(panel.status:GetText()):find('Press Find upgrades', 1, true), plain(panel.status:GetText()))
 panel.weapon.set('match')
+-- A worn tool (a skinning knife) names no type: like the worn one is every learned type, and the header says so.
+local toolKnife = item('INVTYPE_WEAPON', 0, 0); toolKnife.kind, toolKnife.subType = '2:14', 'Miscellaneous'
+gear.Client.Equipped = function() return { [1] = helmet, [16] = toolKnife }, {} end
+panel.slot.set(16)
+assert(plain(panel.weapon.options()[1].label) == 'Like the worn one (a tool: any type)', plain(panel.weapon.options()[1].label))
+assert(plain(panel.criteria:GetText()):find('^Any learned weapon for level'), plain(panel.criteria:GetText()))
+panel.find:OnClick()
+assert(started.kinds['2:15'] and started.kinds['2:7'] and not started.kinds['2:14'], 'the search takes every learned type')
+gear.Client.Equipped = function() return { [1] = helmet, [16] = dagger }, {} end
 -- Ranged too: the learned bows, crossbows, guns, thrown weapons and wands.
 Enum.ItemWeaponSubclass.Guns, Enum.ItemWeaponSubclass.Thrown = 3, 16
 ns.WeaponMasters = { KnownSkills = function() return { dagger = true, gun = true, thrown = true } end }
