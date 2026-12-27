@@ -30,8 +30,7 @@ local function rejectedText()
         most = Style.Label(' (the most for sale: ') .. Style.Value(words.most)
         most = most .. Style.Label(', yours: ') .. Style.Value(words.worn) .. Style.Label(')')
     end
-    if (c.power or 0) > 0 then parts[#parts + 1] = Style.Value(c.power) .. Style.Label(' with less ' .. (words.power or 'damage stat')
-        .. (words.trade and ' and no more Intellect' or '')) .. most end
+    if (c.power or 0) > 0 then parts[#parts + 1] = Style.Value(c.power) .. Style.Label(' with less ' .. (words.power or 'damage stat')) .. most end
     add(c.dps, words.dps and ('below ' .. words.dps .. ' weapon DPS') or 'below your weapon DPS')
     add(c.type, 'of another type or slot')
     add(c.level, 'above your level')
@@ -175,9 +174,7 @@ local function criteria()
     if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
     -- No item may lower the class's damage stat (Gear.Evaluate).
     local power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''] or nil
-    -- A weapon may lower spell power when it raises Intellect (Gear.Evaluate).
-    local trade = power == 'spell power' and (slot == 16 or slot == 17 or slot == 18) and ' unless it adds Intellect' or ''
-    local keep = power and Style.Label(' Nothing with less ' .. power .. trade .. '.') or ''
+    local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
         if stat == 'spell' then
@@ -370,7 +367,6 @@ function Gear.Refresh()
     local counts = {}
     local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
         power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''],
-        trade = Gear.PowerStat(character, focus()) == 'spell' and (slot == 16 or slot == 17 or slot == 18) or nil,
         dps = type(wornDPS) == 'number' and wornDPS > 0 and Gear.Focus(character, focus()) ~= 'spells' and string.format('%.1f', wornDPS) or nil }
     local powerKey = Gear.PowerStat(character, focus())
     local worn = powerKey and equipped[slot] and equipped[slot].stats and equipped[slot].stats[powerKey]

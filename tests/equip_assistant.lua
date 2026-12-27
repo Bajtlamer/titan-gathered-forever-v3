@@ -214,25 +214,18 @@ r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { 
 assert(r and near(r.gain, 2.1 + 3 / 14), 'Melee for a priest: weapon DPS plus 1 attack power per Strength')
 assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = stave }, priest, 16, 'damage', 'spells') , 'the damage score is not offered with Spells')
 
--- A weapon may lower spell power when it raises Intellect (owner, 2026-12-27); other slots may not.
+-- No item lowers spell power, weapons included: Intellect does not make up for it (owner, 2026-12-27, after the live
+-- list offered 60 weapons that each lost all 18 spell power of the staff).
 local intWeapon = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10, intellect = 5 })
-r = gear.Evaluate(intWeapon, { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
-assert(r and gear.FormatGain('spell', r.gain, r) == '-8 spell power, +5 Intellect', 'a weapon trading spell power for Intellect is offered')
+local _, _, tradeWhy = gear.Evaluate(intWeapon, { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+assert(tradeWhy == 'power', 'a weapon trading spell power for Intellect is not offered')
+assert(not gear.Evaluate(intWeapon, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any'), 'nor with Intellect chosen in Options')
+r = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 21, intellect = 2 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
 r.stat = 'spell'; local short = gear.ShortGain(r)
-assert(#short == 2 and short[1].text == '+5 Int' and short[1].up and short[2].text == '-8 SP' and not short[2].up,
-    'the Gain column: the Intellect first, then the spell power lost, in short words')
-short = gear.ShortGain({ stat = 'spell', spellGain = 3, intellectGain = 0 })
-assert(#short == 1 and short[1].text == '+3 SP' and short[1].up)
+assert(#short == 2 and short[1].text == '+3 SP' and short[1].up and short[2].text == '+2 Int' and short[2].up,
+    'the Gain column in short words')
 short = gear.ShortGain({ stat = 'agility', gain = 4 })
 assert(#short == 1 and short[1].text == '+4 Agility', 'other stats as before')
-local _, _, lessWhy = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
-assert(lessWhy == 'power', 'less spell power without more Intellect is still out')
-assert(gear.Evaluate(intWeapon, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any'), 'with Intellect chosen in Options too')
-local better = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 18, intellect = 1 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
-assert(better and better.gain > r.gain, 'keeping the spell power ranks above trading it for Intellect')
-local spRing = gearItem('INVTYPE_FINGER', '4:0', { spell = 5 })
-assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { spell = 1, intellect = 6 }), { [11] = spRing, [12] = spRing }, priest, 'spell', 11, 100, nil, 'any'),
-    'a ring may not trade spell power for Intellect')
 
 -- Only the chosen weapon against the worn one: no off-hand item is added (owner, 2026-12-27).
 local smasher = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3, stamina = 3 })
@@ -841,9 +834,9 @@ assert(started.stat == 'spell', 'the live search ranks by spell power')
 opts.focus.set('auto')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
 
--- A caster's weapon may trade spell power for Intellect, and the header says so; armor may not.
+-- No slot may lower a caster's spell power, weapons included.
 character.class = 'PRIEST'; panel.slot.set(16)
-assert(plain(panel.criteria:GetText()):find('Nothing with less spell power unless it adds Intellect.', 1, true), plain(panel.criteria:GetText()))
+assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
 panel.slot.set(1)
 assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
 character.class = 'ROGUE'

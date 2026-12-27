@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.164 (2026-12-27, branch feature/weapon-dps-floor): the 0.6.161 Intellect exception undone (owner chose option 1 after the live tooltip of Carving Knife of the Owl: +1 Intellect +1 Spirit for -18 spell power, about -14% spell damage); no item may lower spell power again.
+
 Source 0.6.163 (2026-12-27, branch feature/weapon-dps-floor): the Gain column uses short words ("+5 Int -18 SP"), after the live list of 60 trades showed only "-18 spell po...". Live result: every one of the 60 main-hand items lost all 18 spell power of the staff.
 
 Source 0.6.162 (2026-12-27, branch feature/weapon-dps-floor): Auto in Damage from guesses from the worn main hand and off hand, falling back to the class (owner: no talent reading, the player's choice is final). Client confirmed still 1.60.1 build 71619 (World of Warcraft.app CFBundleVersion and .build.info, checked 2026-12-27).

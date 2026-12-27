@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.164
+
+Owner decision: undo the Intellect exception of 0.6.161.
+
+### Changed
+
+- **No weapon that lowers spell power is offered again.** 0.6.161 let a weapon trade spell power for Intellect; on the live Auction House that listed 60 weapons for a level 18 priest, each losing all 18 spell power of the staff for one or two points of Intellect (the tooltip's own estimate: about -14% spell damage). Intellect gives mana and spell crit, not spell damage, so it cannot make up for it. The header again reads "Nothing with less spell power." and the empty list shows the most spell power for sale against yours. The short Gain column of 0.6.163 stays ("+3 SP +2 Int").
+
 ## Source 0.6.163
 
 ### Fixed
