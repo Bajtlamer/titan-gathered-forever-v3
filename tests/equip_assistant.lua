@@ -218,6 +218,13 @@ assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3
 local intWeapon = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10, intellect = 5 })
 r = gear.Evaluate(intWeapon, { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
 assert(r and gear.FormatGain('spell', r.gain, r) == '-8 spell power, +5 Intellect', 'a weapon trading spell power for Intellect is offered')
+r.stat = 'spell'; local short = gear.ShortGain(r)
+assert(#short == 2 and short[1].text == '+5 Int' and short[1].up and short[2].text == '-8 SP' and not short[2].up,
+    'the Gain column: the Intellect first, then the spell power lost, in short words')
+short = gear.ShortGain({ stat = 'spell', spellGain = 3, intellectGain = 0 })
+assert(#short == 1 and short[1].text == '+3 SP' and short[1].up)
+short = gear.ShortGain({ stat = 'agility', gain = 4 })
+assert(#short == 1 and short[1].text == '+4 Agility', 'other stats as before')
 local _, _, lessWhy = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
 assert(lessWhy == 'power', 'less spell power without more Intellect is still out')
 assert(gear.Evaluate(intWeapon, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any'), 'with Intellect chosen in Options too')

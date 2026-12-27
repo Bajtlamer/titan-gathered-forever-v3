@@ -326,7 +326,9 @@ local function showRows()
                 name = name .. Style.Label(' Lv ') .. Style.Value(row.required)
             end
             line.name:SetText(name)
-            line.gain:SetText(Style.Text(Style.green, formatGain(row)))
+            local parts = {}
+            for _, part in ipairs(Gear.ShortGain(row)) do parts[#parts + 1] = Style.Text(part.up and Style.green or Style.red, part.text) end
+            line.gain:SetText(table.concat(parts, ' '))
             line.price:SetText(ns.Economy.Coin(row.price))
             line:Show()
         else

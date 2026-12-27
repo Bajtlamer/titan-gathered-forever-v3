@@ -195,6 +195,17 @@ function Gear.FormatGain(stat, gain, row)
     return '+' .. tostring(math.floor(gain + 0.5)) .. ' ' .. Gear.StatLabel(stat)
 end
 
+-- The gain for the narrow Gain column: { { text, up } } in short words, what is gained first, so a weapon trading spell
+-- power for Intellect reads "+5 Int" "-8 SP" (green, red). Every other stat: Gear.FormatGain as one part.
+function Gear.ShortGain(row)
+    if row.stat ~= 'spell' then return { { text = Gear.FormatGain(row.stat, row.gain, row), up = true } } end
+    local parts, spell, intellect = {}, whole(row.spellGain or 0), whole(row.intellectGain or 0)
+    if spell > 0 then parts[#parts + 1] = { text = '+' .. spell .. ' SP', up = true } end
+    if intellect ~= 0 then parts[#parts + 1] = { text = string.format('%+d Int', intellect), up = intellect > 0 } end
+    if spell < 0 then parts[#parts + 1] = { text = spell .. ' SP', up = false } end
+    return parts
+end
+
 function Gear.Damage(item, slot, character, focus)
     local s, kind = item.stats, Gear.DamageKind(character, slot, focus)
     if kind == 'spell' then return s.spell end
