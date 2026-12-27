@@ -835,7 +835,13 @@ opts.focus.set('auto')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
 
 -- No slot may lower a caster's spell power, weapons included.
-character.class = 'PRIEST'; panel.slot.set(16)
+-- A melee header fits the three header lines, and a caster on Melee gets one too (it raised a Lua error).
+panel.slot.set(16)
+local melee = plain(panel.criteria:GetText())
+assert(#melee <= 185 and melee:find('Nothing with less attack power.', 1, true), #melee .. ': ' .. melee)
+character.class = 'PRIEST'; character.weaponFocus = 'melee'; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('that adds damage', 1, true), plain(panel.criteria:GetText()))
+character.weaponFocus = nil; panel.slot.set(16)
 assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
 panel.slot.set(1)
 assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
@@ -851,12 +857,12 @@ panel.find:OnClick()
 assert(started.slot == 16)
 local mainHand = gear.NewSnapshot()
 mainHand.slot, mainHand.source, mainHand.at, mainHand.kindsKey = 16, 'live', now, gear.KindsKey(started.kinds)
-mainHand.listings = { { itemID = 40, link = 'item:40', variant = 'item:40', price = 100 } }
+mainHand.listings = { { itemID = 40, link = 'item:40', variant = 'item:40', price = 292037 } }
 started = nil
 gear.Live.snapshot = mainHand; gear.LiveChanged(mainHand); drain()
 assert(started == nil, 'no off-hand search follows')
 assert(panel.rows[1]:IsShown() and plain(panel.rows[1].name:GetText()) == 'Main dagger', plain(panel.rows[1].name:GetText()))
-assert(plain(panel.rows[1].price:GetText()) == 'coin100', 'the price of the weapon alone')
+assert(plain(panel.rows[1].price:GetText()) == 'coin292000', 'the Buyout column drops the copper of a price in gold')
 gear.Client.Equipped = function() return { [1] = helmet }, {} end
 panel.weapon.set('match'); panel.slot.set(1)
 gear.Live.snapshot = snapshot

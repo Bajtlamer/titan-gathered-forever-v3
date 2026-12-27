@@ -147,10 +147,6 @@ local function searchStat(slot)
     return Gear.SearchStat(Client.Character(worn()), slot, prefs().stat, focus())
 end
 
-local AP_WORDS = { ROGUE = 'Agility and Strength give 1 attack power each', HUNTER = 'Agility gives 2 ranged attack power',
-    WARRIOR = 'Strength gives 2 attack power', PALADIN = 'Strength gives 2 attack power',
-    SHAMAN = 'Strength gives 2 attack power', DRUID = 'Strength gives 2 attack power' }
-
 -- What the search looks for, set from the character and the worn item: one or two short sentences for the header.
 local function criteria()
     local slot = selectedSlot()
@@ -186,9 +182,10 @@ local function criteria()
             .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
     end
     if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') .. keep end
-    local weapon = slot == 17 and 'half the weapon DPS, plus ' or 'weapon DPS, plus '
-    local rate = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
-    return head .. Style.Label(' that adds damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. rate .. '.') .. keep
+    -- Short enough for the three header lines; how each stat turns into attack power is in the row tooltip (Effects).
+    local weapon = slot == 17 and 'half weapon DPS' or 'weapon DPS'
+    local power = kind == 'ranged' and 'ranged attack power' or 'attack power'
+    return head .. Style.Label(' that adds damage (' .. weapon .. ' + ' .. power .. ' / 14).') .. keep
 end
 
 -- The search of the selected slot, if it reached as many levels as the options now ask for.
@@ -326,7 +323,8 @@ local function showRows()
             local parts = {}
             for _, part in ipairs(Gear.ShortGain(row)) do parts[#parts + 1] = Style.Text(part.up and Style.green or Style.red, part.text) end
             line.gain:SetText(table.concat(parts, ' '))
-            line.price:SetText(ns.Economy.Coin(row.price))
+            -- A price in gold without its copper, so it fits the column; the tooltip keeps the exact buyout.
+            line.price:SetText(ns.Economy.Coin(row.price >= 10000 and math.floor(row.price / 100 + 0.5) * 100 or row.price))
             line:Show()
         else
             line:Hide()

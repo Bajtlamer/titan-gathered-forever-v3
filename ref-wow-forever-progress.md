@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.165 (2026-12-27, branch feature/weapon-dps-floor): live rogue result (level 30, one-handed swords, 22.1 DPS: Zealot Blade +0.1 DPS, City Guard's Tarnished Blade +0.3 DPS) showed the Buyout column and the melee header cut off; both fixed, and a Lua error in the header for a caster on Melee found and fixed.
+
 Source 0.6.164 (2026-12-27, branch feature/weapon-dps-floor): the 0.6.161 Intellect exception undone (owner chose option 1 after the live tooltip of Carving Knife of the Owl: +1 Intellect +1 Spirit for -18 spell power, about -14% spell damage); no item may lower spell power again.
 
 Source 0.6.163 (2026-12-27, branch feature/weapon-dps-floor): the Gain column uses short words ("+5 Int -18 SP"), after the live list of 60 trades showed only "-18 spell po...". Live result: every one of the 60 main-hand items lost all 18 spell power of the staff.

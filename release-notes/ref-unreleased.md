@@ -2,6 +2,14 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.165
+
+### Fixed
+
+- **A Lua error in the Gear upgrades header for a caster on Melee.** A mage, priest or warlock with Damage from set to Melee, or guessed as melee from a Strength weapon (0.6.162), had no entry in the class wording table, so searching a weapon slot raised an error. The header no longer needs one.
+- **The Buyout column cut off prices in gold** ("29g 20s 37..."). A price of a gold or more is shown without its copper in the column (rounded to the silver); the tooltip keeps the exact buyout.
+- **The melee header did not fit its three lines** ("Nothing with..."). It now reads "that adds damage (weapon DPS + attack power / 14)"; how each stat turns into attack power stays in the row tooltip. Owner screenshot from a level 30 rogue.
+
 ## Source 0.6.164
 
 Owner decision: undo the Intellect exception of 0.6.161.
