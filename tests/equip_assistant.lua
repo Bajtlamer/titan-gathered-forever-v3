@@ -112,6 +112,134 @@ assert(score(gearItem('INVTYPE_RANGEDRIGHT', '2:19', { dps = 12 }), { [18] = wan
 local unreadable = gearItem('INVTYPE_SHOULDER', '4:2'); unreadable.stats.ap = nil
 local none, unknownScore = score(unreadable, { [3] = worn }, rogue, 3)
 assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zero')
+-- A weapon is an upgrade only with at least the weapon DPS of the one worn; then its stats count (owner, 2026-12-20).
+local priest = { level = 18, class = 'PRIEST', dualWield = false }
+local stave = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, spell = 18 })
+local function byStat(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, focus) end
+-- The minimum weapon DPS holds for melee damage: Melee in Options, or Auto for a class that is not a spell caster.
+assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'intellect', 'melee'),
+    'a weapon below the worn weapon DPS is no upgrade, whatever its stats')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, intellect = 2, spell = 18 }), { [16] = stave }, priest, 16, 'intellect', 'melee').gain == 2,
+    'the same weapon DPS is the minimum, then the stat counts')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'spirit', 'melee') == nil,
+    'with enough DPS the stat chosen in Options must still rise')
+local unreadableDPS = gearItem('INVTYPE_2HWEAPON', '2:10', { intellect = 3 }); unreadableDPS.stats.dps = nil
+local _, dpsUnknown = byStat(unreadableDPS, { [16] = stave }, priest, 16, 'intellect', 'melee')
+assert(dpsUnknown, 'an unreadable weapon DPS is unknown, not zero')
+assert(not score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 9, ap = 42 }), { [16] = dagger, [17] = dagger }, rogue, 16),
+    'melee: a weapon with less DPS is out even when attack power lifts the damage score')
+assert(score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 10, ap = 14 }), { [16] = dagger, [17] = dagger }, rogue, 16),
+    'melee: the same DPS with more attack power is an upgrade')
+local orb = gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 1 })
+assert(byStat(gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 3 }), { [16] = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7 }), [17] = orb }, priest, 17, 'intellect').gain == 2,
+    'an off-hand item without DPS is not a weapon: stats only')
+assert(byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 5, intellect = 1 }), { [16] = gear.Empty() }, priest, 16, 'intellect'),
+    'an empty hand takes any weapon')
+assert(byStat(gearItem('INVTYPE_HEAD', '4:1', { intellect = 1 }), { [1] = gearItem('INVTYPE_HEAD', '4:1', { spirit = 3 }) }, priest, 1, 'intellect'),
+    'other slots: no weapon DPS, the stat decides (other stats such as Spirit may drop)')
+-- Every item is checked on the damage stats before it is offered: spell power for casters, attack power for melee
+-- classes, ranged attack power for hunters must not go down, in any slot (owner, 2026-12-20).
+local sp = function(n, more) local f = { spell = n }; for k, v in pairs(more or {}) do f[k] = v end; return f end
+assert(not byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(0, { dps = 12, spirit = 4 })), { [16] = stave }, priest, 16, 'spirit'),
+    'a caster weapon that loses spell power without more Intellect is not offered')
+assert(byStat(gearItem('INVTYPE_2HWEAPON', '2:10', sp(18, { dps = 12, intellect = 1 })), { [16] = stave }, priest, 16, 'intellect').gain == 1,
+    'the same spell power and more Intellect is an upgrade')
+local ring = gearItem('INVTYPE_FINGER', '4:0', sp(5))
+assert(not byStat(gearItem('INVTYPE_FINGER', '4:0', sp(0, { intellect = 2 })), { [11] = ring, [12] = ring }, priest, 11, 'intellect'),
+    'other slots too: a ring losing spell power is not offered')
+local apRing = gearItem('INVTYPE_FINGER', '4:0', { ap = 10 })
+assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { agility = 8 }), { [11] = apRing, [12] = apRing }, rogue, 'damage', 11, 100, nil, 'any'),
+    'melee: losing attack power is not offset by Agility')
+assert(not gear.Evaluate(gearItem('INVTYPE_FINGER', '4:0', { stamina = 8 }), { [11] = apRing, [12] = apRing }, rogue, 'stamina', 11, 100, nil, 'any'),
+    'melee with Stamina chosen in Options: attack power must still not drop')
+local rapCloak = gearItem('INVTYPE_CLOAK', '4:1', { rap = 12 })
+assert(not gear.Evaluate(gearItem('INVTYPE_CLOAK', '4:1', { agility = 3 }), { [15] = rapCloak }, hunter, 'agility', 15, 100, nil, 'any'),
+    'hunters: ranged attack power must not drop')
+local blind = gearItem('INVTYPE_FINGER', '4:0', { intellect = 2 }); blind.stats.spell = nil
+local noRow, spellUnknown = byStat(blind, { [11] = ring, [12] = ring }, priest, 11, 'intellect')
+assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not zero')
+-- Why an item is no upgrade, for the empty list: the check closest to passing.
+local function why(...) return select(3, gear.Evaluate(...)) end
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', nil, 'melee') == 'dps')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, spirit = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power',
+    'Auto for a priest: no DPS minimum, the lost spell power is the reason')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 18 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'stat')
+local tooHigh = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }); tooHigh.required = 25
+assert(why(tooHigh, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'level')
+local unusable = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }); unusable.usable = false
+assert(why(unusable, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'usable')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:7', { dps = 14, spell = 30, intellect = 5 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', { ['2:10'] = true }) == 'type')
+assert(why(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, spell = 30, intellect = 5 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == nil,
+    'an upgrade has no reason')
+-- Damage from (Options): Auto by class, Melee (weapon DPS and attack power) or Spells (spell power, then Intellect).
+assert(gear.Focus(priest) == 'spells' and gear.Focus(rogue) == 'melee' and gear.Focus(priest, 'melee') == 'melee' and gear.Focus(rogue, 'spells') == 'spells')
+-- Auto guesses from the worn weapons (main hand and off hand) and falls back to the class (owner, 2026-12-27).
+local paladin = { level = 20, class = 'PALADIN' }
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { spell = 6 }) }, paladin) == 'spells', 'spell power on the weapon: spells')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { intellect = 4, strength = 1 }), [17] = gearItem('INVTYPE_HOLDABLE', '4:0', { intellect = 3 }) }, paladin) == 'spells',
+    'more Intellect than Strength and Agility on the weapon and the off-hand item: spells')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { strength = 5, intellect = 2 }) }, priest) == 'melee', 'Strength on the weapon: melee, even for a priest')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { ap = 10 }) }, priest) == 'melee', 'attack power on the weapon: melee')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:1', { stamina = 5 }) }, priest) == nil, 'a weapon without either says nothing')
+assert(gear.WeaponFocus({ [16] = gear.Empty() }, priest) == nil and gear.WeaponFocus({ [16] = false }, priest) == nil, 'an empty or unreadable hand says nothing')
+assert(gear.WeaponFocus({ [16] = gearItem('INVTYPE_2HWEAPON', '2:8', { intellect = 6 }) }, hunter) == nil, 'a hunter stays on ranged damage')
+local guessed = { level = 20, class = 'PALADIN', weaponFocus = 'spells' }
+assert(gear.Focus(guessed) == 'spells' and select(2, gear.Focus(guessed)) == 'weapon', 'Auto follows the worn weapon')
+assert(gear.Focus(guessed, 'melee') == 'melee', 'the choice in Options always wins')
+assert(gear.Focus(paladin) == 'melee' and select(2, gear.Focus(paladin)) == 'class', 'no guess: by class')
+assert(gear.SearchStat(guessed, 16) == 'spell', 'a paladin with a spell weapon is ranked by spell power')
+do
+    local saved = { UnitClass, UnitLevel, CanDualWield }
+    UnitClass, UnitLevel, CanDualWield = function() return 'Paladin', 'PALADIN' end, function() return 20 end, function() return false end
+    local who = gear.Client.Character({ [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { spell = 6 }) })
+    assert(who.class == 'PALADIN' and who.weaponFocus == 'spells', 'the character carries the guess from the worn weapons')
+    UnitClass, UnitLevel, CanDualWield = saved[1], saved[2], saved[3]
+end
+assert(gear.SearchStat(priest, 16, nil, 'spells') == 'spell' and gear.SearchStat(priest, 5, nil, 'spells') == 'spell', 'Spells ranks every slot by spell power')
+assert(gear.SearchStat(priest, 16, nil, 'melee') == 'damage' and gear.SearchStat(priest, 5, nil, 'melee') == 'intellect', 'Melee: the weapon by damage, the rest by the primary stat')
+assert(gear.SearchStat(priest, 16, 'stamina', 'spells') == 'stamina', 'a stat chosen in Options still decides the ranking')
+assert(gear.SearchStat(priest, 16) == 'spell' and gear.SearchStat(priest, 5) == 'spell' and gear.SearchStat(mage, 1) == 'spell',
+    'Auto for a spell caster ranks by spell power, as Spells does (owner, 2026-12-20)')
+assert(gear.SearchStat(priest, 18) == 'damage', 'Auto for a caster: the wand slot is still ranked by wand DPS')
+assert(gear.SearchStat(rogue, 1) == 'agility', 'Auto for a melee class: the primary stat')
+assert(gear.PowerStat(priest, 'melee') == 'ap' and gear.PowerStat(rogue, 'spells') == 'spell' and gear.PowerStat(priest) == 'spell')
+local function focused(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, focus) end
+r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 22 }), { [16] = stave }, priest, 16, 'spell', 'spells')
+assert(r and near(r.gain, 4) and gear.FormatGain('spell', r.gain, r) == '+4 spell power', 'Spells: no DPS floor, more spell power wins')
+r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 18, intellect = 2 }), { [16] = stave }, priest, 16, 'spell', 'spells')
+assert(r and gear.FormatGain('spell', r.gain, r) == '+2 Intellect', 'Spells: the same spell power and more Intellect')
+assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 20, spell = 18 }), { [16] = stave }, priest, 16, 'spell', 'spells'), 'Spells: DPS alone is nothing')
+r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9 }) }, priest, 16, 'damage', 'melee')
+assert(r and near(r.gain, 2.1 + 3 / 14), 'Melee for a priest: weapon DPS plus 1 attack power per Strength')
+assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = stave }, priest, 16, 'damage', 'spells') , 'the damage score is not offered with Spells')
+
+-- No item lowers spell power, weapons included: Intellect does not make up for it (owner, 2026-12-27, after the live
+-- list offered 60 weapons that each lost all 18 spell power of the staff).
+local intWeapon = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 10, intellect = 5 })
+local _, _, tradeWhy = gear.Evaluate(intWeapon, { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+assert(tradeWhy == 'power', 'a weapon trading spell power for Intellect is not offered')
+assert(not gear.Evaluate(intWeapon, { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any'), 'nor with Intellect chosen in Options')
+r = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 9, spell = 21, intellect = 2 }), { [16] = stave }, priest, 'spell', 16, 100, nil, 'any')
+r.stat = 'spell'; local short = gear.ShortGain(r)
+assert(#short == 2 and short[1].text == '+3 SP' and short[1].up and short[2].text == '+2 Int' and short[2].up,
+    'the Gain column in short words')
+short = gear.ShortGain({ stat = 'agility', gain = 4 })
+assert(#short == 1 and short[1].text == '+4 Agility', 'other stats as before')
+
+-- Only the chosen weapon against the worn one: no off-hand item is added (owner, 2026-12-27).
+local smasher = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3, stamina = 3 })
+local r1, _, smasherWhy = gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any')
+assert(not r1 and smasherWhy == 'power', 'a one-hand weapon against the staff alone')
+local slowMace = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 8, spell = 12 })
+local _, _, why = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, 'melee')
+assert(why == 'dps', 'Melee: a weapon below the worn DPS')
+r = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 18, intellect = 3 }), { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any')
+assert(r and r.gain == 3, 'Auto for a spell caster: no minimum weapon DPS (owner rule)')
+local twoHander = gearItem('INVTYPE_2HWEAPON', '2:1', { dps = 15 })
+r = score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 15 }), { [16] = twoHander }, rogue, 16)
+assert(not r, 'a rogue: the same DPS in one hand alone adds nothing')
+
 -- What the search compares, from the class and the slot: DPS only where the weapon's own DPS counts, the class's primary
 -- stat everywhere else (armor, neck, rings, trinkets, back, a weapon that counts only for its stats).
 local function searches(who, slot, expected) assert(gear.SearchStat(who, slot) == expected, who.class .. ' slot ' .. slot .. ': ' .. tostring(gear.SearchStat(who, slot))) end
@@ -120,8 +248,9 @@ searches(rogue, 16, 'damage'); searches(rogue, 17, 'damage'); searches(rogue, 18
 searches(warrior, 5, 'strength'); searches(warrior, 16, 'damage'); searches(warrior, 18, 'strength')
 searches({ class = 'PALADIN' }, 1, 'strength'); searches({ class = 'SHAMAN' }, 1, 'strength'); searches({ class = 'DRUID' }, 1, 'strength')
 searches(hunter, 5, 'agility'); searches(hunter, 16, 'agility'); searches(hunter, 18, 'damage')
-searches(mage, 5, 'intellect'); searches(mage, 16, 'intellect'); searches(mage, 18, 'damage')
-searches({ class = 'PRIEST' }, 5, 'intellect'); searches({ class = 'WARLOCK' }, 5, 'intellect')
+-- A spell caster: spell power (then Intellect), the wand by wand DPS.
+searches(mage, 5, 'spell'); searches(mage, 16, 'spell'); searches(mage, 18, 'damage')
+searches({ class = 'PRIEST' }, 5, 'spell'); searches({ class = 'WARLOCK' }, 5, 'spell')
 assert(gear.SearchStat({}, 5) == nil, 'no class yet, no search')
 -- A preferred stat set in the options replaces the automatic one in every slot, weapons included; auto keeps it.
 assert(gear.SearchStat(rogue, 5, 'stamina') == 'stamina' and gear.SearchStat(rogue, 16, 'stamina') == 'stamina')
@@ -333,6 +462,13 @@ lines = {}
 assert(gear.Client.Usable('item:7415') == nil, 'no tooltip: unknown')
 C_TooltipInfo = nil
 assert(gear.Client.Usable('item:7415') == nil)
+-- An item that costs more than another upgrade and gains less is never the better buy (owner, 2026-12-27): hidden.
+local cheapSmall, dearBig, dearSmall, same = { gain = 0.6, price = 2443 }, { gain = 3.3, price = 42000 }, { gain = 2.4, price = 49500 }, { gain = 3.3, price = 42000 }
+local kept, dropped = gear.DropDearer({ dearSmall, cheapSmall, dearBig, same })
+assert(#kept == 3 and dropped == 1 and kept[1] == cheapSmall and kept[2] == dearBig and kept[3] == same,
+    'the dearer item with less gain goes; the same gain at the same price stays')
+kept, dropped = gear.DropDearer({})
+assert(#kept == 0 and dropped == 0)
 print('Equip Assistant: eligible replacements, client item data and level, armor and slot rules passed.')
 
 -- The small panel beside the Auction House: stat, slot, Find upgrades, and a short list of real upgrades.
@@ -359,6 +495,8 @@ local function frame()
     function self:GetFrameLevel() return 1 end
     function self:SetShown(shown) self.hidden = not shown end
     function self:Show() self.hidden = false end
+    function self:SetChecked(value) self.checked = value end
+    function self:GetChecked() return self.checked end
     function self:Hide() self.hidden = true end
     function self:IsShown() return not self.hidden end
     function self:IsVisible() return not self.hidden end
@@ -472,6 +610,11 @@ assert(started.slot == 16 and started.kinds and started.kinds['2:15'] and not st
 panel.weapon.set('sword1')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].weapon16 == 'sword1', 'saved per character and hand')
 assert(plain(panel.criteria:GetText()):find('One-handed swords for level 30', 1, true), plain(panel.criteria:GetText()))
+dagger.stats.dps = 10; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) that adds damage', 1, true), plain(panel.criteria:GetText()))
+ns.settings.equipAssistantPrefs[ns.characterID].stat = 'stamina'; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('with at least 10.0 weapon DPS (yours) and more Stamina, your choice in Options. Nothing with less attack power.', 1, true), plain(panel.criteria:GetText()))
+ns.settings.equipAssistantPrefs[ns.characterID].stat = nil; dagger.stats.dps = nil; panel.slot.set(16)
 panel.find:OnClick()
 assert(started.kinds['2:7'] and not started.kinds['2:15'], 'swords only')
 panel.weapon.set('any')
@@ -484,6 +627,15 @@ gear.Live.snapshot = weaponSnapshot
 gear.LiveChanged(weaponSnapshot); drain()
 assert(plain(panel.status:GetText()):find('Press Find upgrades', 1, true), plain(panel.status:GetText()))
 panel.weapon.set('match')
+-- A worn tool (a skinning knife) names no type: like the worn one is every learned type, and the header says so.
+local toolKnife = item('INVTYPE_WEAPON', 0, 0); toolKnife.kind, toolKnife.subType = '2:14', 'Miscellaneous'
+gear.Client.Equipped = function() return { [1] = helmet, [16] = toolKnife }, {} end
+panel.slot.set(16)
+assert(plain(panel.weapon.options()[1].label) == 'Like the worn one (a tool: any type)', plain(panel.weapon.options()[1].label))
+assert(plain(panel.criteria:GetText()):find('^Any learned weapon for level'), plain(panel.criteria:GetText()))
+panel.find:OnClick()
+assert(started.kinds['2:15'] and started.kinds['2:7'] and not started.kinds['2:14'], 'the search takes every learned type')
+gear.Client.Equipped = function() return { [1] = helmet, [16] = dagger }, {} end
 -- Ranged too: the learned bows, crossbows, guns, thrown weapons and wands.
 Enum.ItemWeaponSubclass.Guns, Enum.ItemWeaponSubclass.Thrown = 3, 16
 ns.WeaponMasters = { KnownSkills = function() return { dagger = true, gun = true, thrown = true } end }
@@ -591,13 +743,25 @@ assert(plain(panel.status:GetText()):find('loading', 1, true), plain(panel.statu
 items['item:29'] = loading
 gear.frame:OnEvent('ITEM_DATA_LOAD_RESULT', 29)
 drain()
-assert(plain(panel.rows[1].name:GetText()) == 'Helmet +14' and plain(panel.status:GetText()):find('3 upgrades', 1, true))
+local loaded = plain(panel.status:GetText())
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +14' and loaded:find('1 upgrade,', 1, true) and loaded:find('2 hidden: dearer, less gain', 1, true),
+    'the cheapest and biggest gain hides the two dearer helmets: ' .. loaded)
 
 -- No upgrades in the slot is said plainly.
 snapshot.listings = { { itemID = 28, link = 'item:28', variant = 'item:28', price = 100 } }
 gear.LiveChanged(snapshot)
 drain()
 assert(plain(panel.status:GetText()):find('No upgrades', 1, true) and not panel.rows[1]:IsShown())
+assert(plain(panel.why:GetText()) == 'Checked 1 item:\n1 without more Agility', plain(panel.why:GetText()))
+-- Items losing the damage stat: the most of it for sale against yours, so the player can see how far off they are.
+helmet.stats.ap = 10
+local weakAP, someAP = upgrade(20, 'item:31'), upgrade(15, 'item:32'); weakAP.stats.ap, someAP.stats.ap = 2, 6
+items['item:31'], items['item:32'] = weakAP, someAP
+snapshot.listings = { { itemID = 31, link = 'item:31', variant = 'item:31', price = 100 }, { itemID = 32, link = 'item:32', variant = 'item:32', price = 100 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(plain(panel.why:GetText()) == 'Checked 2 items:\n2 with less attack power (the most for sale: 6, yours: 10)', plain(panel.why:GetText()))
+helmet.stats.ap = 0
 -- No test records: a comparison saves nothing, and the records of the test builds are removed at start.
 ns.db = { equipAssistantLog = { {} }, equipAssistantCheck = { rows = {} }, equipLinks = { plain = true } }
 gear.Initialize()
@@ -651,6 +815,34 @@ drain()
 assert(panel.rows[2]:IsShown() and plain(panel.rows[2].name:GetText()):find('Lv 32', 1, true), plain(panel.rows[2].name:GetText()))
 assert(not plain(panel.rows[1].name:GetText()):find('Lv', 1, true))
 
+-- Items that cost more and gain less are hidden; the status line says how many and why, its tooltip explains the rule,
+-- and Options turns it off.
+local dearer = upgrade(9, 'item:33')
+items['item:33'] = dearer
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 },
+    { itemID = 33, link = 'item:33', variant = 'item:33', price = 900 }, { itemID = 30, link = 'item:30', variant = 'item:30', price = 40000 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(plain(panel.status:GetText()):find('2 upgrades', 1, true) and plain(panel.status:GetText()):find('1 hidden: dearer, less gain', 1, true), plain(panel.status:GetText()))
+local hoverLines = {}
+GameTooltip.AddLine = function(_, line) hoverLines[#hoverLines + 1] = plain(line) end
+GameTooltip.SetText = function(_, line) hoverLines[#hoverLines + 1] = plain(line) end
+panel.statusHover.OnEnter(panel.statusHover)
+local hoverText = table.concat(hoverLines, ' | ')
+assert(hoverText:find('costs more than another upgrade and gains less', 1, true) and hoverText:find('Options', 1, true), hoverText)
+assert(opts.dearer:GetChecked() == true, 'the rule starts on')
+opts.dearer:SetChecked(false); opts.dearer.OnClick(opts.dearer)
+assert(ns.settings.equipAssistantPrefs['Player-1'].keepDearer == true)
+drain()
+assert(plain(panel.status:GetText()):find('3 upgrades', 1, true) and not plain(panel.status:GetText()):find('hidden', 1, true), plain(panel.status:GetText()))
+hoverLines = {}
+panel.statusHover.OnEnter(panel.statusHover)
+assert(table.concat(hoverLines, ' | '):find('shows every upgrade', 1, true), table.concat(hoverLines, ' | '))
+opts.dearer:SetChecked(true); opts.dearer.OnClick(opts.dearer)
+assert(ns.settings.equipAssistantPrefs['Player-1'].keepDearer == nil)
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 }, { itemID = 30, link = 'item:30', variant = 'item:30', price = 40000 } }
+gear.LiveChanged(snapshot)
+drain()
 -- The price limit hides dearer items and says how many.
 opts.price:SetText('2')
 opts.price:OnEnterPressed()
@@ -670,6 +862,59 @@ ns.characterID = 'Player-2'
 gear.Refresh(); drain()
 assert(plain(panel.criteria:GetText()):find('level 30 for', 1, true) == nil and not plain(panel.criteria:GetText()):find('to 32', 1, true))
 ns.characterID = 'Player-1'
+
+-- Damage from in Options: Auto by class, Melee or Spells, saved per character.
+local keptPrefs = ns.settings.equipAssistantPrefs[ns.characterID]
+ns.settings.equipAssistantPrefs[ns.characterID] = {}
+local focusLabels = {}
+for _, option in ipairs(opts.focus.options()) do focusLabels[#focusLabels + 1] = option.label end
+assert(table.concat(focusLabels, ', ') == 'Auto (Melee), Melee: weapon DPS, attack power, Spells: spell power, Intellect', table.concat(focusLabels, ', '))
+character.weaponFocus = 'spells'
+assert(plain(opts.focus.options()[1].label) == 'Auto (Spells, from your weapon)', plain(opts.focus.options()[1].label))
+panel.slot.set(1)
+assert(plain(panel.criteria:GetText()):find('as your worn weapon suggests.', 1, true), plain(panel.criteria:GetText()))
+character.weaponFocus = nil
+opts.focus.set('spells')
+assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == 'spells')
+assert(plain(panel.criteria:GetText()):find('more spell power (or the same and more Intellect), Spells in Options. Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
+panel.find:OnClick()
+assert(started.stat == 'spell', 'the live search ranks by spell power')
+opts.focus.set('auto')
+assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
+
+-- No slot may lower a caster's spell power, weapons included.
+-- A melee header fits the three header lines, and a caster on Melee gets one too (it raised a Lua error).
+panel.slot.set(16)
+local melee = plain(panel.criteria:GetText())
+assert(#melee <= 185 and melee:find('Nothing with less attack power.', 1, true), #melee .. ': ' .. melee)
+character.class = 'PRIEST'; character.weaponFocus = 'melee'; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('that adds damage', 1, true), plain(panel.criteria:GetText()))
+character.weaponFocus = nil; panel.slot.set(16)
+assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
+panel.slot.set(1)
+assert(plain(panel.criteria:GetText()):find('Nothing with less spell power.', 1, true), plain(panel.criteria:GetText()))
+character.class = 'ROGUE'
+
+-- In place of a two-hand weapon only the main hand is searched, and a one-hand weapon is offered on its own.
+local maul = item('INVTYPE_2HWEAPON', 0, 0); maul.kind, maul.subType, maul.name, maul.stats.dps = '2:1', 'Two-handed axe', 'Old maul', 15
+gear.Client.Equipped = function() return { [1] = helmet, [16] = maul }, {} end
+panel.slot.set(16); panel.weapon.set('any')
+local mainDagger = item('INVTYPE_WEAPON', 0, 0); mainDagger.kind, mainDagger.name, mainDagger.stats.dps = '2:15', 'Main dagger', 18
+items['item:40'] = mainDagger
+panel.find:OnClick()
+assert(started.slot == 16)
+local mainHand = gear.NewSnapshot()
+mainHand.slot, mainHand.source, mainHand.at, mainHand.kindsKey = 16, 'live', now, gear.KindsKey(started.kinds)
+mainHand.listings = { { itemID = 40, link = 'item:40', variant = 'item:40', price = 292037 } }
+started = nil
+gear.Live.snapshot = mainHand; gear.LiveChanged(mainHand); drain()
+assert(started == nil, 'no off-hand search follows')
+assert(panel.rows[1]:IsShown() and plain(panel.rows[1].name:GetText()) == 'Main dagger', plain(panel.rows[1].name:GetText()))
+assert(plain(panel.rows[1].price:GetText()) == 'coin292000', 'the Buyout column drops the copper of a price in gold')
+gear.Client.Equipped = function() return { [1] = helmet }, {} end
+panel.weapon.set('match'); panel.slot.set(1)
+gear.Live.snapshot = snapshot
+ns.settings.equipAssistantPrefs[ns.characterID] = keptPrefs
 
 -- The row tooltip sums up what the upgrade does to the character, with the share of each total.
 local tipLines = {}

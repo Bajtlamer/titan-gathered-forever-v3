@@ -1,6 +1,142 @@
 # Unreleased development updates
 
-Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+Updated 2026-12-27. Versions up to 0.6.168 are published (released 2026-12-27) in release-notes/ref-0.6.168.md, with module notes for Equip Assistant, Groups and Instances (0.6.152 in release-notes/ref-0.6.152.md, with module notes for Auction house; 0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
+
+## Release 0.6.168 (released 2026-12-27; notes in release-notes/ref-0.6.168.md and ref-0.6.168-TitanGatheredForever_EquipAssistant.md, ref-0.6.168-TitanGatheredForever_Groups.md, ref-0.6.168-TitanGatheredForever_Instances.md; versions 0.6.153 to 0.6.167 below were internal steps)
+
+Owner's decision: release now although Groups and the buff counter have not yet recorded anything in the game; the notes say so. Groups gets its own CurseForge project (1909773).
+
+### Changed
+
+- **Groups artwork matches the painted module icon set.** Replaced the flat procedural party placeholder with a detailed three-companion emblem in the same beveled gold frame and painterly navy style as Quests and Instances. Updated the master, logo, avatar, 64px icon and in-game addon icon.
+
+## Source 0.6.167
+
+Owner decision: hide items that cost more and gain less, and always say what is applied and why.
+
+### Added
+
+- **Gear upgrades hides items that cost more and gain less.** When another upgrade costs less (or the same) and gains more (or the same), the dearer one is never the better buy and is left out; the same gain at the same price stays. The list stays cheapest first, so each step down costs more and gains more. Example from the owner's hunter: Ranger Bow (+2.4 DPS, 4g 95s) is hidden behind Double-barreled Shotgun (+3.3 DPS, 4g 20s).
+- **The status line says what was hidden and why** ("4 upgrades, cheapest first. 1 hidden: dearer, less gain."), and hovering it explains every rule applied to the list: the order, the items hidden as dearer with less gain (or that the rule is off), the Max buyout limit, and where to change each.
+- **Options: Hide items that cost more and gain less**, on by default, saved per character.
+
+## Source 0.6.166
+
+### Fixed
+
+- **A tool in the weapon hand limited the search to tools.** With a skinning knife (a Miscellaneous weapon) worn, "Like the worn one" searched only Miscellaneous weapons, so Gear upgrades offered nothing but other tools (owner screenshot: Arclight Spanner, Blacksmith Hammer, Mining Pick, Skinning Knife; no upgrade). A tool or a fishing pole names no weapon type, so "Like the worn one" now searches every learned type, as for an empty hand; the option reads "Like the worn one (a tool: any type)" and the header "Any learned weapon".
+
+## Source 0.6.165
+
+### Fixed
+
+- **A Lua error in the Gear upgrades header for a caster on Melee.** A mage, priest or warlock with Damage from set to Melee, or guessed as melee from a Strength weapon (0.6.162), had no entry in the class wording table, so searching a weapon slot raised an error. The header no longer needs one.
+- **The Buyout column cut off prices in gold** ("29g 20s 37..."). A price of a gold or more is shown without its copper in the column (rounded to the silver); the tooltip keeps the exact buyout.
+- **The melee header did not fit its three lines** ("Nothing with..."). It now reads "that adds damage (weapon DPS + attack power / 14)"; how each stat turns into attack power stays in the row tooltip. Owner screenshot from a level 30 rogue.
+
+## Source 0.6.164
+
+Owner decision: undo the Intellect exception of 0.6.161.
+
+### Changed
+
+- **No weapon that lowers spell power is offered again.** 0.6.161 let a weapon trade spell power for Intellect; on the live Auction House that listed 60 weapons for a level 18 priest, each losing all 18 spell power of the staff for one or two points of Intellect (the tooltip's own estimate: about -14% spell damage). Intellect gives mana and spell crit, not spell damage, so it cannot make up for it. The header again reads "Nothing with less spell power." and the empty list shows the most spell power for sale against yours. The short Gain column of 0.6.163 stays ("+3 SP +2 Int").
+
+## Source 0.6.163
+
+### Fixed
+
+- **The Gain column showed only "-18 spell po...".** A weapon trading spell power for Intellect had its gain cut off before the Intellect. The column now uses short words with what is gained first: "+5 Int -18 SP", the gain green and the loss red. The tooltip keeps the full words. Owner screenshot: 60 upgrades, each gain cut off.
+
+## Source 0.6.162
+
+Owner decision: Auto guesses from the worn weapon; the player's choice is final. No talent reading.
+
+### Changed
+
+- **Auto in Damage from guesses from the worn weapons.** The main hand and off hand together: spell power, or more Intellect than Strength and Agility, means Spells; Strength, Agility or attack power means Melee. A paladin, shaman or druid with a spell weapon is now ranked by spell power, a priest with a Strength staff by melee damage. Without such stats (or an empty hand) Auto falls back to the class as before; hunters stay on ranged damage. The option reads "Auto (Spells, from your weapon)" and the header "as your worn weapon suggests". Melee or Spells chosen in Options always wins.
+
+## Source 0.6.161
+
+Owner decision: a weapon may lower spell power when it raises Intellect.
+
+### Changed
+
+- **Gear upgrades offers a weapon that trades spell power for Intellect.** In the main hand, off hand and ranged slot, a weapon with less spell power than the worn one is now offered when it has more Intellect; its gain reads like "-8 spell power, +5 Intellect", and it is ranked below every weapon that keeps the spell power. Armor, rings, neck, back and trinkets still may not lower spell power. The header says "Nothing with less spell power unless it adds Intellect." for a weapon slot, and the empty list counts "with less spell power and no more Intellect".
+
+## Source 0.6.160
+
+Owner decision: compare only the chosen weapon with the worn one.
+
+### Removed
+
+- **Off-hand pairs in Gear upgrades (added in 0.6.157).** Owner: pairing a one-hand weapon with an off-hand item in place of a two-hand weapon is too complicated for players to follow. Find upgrades again searches only the chosen slot, and a one-hand weapon is compared on its own with the worn weapon; no second search of the off hand, no "Weapon + Off-hand" rows. The empty-list note keeps the most damage stat for sale against yours, without the off-hand figure.
+
+## Source 0.6.159
+
+Owner decision: Auto ranks a spell caster by spell power.
+
+### Changed
+
+- **Auto ranks a mage, priest or warlock by spell power.** As with Spells in Damage from, every slot is ranked by spell power, and the same spell power with more Intellect is an upgrade too; the Stat option reads "Auto (spell power)". The wand slot is still ranked by wand DPS. Melee classes keep their primary stat.
+- **The empty list shows how far off the items are.** "338 with less spell power" now adds the most spell power for sale, with the best off-hand item too, and yours: "(the most for sale: 12, with an off-hand item: 16, yours: 18)". Owner report: the list stayed empty after 0.6.158, every one of 338 main-hand items below the +18 spell power of the staff.
+
+## Source 0.6.158
+
+Owner decisions: a one-hand weapon with an off-hand item needs no minimum weapon DPS, and neither does Auto for a spell caster.
+
+### Changed
+
+- **Auto in Damage from needs no minimum weapon DPS for a spell caster.** For a mage, priest or warlock, Auto means spell damage, so weapon DPS is not checked, as with Spells; the damage stat that must not drop is still spell power (0.6.159 also ranks by spell power). Melee, and Auto for every other class, keep the minimum.
+
+- **A one-hand weapon paired with an off-hand item skips the weapon DPS minimum.** In place of a two-hand weapon, one-hand weapons of the same level have far less DPS, so the minimum rejected almost every pair (on the live Auction House 309 of 343 main-hand items for a level 18 priest with an 11.9 DPS staff). The pair is now judged on its stats and the damage stat that must not drop; a one-hand weapon alone still needs the minimum. The Gear upgrades header says so when a two-hand weapon is worn.
+
+## Source 0.6.157
+
+Owner request: count an off-hand item with a one-hand weapon, and let the player choose melee or spell damage.
+
+### Fixed
+
+- **The Groups module records groups on WoW Forever.** The client gives an empty realm name, and the module took that for an unknown character and recorded nothing (the debug log said "no realm, character or saved data" at every login). An empty realm now counts as the character's realm, as in the Instances module, so the group links to its runs still match; a player of your own realm is listed by name alone.
+
+### Added
+
+- **Gear upgrades pairs a one-hand weapon with an off-hand item.** When the main hand holds a two-hand weapon, Find upgrades searches the main hand and then the off-hand items the character can use (held items, shields, off-hand weapons for a dual-wielder), and compares each one-hand weapon together with the off-hand item that makes the best pair. The row names both ("Face Smasher + Lesser Orb") with the price of both; the tooltip's gain and stats are for both items.
+- **Damage from in the Gear upgrades options.** Auto (by class), Melee (weapon DPS and attack power, also for a caster: 1 attack power per Strength) or Spells (every slot ranked by spell power, then Intellect; no minimum weapon DPS). The damage stat that must not drop follows the choice.
+
+## Source 0.6.156
+
+Owner report: Gear upgrades listed main-hand weapons with less damage than the worn one, only because they had one more point of the primary stat.
+
+### Fixed
+
+- **Gear upgrades lists no weapon weaker than yours.** A weapon now needs at least the weapon DPS of the one worn in the slot before its stats count; a priest with a 11.9 DPS staff no longer sees 7.3 DPS maces for +1 Intellect. The header says so: "with at least 11.9 weapon DPS (yours) and more Intellect". Off-hand items, shields and relics have no weapon DPS and skip that step.
+- **Gear upgrades offers nothing that lowers your damage stat.** Every item's stats are compared with the worn item first: in any slot, an item with less spell power (casters), attack power (melee classes) or ranged attack power (hunters) is left out, even with more of the primary stat. The header ends with "Nothing with less spell power." (or attack power).
+- **An empty Gear upgrades list says why.** Under "No upgrades for your Main hand right now" the empty list shows what was checked and why the items failed, one reason a line, for example "Checked 57 items:", "3 without more Intellect", "20 with less spell power", "34 below 11.9 weapon DPS".
+
+## Source 0.6.155
+
+Owner request: remember the groups and the players you enjoyed (or did not enjoy) playing with, in the open world as well as in instances (design in plans/plan-groups-module-design.md, Phase 3).
+
+### Added
+
+- **Groups module (TitanGatheredForever_Groups).** Every group from joining to leaving, with each member's time in it; open-world zones, kills, deaths, experience and money; links to the Instances runs it made; battlegrounds and arenas are not recorded. A people list per realm, shared by your characters: your star rating and memo, an automatic familiarity (New, Met, Regular, Trusted), the time together, and the instance runs, bosses, wipes and deaths you shared. It is the Groups tab of the Adventures window (`/tgf groups`, History and sources > Groups, the Options panel); right-click a player to invite, whisper, add a friend, rate or write a memo.
+
+## Source 0.6.154
+
+Owner request: know how often the character buffs players met while traveling (design in plans/plan-groups-module-design.md, Phase 1).
+
+### Added
+
+- **Buff counter.** Every buff the character casts on a player outside its group, in the open world (cities included), is counted when the cast succeeds: per buff, per player (with the realm of a player from another realm), per zone and per day. Failed casts are counted apart. Casts on group members, on the character, on creatures, and inside dungeons, raids, battlegrounds and arenas are not counted. The Journal has a new Buffs view with casts, players, failed casts, the zone used most and the last cast; hover a row for the players buffed most.
+
+## Source 0.6.153
+
+Owner request: a Groups module next to Instances, sharing one window (design in plans/plan-groups-module-design.md). This version prepares the window.
+
+### Changed
+
+- **Adventures window.** The Instances window is now the Instances tab of the Adventures window. The window has its own tab strip, separate from the main window; the core keeps it empty and each module adds its tab, so the window works with any of them installed and does not exist without them. It opens where the Instances window was left.
 
 ## Release 0.6.152 (released 2026-12-19; notes in release-notes/ref-0.6.152.md and ref-0.6.152-TitanGatheredForever_AuctionItems.md; version 0.6.151 below was an internal step)
 

@@ -24,6 +24,41 @@ Nav.tabs = {
 Nav.views = Nav.views or {}
 Nav.aliases = { kills = { 'creatures', 'drops', 'rares' } }
 
+-- Named tab strips: 'main' is the strip above (Nav.tabs, the same table, so modules that insert into Nav.tabs keep
+-- working). 'adventures' is the strip of the Adventures window, empty in the core: the Instances and Groups modules add
+-- their tabs, so the window exists only when at least one of them is loaded. Each strip is its own window with its own
+-- position and last used tab.
+Nav.strips = Nav.strips or {}
+Nav.strips.main = Nav.tabs
+Nav.strips.adventures = Nav.strips.adventures or {}
+Nav.lastIn = Nav.lastIn or {}
+
+-- Adds a tab to a strip once, before the tab with id before when it is there, else at the end.
+function Nav.AddTab(strip, tab, before)
+    local list = Nav.strips[strip]
+    if not list then list = {}; Nav.strips[strip] = list end
+    for _, present in ipairs(list) do if present.id == tab.id then return end end
+    local at = #list + 1
+    for index, present in ipairs(list) do if before and present.id == before then at = index end end
+    table.insert(list, at, tab)
+end
+
+-- The strip that holds a tab id; 'main' for a tab of no strip.
+function Nav.StripOf(id)
+    for name, list in pairs(Nav.strips) do
+        if name ~= 'main' then
+            for _, tab in ipairs(list) do if tab.id == id then return name end end
+        end
+    end
+    return 'main'
+end
+
+-- The saved position of a strip's window: 'nav' for the main window (the key of older versions).
+function Nav.PositionKey(strip)
+    if not strip or strip == 'main' then return 'nav' end
+    return strip
+end
+
 local function windowOf(id)
     if Nav.views[id] then return Nav.views[id].window end
     if id == 'recipes' then return ns.RecipeBrowser and ns.RecipeBrowser.window end
@@ -42,6 +77,18 @@ function Nav.Open(id)
     elseif id == 'economy' then ns.EconomyView.Show()
     elseif id == 'production' then ns.ProfessionStats.Open()
     else ns.Reports.Show(id) end
+end
+
+-- Opens a strip's window at id when it is one of its tabs, else at the last used tab, else at the first one. False when
+-- the strip has no tab (no module that adds one is loaded).
+function Nav.OpenStrip(strip, id)
+    local list = Nav.strips[strip]
+    if not list or #list == 0 then return false end
+    local function has(tab) for _, t in ipairs(list) do if t.id == tab then return true end end return false end
+    local target = (id and has(id) and id) or (Nav.lastIn[strip] and has(Nav.lastIn[strip]) and Nav.lastIn[strip])
+        or list[1].id
+    Nav.Open(target)
+    return true
 end
 
 -- The id of the tab window that is on screen, if any.
@@ -82,9 +129,18 @@ function Nav.SavePosition(key, window)
     if point then positions()[key] = { point, relative or point, x or 0, y or 0 } end
 end
 
+-- A window that took over another one's place starts where the old one was left: the Adventures window (0.6.153)
+-- replaced the standalone Instances window. The old entry is kept.
+local TAKES_OVER = { adventures = 'instances' }
+
 -- Puts a window where it was left. Returns whether a saved position was used.
 function Nav.RestorePosition(key, window)
     local saved = positions()[key]
+    local old = TAKES_OVER[key] and positions()[TAKES_OVER[key]]
+    if not validPosition(saved) and validPosition(old) then
+        saved = { old[1], old[2], old[3], old[4] }
+        positions()[key] = saved
+    end
     if not validPosition(saved) then return false end
     window:ClearAllPoints()
     window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
@@ -118,18 +174,21 @@ function Nav.Draggable(window, key)
     Nav.RestorePosition(key, window)
 end
 
--- Called by every tab window when it opens: hides the other tabs and takes over the shared position.
+-- Called by every tab window when it opens: hides the other tabs of its strip and takes over the strip's position.
+-- Windows of other strips stay open: the Adventures window is a window of its own.
 function Nav.Activate(id, window)
-    Nav.last = id
-    for _, tab in ipairs(Nav.tabs) do
+    local strip = Nav.StripOf(id)
+    if strip == 'main' then Nav.last = id end
+    Nav.lastIn[strip] = id
+    for _, tab in ipairs(Nav.strips[strip] or {}) do
         local other = windowOf(tab.id)
         if other and other ~= window and other:IsShown() then other:Hide() end
     end
-    Nav.RestorePosition('nav', window)
+    Nav.RestorePosition(Nav.PositionKey(strip), window)
 end
 
-function Nav.Remember(window)
-    Nav.SavePosition('nav', window)
+function Nav.Remember(window, strip)
+    Nav.SavePosition(Nav.PositionKey(strip), window)
 end
 
 -- The tab strip hangs below the window: keep it on screen too.
@@ -148,14 +207,15 @@ end
 
 local fitted = {}
 -- Dragging, size and the tab strip common to all tab windows.
-function Nav.Frame(window, id, standalone)
+function Nav.Frame(window, id, standalone, strip)
+    strip = strip or Nav.StripOf(id)
     window:SetSize(Nav.WIDTH, Nav.HEIGHT)
     if window.SetClampRectInsets then window:SetClampRectInsets(0, 0, 0, -Nav.TAB_DEPTH) end
     Nav.FitToScreen(window)
     fitted[#fitted + 1] = window
     if window.HookScript then window:HookScript('OnShow', function(self) Nav.FitToScreen(self) end) end
-    Nav.Draggable(window, standalone and id or 'nav')
-    if not standalone then Nav.Tabs(window, id) end
+    Nav.Draggable(window, standalone and id or Nav.PositionKey(strip))
+    if not standalone then Nav.Tabs(window, id, strip) end
 end
 
 -- A changed resolution or UI scale refits the windows already made.
@@ -172,10 +232,10 @@ end
 
 -- Classic panel tabs hanging below the window (PanelTabButtonTemplate); plain buttons inside the window when the
 -- client does not provide them, so the window never fails to open.
-local function panelTabs(window, id)
+local function panelTabs(window, id, list)
     local previous
     window.Tabs = {}
-    for index, tab in ipairs(Nav.tabs) do
+    for index, tab in ipairs(list) do
         local b = CreateFrame('Button', nil, window, 'PanelTabButtonTemplate')
         b:SetID(index)
         b:SetText(tab.label)
@@ -188,7 +248,7 @@ local function panelTabs(window, id)
         previous = b
         if target == id then window.activeTab = index end
     end
-    PanelTemplates_SetNumTabs(window, #Nav.tabs)
+    PanelTemplates_SetNumTabs(window, #list)
     PanelTemplates_SetTab(window, window.activeTab or 1)
     -- The first window after the game starts cut its tab names ("Unlearn..."): the template measures the text
     -- with GetWidth, which is still 0 before the first layout pass. GetStringWidth is exact at once, so it is
@@ -237,10 +297,10 @@ local function panelTabs(window, id)
     onShow()
 end
 
-local function buttonTabs(window, id)
-    local step = math.floor((Nav.WIDTH - 30) / #Nav.tabs)
+local function buttonTabs(window, id, list)
+    local step = math.floor((Nav.WIDTH - 30) / math.max(1, #list))
     local x = 15
-    for _, tab in ipairs(Nav.tabs) do
+    for _, tab in ipairs(list) do
         local b = CreateFrame('Button', nil, window, 'UIPanelButtonTemplate')
         b:SetSize(step - 6, 22)
         b:SetPoint('TOPLEFT', window, 'TOPLEFT', x, Nav.TAB_Y)
@@ -253,12 +313,14 @@ local function buttonTabs(window, id)
     end
 end
 
-function Nav.Tabs(window, id)
+-- The tabs of a strip (by default the strip that holds id).
+function Nav.Tabs(window, id, strip)
+    local list = Nav.strips[strip or Nav.StripOf(id)] or Nav.tabs
     window.tabButtons = {}
-    if PanelTemplates_SetNumTabs and PanelTemplates_SetTab and pcall(panelTabs, window, id) then return end
+    if PanelTemplates_SetNumTabs and PanelTemplates_SetTab and pcall(panelTabs, window, id, list) then return end
     for _, b in pairs(window.tabButtons) do b:Hide() end
     window.tabButtons = {}
-    buttonTabs(window, id)
+    buttonTabs(window, id, list)
 end
 
 -- A combo box in the Blizzard style: a drop down showing the selected choice. options() returns the list of

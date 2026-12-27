@@ -13,7 +13,7 @@ _G.CreateFrame = function() return { RegisterEvent = function() end, SetScript =
 
 local ns = { settings = {}, characterID = 'Player-A', IsPublic = function() return true end }
 _G.TitanGatheredForever = ns
-for _, name in ipairs({ 'Style', 'ListWindow' }) do
+for _, name in ipairs({ 'Navigation', 'Style', 'ListWindow' }) do
     assert(loadfile('TitanGatheredForever/' .. name .. '.lua'))('TitanGatheredForever', ns)
 end
 ns.ItemName = function(id) return 'Item ' .. id end
@@ -45,7 +45,7 @@ ns.db = { characters = { ['Player-B'] = { economyName = 'Alt' } }, instances = {
 } } }
 
 -- a standalone window with a character and an instance filter
-eq(created.standalone, true, 'separate window'); eq(created.id, 'instances')
+eq(created.strip, 'adventures', 'Adventures window tab'); eq(created.id, 'instances')
 eq(#created.filters, 2, 'two filters')
 eq(View.character, 'Player-A')                            -- opens on This character
 View.character, View.map = false, false
@@ -110,5 +110,11 @@ has(footer, '3'); has(footer, '1', 'full clears')
 -- opening
 View.Show()
 eq(created.shown, true)
+
+-- the Instances tab of the Adventures window
+eq(created.strip, 'adventures'); eq(created.standalone, nil)
+eq(created.title, 'Titan Gathered Forever Adventures')
+eq(ns.Nav.strips.adventures[1].id, 'instances'); eq(ns.Nav.strips.adventures[1].label, 'Instances')
+eq(#ns.Nav.strips.adventures, 1)
 
 print('instances view: all checks passed')

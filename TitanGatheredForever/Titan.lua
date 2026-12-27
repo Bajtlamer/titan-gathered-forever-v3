@@ -453,6 +453,7 @@ function Titan.Menu(owner)
         reports:CreateButton('Journal', function() ns.Nav.Open('journal') end)
         reports:CreateButton('Trends', function() ns.TrendsView.Show() end)
         if ns.InstancesView then reports:CreateButton('Instances', function() ns.InstancesView.Show() end) end
+        if ns.GroupsView then reports:CreateButton('Groups', function() ns.OpenGroups() end) end
         reports:CreateButton('Reagent use estimates', function() ns.ProfessionStats.OpenView('materials') end)
         reports:CreateButton('Export statistics',function()ns.ExportView.Show()end)
         reports:CreateButton('Plan selected recipe reagents',function()

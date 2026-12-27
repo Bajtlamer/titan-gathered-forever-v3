@@ -156,9 +156,12 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 - The **Gear upgrades** button in the Buy tab (or `/tgf gear`) finds items you can wear now that beat your worn item, cheapest first.
 - Every slot can be searched. In an empty slot (marked "(empty)"), any item that adds the stat is an upgrade.
-- For the main hand, off hand and ranged slot you pick the weapon type: like the worn one (the default), any learned type, or one of the types the character has learned (shields and held-in-off-hand items for the off hand; bows, crossbows, guns, thrown, wands and the class relic for ranged).
+- For the main hand, off hand and ranged slot you pick the weapon type: like the worn one (the default; a worn tool such as a skinning knife or mining pick, or a fishing pole, names no type, so it searches every learned type), any learned type, or one of the types the character has learned (shields and held-in-off-hand items for the off hand; bows, crossbows, guns, thrown, wands and the class relic for ranged).
 - Scan prices and its status hide while the listings of one item are open, where the game shows the price and Buyout in the same strip.
-- Armour, neck, rings, trinkets and back are compared by your class's primary stat. Weapons are compared by DPS, including attack power.
+- Armour, neck, rings, trinkets and back are compared by your class's primary stat, or by the stat chosen in Options. A weapon must first have at least the weapon DPS of the one you wear; then it is compared by DPS including attack power (melee classes and hunters), or by the primary or chosen stat (casters, and a weapon that counts only for its stats). In every slot, an item that lowers your damage stat (spell power for casters, attack power for melee classes, ranged attack power for hunters) is never offered, weapons included (Intellect gives mana and spell crit, not spell damage, so it cannot make up for lost spell power). When nothing qualifies, the list says how many items were checked and why they failed.
+- Damage from (Options): Auto guesses from your worn main-hand and off-hand items (spell power, or more Intellect than Strength and Agility, means Spells; Strength, Agility or attack power means Melee) and falls back to the class when they say nothing (hunters stay on ranged damage); your choice of Melee (weapon DPS and attack power) or Spells always wins. Melee or Spells (spell power, then Intellect; weapons need no minimum DPS). Auto for a spell caster (mage, priest, warlock) works like Spells: ranked by spell power, then Intellect, with no minimum weapon DPS; only the wand slot is still ranked by wand DPS. Intellect gives mana and spell crit in this game, not spell power.
+- An upgrade that costs more than another and gains less is hidden (never the better buy); the status line says how many ("1 hidden: dearer, less gain."), hovering it explains every rule applied, and Options turns it off (Hide items that cost more and gain less).
+- A weapon is compared on its own with the worn one: no off-hand item is added to a one-hand weapon. When nothing qualifies because of the damage stat, the list shows the most of it for sale against yours.
 
 ### Quests (optional module)
 
@@ -169,9 +172,15 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 ### Instances (optional module)
 
 - Every dungeon and raid run from entering to leaving (back within 30 minutes is the same run, whoever comes and goes in the group; when a boss of the run dies again, the dungeon is a new copy and a new run starts from the last entry, and a reset starts one too): bosses killed with the time into the run, kills of the whole group, wipes, deaths, experience, money, your loot, the items offered for a roll and the rolls you won.
-- The Instances window (History and sources > Instances, or `/tgf instances`) lists the runs, newest first, with filters for character and instance; hover a run for the details.
+- The Instances tab of the Adventures window (History and sources > Instances, or `/tgf instances`) lists the runs, newest first, with filters for character and instance; hover a run for the details. The Adventures window has its own tab strip, filled by the modules that add a tab (Instances and Groups); without such a module it does not exist.
 - Boss totals come from the client's own boss list, split into wings for Scarlet Monastery, Dire Maul, Blackrock Spire and Stratholme, without optional (summoned or rare) bosses. A total marked * is not yet confirmed by a full clear.
 - Pins at dungeon and raid entrances on the world map (with the game's own blue and orange portal icons) show the runs, the last run, the fastest full clear, the blue and better loot (mostly from bosses) and whether you have visited the entrance. Entrances of Forever's own instances appear after you have entered them once.
+
+### Groups (optional module)
+
+- Every group from joining to leaving, in the open world and in dungeons and raids (a party turned into a raid is the same group; a /reload while grouped continues it; time counts only while you are logged in). Each member gets their time in the group, also when they leave and come back. Battlegrounds and arenas are not recorded.
+- In the open world the group keeps its zones, kills, deaths, experience and money. Dungeon and raid runs stay in the Instances tab; the group names the instances it visited and links to their runs.
+- The Groups tab of the Adventures window (History and sources > Groups, or `/tgf groups`) has two views. Groups: one row per group, newest first; click a group to show its members. People: everyone you grouped with on the realm, shared by your characters, with your rating (1 to 5 stars, set from the right-click menu), your memo, an automatic familiarity (New, Met, Regular, Trusted, from the groups and the time together), and the instance runs, bosses, wipes and deaths you shared. Right-click a player to invite, whisper, add a friend, rate or write a memo.
 
 ### Trends
 
@@ -179,7 +188,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 
 ### Journal and history
 
-- **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation** and **Chests** views, kept per character. Levels shows when each level began and the time at it; the level under way when recording began gets the date it was first seen and its time from the game's /played.
+- **Creatures**, **Creature drops**, **Rare creatures**, **Levels**, **Deaths**, **Reputation**, **Chests** and **Buffs** views, kept per character. Buffs counts the buffs you cast on players outside your group in the open world (cities included): casts, how many different players, failed casts apart, the zone used most and the players buffed most. Levels shows when each level began and the time at it; the level under way when recording began gets the date it was first seen and its time from the game's /played.
 - Kill and drop counts come only from what the game reports. Experience per kill is shown only when a single kill is measured.
 
 ### PvP Board

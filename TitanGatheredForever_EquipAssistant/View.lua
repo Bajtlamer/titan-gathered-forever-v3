@@ -14,6 +14,34 @@ local ROWS_TOP = TOP - 20
 local panel
 local results, itemCache, requested = {}, {}, {}
 local generation, pending, comparing, offset, hiddenByPrice = 0, 0, false, 0, 0
+-- Upgrades hidden because another costs less and gains more (Gear.DropDearer), unless Options keeps them.
+local hiddenDearer = 0
+-- Why the compared items were no upgrades (Gear.Evaluate's reason), for the empty list: counts by reason, the items
+-- checked, and the words of the search (worn weapon DPS, damage stat, compared stat).
+local rejected = { counts = {}, checked = 0 }
+
+local function rejectedText()
+    local c, words = rejected.counts, rejected.words or {}
+    if rejected.checked == 0 then return '' end
+    local parts = {}
+    local function add(n, text) if (n or 0) > 0 then parts[#parts + 1] = Style.Value(n) .. Style.Label(' ' .. text) end end
+    add(c.stat, 'without more ' .. (words.stat or 'of the stat'))
+    -- The most of the damage stat for sale against the worn amount.
+    local most = ''
+    if words.most and words.worn then
+        most = Style.Label(' (the most for sale: ') .. Style.Value(words.most)
+        most = most .. Style.Label(', yours: ') .. Style.Value(words.worn) .. Style.Label(')')
+    end
+    if (c.power or 0) > 0 then parts[#parts + 1] = Style.Value(c.power) .. Style.Label(' with less ' .. (words.power or 'damage stat')) .. most end
+    add(c.dps, words.dps and ('below ' .. words.dps .. ' weapon DPS') or 'below your weapon DPS')
+    add(c.type, 'of another type or slot')
+    add(c.level, 'above your level')
+    add(c.usable, 'you cannot use')
+    if #parts == 0 then return '' end
+    -- One reason a line, in the empty list under the status line.
+    return Style.Label('Checked ') .. Style.Value(rejected.checked) .. Style.Label(rejected.checked == 1 and ' item:' or ' items:')
+        .. '\n' .. table.concat(parts, '\n')
+end
 local MAX_AHEAD = 5
 
 -- The worn gear, read once per comparison or slot change (not on every redraw or wheel step).
@@ -51,7 +79,7 @@ local function wornIn(slot)
 end
 
 local function formatGain(row)
-    return Gear.FormatGain(row.stat, row.gain)
+    return Gear.FormatGain(row.stat, row.gain, row)
 end
 
 -- The options of this character: stat ('auto' or one of Gear.PREFERRED), ahead (levels above the character, 0 to
@@ -67,6 +95,12 @@ local function setPref(key, value)
     local id = ns.characterID or 'player'
     ns.settings.equipAssistantPrefs[id] = ns.settings.equipAssistantPrefs[id] or {}
     ns.settings.equipAssistantPrefs[id][key] = value
+end
+
+-- Damage from (Options): 'melee', 'spells', or nil for Auto (by class).
+local function focus()
+    local value = prefs().focus
+    return (value == 'melee' or value == 'spells') and value or nil
 end
 
 local function ahead()
@@ -91,7 +125,9 @@ end
 local function weaponChoices()
     local slot = selectedSlot()
     local current = wornIn(slot)
-    local like = 'Like the worn one' .. (not current.empty and current.subType and (' (' .. current.subType .. ')') or '')
+    -- A worn tool names no type (Gear.IsTool): 'Like the worn one' then searches every learned type and says so.
+    local named = not current.empty and not Gear.IsTool(current) and current.subType
+    local like = 'Like the worn one' .. (named and (' (' .. named .. ')') or Gear.IsTool(current) and ' (a tool: any type)' or '')
     local choices = { { label = like, value = 'match' }, { label = 'Any learned type', value = 'any' } }
     for _, entry in ipairs(Gear.WeaponChoices(slot, Client.KnownWeapons(), Client.Character(worn()))) do
         choices[#choices + 1] = { label = entry.label, value = entry.value }
@@ -112,12 +148,8 @@ end
 
 -- What the selected slot compares for this character (Gear.SearchStat), read from the worn gear and the options.
 local function searchStat(slot)
-    return Gear.SearchStat(Client.Character(worn()), slot, prefs().stat)
+    return Gear.SearchStat(Client.Character(worn()), slot, prefs().stat, focus())
 end
-
-local AP_WORDS = { ROGUE = 'Agility and Strength give 1 attack power each', HUNTER = 'Agility gives 2 ranged attack power',
-    WARRIOR = 'Strength gives 2 attack power', PALADIN = 'Strength gives 2 attack power',
-    SHAMAN = 'Strength gives 2 attack power', DRUID = 'Strength gives 2 attack power' }
 
 -- What the search looks for, set from the character and the worn item: one or two short sentences for the header.
 local function criteria()
@@ -128,23 +160,37 @@ local function criteria()
     local what = Gear.slots[slot]
     if item and item.armor and Gear.IsArmorSlot(slot) then what = item.armor .. ' ' .. what
     elseif weaponLabel(slot) then what = weaponLabel(slot)
+    elseif Gear.IsTool(item) then what = 'Any learned weapon'
     elseif item and item.subType and (slot == 16 or slot == 17 or slot == 18) then what = item.subType end
-    local kind = Gear.DamageKind(character, slot)
+    local kind = Gear.DamageKind(character, slot, focus())
     local head = Style.Value(what) .. Style.Label(' for level ') .. Style.Value(character.level)
     if ahead() > 0 then head = head .. Style.Label(' to ') .. Style.Value(character.level + ahead()) end
     if maxPrice() then head = head .. Style.Label(', up to ') .. ns.Economy.Coin(maxPrice()) .. Style.Label(',') end
     local preferred = prefs().stat
-    local stat = Gear.SearchStat(character, slot, preferred)
+    local stat = Gear.SearchStat(character, slot, preferred, focus())
     if not stat then return head .. Style.Label('. Your class is still loading.') end
+    -- A weapon must reach the weapon DPS of the worn one first (Gear.Evaluate).
+    local dps = (slot == 16 or slot == 17 or slot == 18) and item and item.stats and item.stats.dps
+    local floor = type(dps) == 'number' and dps > 0 and Gear.Focus(character, focus()) ~= 'spells'
+    if floor then head = head .. Style.Label(' with at least ') .. Style.Value(string.format('%.1f', dps)) .. Style.Label(' weapon DPS (yours)') end
+    -- No item may lower the class's damage stat (Gear.Evaluate).
+    local power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''] or nil
+    local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
-        return head .. Style.Label(' with more ') .. Style.Value(Gear.StatLabel(stat))
-            .. Style.Label(why .. ' Other stat changes are in the tooltip.')
+        if stat == 'spell' then
+            why = focus() == 'spells' and ' (or the same and more Intellect), Spells in Options.'
+                or (select(2, Gear.Focus(character, focus())) == 'weapon' and ' (or the same and more Intellect), as your worn weapon suggests.'
+                    or ' (or the same and more Intellect), as your class casts spells.')
+        end
+        return head .. Style.Label(floor and ' and more ' or ' with more ') .. Style.Value(Gear.StatLabel(stat))
+            .. Style.Label(why) .. keep .. Style.Label(' Other stat changes are in the tooltip.')
     end
-    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') end
-    local weapon = slot == 17 and 'half the weapon DPS, plus ' or 'weapon DPS, plus '
-    local power = kind == 'ranged' and '14 ranged attack power = 1 DPS' or '14 attack power = 1 DPS'
-    return head .. Style.Label(' that adds damage: ' .. weapon .. AP_WORDS[character.class] .. ', ' .. power .. '.')
+    if kind == 'wand' then return head .. Style.Label(' with more wand DPS.') .. keep end
+    -- Short enough for the three header lines; how each stat turns into attack power is in the row tooltip (Effects).
+    local weapon = slot == 17 and 'half weapon DPS' or 'weapon DPS'
+    local power = kind == 'ranged' and 'ranged attack power' or 'attack power'
+    return head .. Style.Label(' that adds damage (' .. weapon .. ' + ' .. power .. ' / 14).') .. keep
 end
 
 -- The search of the selected slot, if it reached as many levels as the options now ask for.
@@ -201,12 +247,35 @@ local function status()
         text = Style.Value(#results) .. Style.Label(#results == 1 and ' upgrade' or ' upgrades')
             .. Style.Label(', ' .. orderWords() .. '.')
     end
+    if hiddenDearer > 0 then
+        text = text .. ' ' .. Style.Value(hiddenDearer) .. Style.Label(' hidden: dearer, less gain.')
+    end
     if hiddenByPrice > 0 and maxPrice() then
         text = text .. ' ' .. Style.Value(hiddenByPrice) .. Style.Label(' hidden above ') .. ns.Economy.Coin(maxPrice())
             .. Style.Label('.')
     end
     if pending > 0 then text = text .. Style.Label(' Some items are still loading.') end
     return text
+end
+
+-- What the list applies and why, for the status line tooltip: the order, the items hidden as dearer with less gain
+-- (or that the rule is off), the price limit, and that Options changes each.
+local function statusTooltip(owner)
+    GameTooltip:SetOwner(owner, 'ANCHOR_BOTTOMLEFT')
+    GameTooltip:SetText('Gear upgrades')
+    Style.Note(GameTooltip, Style.Label('Order: ') .. Style.Value(orderWords()) .. Style.Label('. Click a column title to sort by it.'))
+    if prefs().keepDearer then
+        Style.Note(GameTooltip, Style.Label('The list shows every upgrade, also one that costs more than another and gains less. Turn on Hide items that cost more and gain less in Options to drop those.'))
+    else
+        Style.Note(GameTooltip, Style.Label('Hidden: ') .. Style.Value(hiddenDearer)
+            .. Style.Label(hiddenDearer == 1 and ' item that' or ' items that')
+            .. Style.Label(' costs more than another upgrade and gains less, so it is never the better buy. Turn off Hide items that cost more and gain less in Options to see them.'))
+    end
+    if maxPrice() then
+        Style.Note(GameTooltip, Style.Label('Max buyout ') .. ns.Economy.Coin(maxPrice()) .. Style.Label(': ') .. Style.Value(hiddenByPrice)
+            .. Style.Label(' dearer hidden. Change it in Options.'))
+    end
+    GameTooltip:Show()
 end
 
 local function requestItem(itemID)
@@ -263,6 +332,10 @@ local function showRows()
     panel.visible = rows
     offset = math.max(0, math.min(offset, #results - rows))
     panel.status:SetText(status())
+    if panel.why then
+        local empty = #results == 0 and not comparing and currentSnapshot() ~= nil and not (Live and Live.active)
+        panel.why:SetText(empty and rejectedText() or '')
+    end
     if panel.find then panel.find:SetText((Live and (Live.active or Live.autoContinue)) and 'Stop' or 'Find upgrades') end
     if panel.scroll then ns.Nav.SyncScrollbar(panel.scroll, offset, math.max(0, #results - rows)) end
     for index, line in ipairs(panel.rows) do
@@ -275,8 +348,11 @@ local function showRows()
                 name = name .. Style.Label(' Lv ') .. Style.Value(row.required)
             end
             line.name:SetText(name)
-            line.gain:SetText(Style.Text(Style.green, formatGain(row)))
-            line.price:SetText(ns.Economy.Coin(row.price))
+            local parts = {}
+            for _, part in ipairs(Gear.ShortGain(row)) do parts[#parts + 1] = Style.Text(part.up and Style.green or Style.red, part.text) end
+            line.gain:SetText(table.concat(parts, ' '))
+            -- A price in gold without its copper, so it fits the column; the tooltip keeps the exact buyout.
+            line.price:SetText(ns.Economy.Coin(row.price >= 10000 and math.floor(row.price / 100 + 0.5) * 100 or row.price))
             line:Show()
         else
             line:Hide()
@@ -297,7 +373,8 @@ function Gear.Refresh()
         if panel.weapon.Sync then panel.weapon.Sync() end
     end
     local snapshot = currentSnapshot()
-    results, pending, comparing, offset, hiddenByPrice = {}, 0, false, 0, 0
+    results, pending, comparing, offset, hiddenByPrice, hiddenDearer = {}, 0, false, 0, 0, 0
+    rejected = { counts = {}, checked = 0 }
     if not snapshot or #snapshot.listings == 0 then showRows(); return end
     comparing = true
     showRows()
@@ -308,10 +385,19 @@ function Gear.Refresh()
     local slot = selectedSlot()
     if equipped[slot] == nil then equipped[slot] = Gear.Empty() end
     local kinds = wantedKinds(slot)
-    local stat = Gear.SearchStat(character, slot, prefs().stat)
+    local stat = Gear.SearchStat(character, slot, prefs().stat, focus())
     if not stat then results, comparing = {}, false; showRows(); return end
     -- Levels ahead: items are compared as if the character were that many levels higher.
     local levels, limit = ahead(), maxPrice()
+    local wornDPS = (slot == 16 or slot == 17 or slot == 18) and equipped[slot] and equipped[slot].stats and equipped[slot].stats.dps
+    local counts = {}
+    local words = { stat = Gear.StatLabel(stat) == 'damage' and 'damage' or Gear.StatLabel(stat),
+        power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''],
+        dps = type(wornDPS) == 'number' and wornDPS > 0 and Gear.Focus(character, focus()) ~= 'spells' and string.format('%.1f', wornDPS) or nil }
+    local powerKey = Gear.PowerStat(character, focus())
+    local worn = powerKey and equipped[slot] and equipped[slot].stats and equipped[slot].stats[powerKey]
+    words.worn = type(worn) == 'number' and worn or nil
+    local checked = 0
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
     reach.level = character.level + levels
@@ -330,7 +416,14 @@ function Gear.Refresh()
             if item then
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
-                local row, unknown = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match', kinds)
+                local row, unknown, reason = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match',
+                    kinds, focus())
+                checked = checked + 1
+                if reason then counts[reason] = (counts[reason] or 0) + 1 end
+                local own = powerKey and item.stats and item.stats[powerKey]
+                if reason == 'power' and type(own) == 'number' then
+                    if not words.most or own > words.most then words.most = own end
+                end
                 if row then
                     row.character, row.stat = character, stat
                     if limit and row.price > limit then hidden = hidden + 1 else matches[#matches + 1] = row end
@@ -346,7 +439,10 @@ function Gear.Refresh()
             if deadline and debugprofilestop() >= deadline then break end
         end
         if index <= total then C_Timer.After(0, step); return end
-        results, pending, comparing, hiddenByPrice = matches, unavailable, false, hidden
+        local dropped = 0
+        if not prefs().keepDearer then matches, dropped = Gear.DropDearer(matches) end
+        results, pending, comparing, hiddenByPrice, hiddenDearer = matches, unavailable, false, hidden, dropped
+        rejected = { counts = counts, checked = checked, words = words }
         sortResults()
         showRows()
     end
@@ -433,10 +529,22 @@ end
 -- Options: the stat to compare (Auto is the class's primary stat, with DPS on weapons), the levels ahead and the highest
 -- buyout. A folded block over the top of the list; every change applies at once.
 local function statChoices()
-    local primary = Gear.PRIMARY[Client.Character(worn()).class]
+    local character = Client.Character(worn())
+    local primary = Gear.PRIMARY[character.class]
+    -- Auto for a spell caster ranks by spell power (Gear.SearchStat).
+    if primary and Gear.Focus(character, focus()) == 'spells' then primary = 'spell' end
     local choices = { { label = primary and ('Auto (' .. Gear.StatLabel(primary) .. ')') or 'Auto', value = 'auto' } }
     for _, stat in ipairs(Gear.PREFERRED) do choices[#choices + 1] = { label = Gear.StatLabel(stat), value = stat } end
     return choices
+end
+
+-- Damage from: Auto names what the class gets (spells for mage, priest and warlock, melee for the rest).
+local function focusChoices()
+    -- Auto names what it guessed and from what: the worn weapon, else the class.
+    local guess, source = Gear.Focus(Client.Character(worn()))
+    local auto = 'Auto (' .. (guess == 'spells' and 'Spells' or 'Melee') .. (source == 'weapon' and ', from your weapon)' or ')')
+    return { { label = auto, value = 'auto' }, { label = 'Melee: weapon DPS, attack power', value = 'melee' },
+        { label = 'Spells: spell power, Intellect', value = 'spells' } }
 end
 
 local function syncOptions()
@@ -444,6 +552,8 @@ local function syncOptions()
     if not options then return end
     options.ahead:SetText(Style.Value('+' .. ahead()))
     if options.stat.Sync then options.stat.Sync() end
+    if options.focus and options.focus.Sync then options.focus.Sync() end
+    if options.dearer then options.dearer:SetChecked(not prefs().keepDearer) end
     local limit = maxPrice()
     if not (options.price.HasFocus and options.price:HasFocus()) then
         options.price:SetText(limit and tostring(math.floor(limit / 10000)) or '')
@@ -461,7 +571,7 @@ local function buildOptions()
     panel.options = options
     options:SetPoint('TOPLEFT', panel, 'TOPLEFT', 10, -138)
     options:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -10, -138)
-    options:SetHeight(112)
+    options:SetHeight(170)
     options:SetFrameLevel(panel:GetFrameLevel() + 20)
     options:EnableMouse(true)
     options:SetBackdrop({
@@ -477,27 +587,33 @@ local function buildOptions()
             setPref('stat', value ~= 'auto' and value or nil)
             optionChanged(false)
         end)
-    text(options, 'GameFontNormalSmall', 12, -48):SetText(Style.Label('Levels ahead'))
+    text(options, 'GameFontNormalSmall', 12, -48):SetText(Style.Label('Damage from'))
+    options.focus = ns.Nav.Dropdown(options, 110, -42, 150, focusChoices, function() return focus() or 'auto' end,
+        function(value)
+            setPref('focus', value ~= 'auto' and value or nil)
+            optionChanged(true)
+        end)
+    text(options, 'GameFontNormalSmall', 12, -80):SetText(Style.Label('Levels ahead'))
     local function step(delta)
         setPref('ahead', math.max(0, math.min(MAX_AHEAD, ahead() + delta)))
         optionChanged(true)
     end
     options.down = CreateFrame('Button', nil, options, 'UIPanelButtonTemplate')
     options.down:SetSize(24, 20)
-    options.down:SetPoint('TOPLEFT', options, 'TOPLEFT', 110, -43)
+    options.down:SetPoint('TOPLEFT', options, 'TOPLEFT', 110, -75)
     options.down:SetText('-')
     options.down:SetScript('OnClick', function() step(-1) end)
-    options.ahead = text(options, 'GameFontHighlightSmall', 136, -48, 30, 'CENTER')
+    options.ahead = text(options, 'GameFontHighlightSmall', 136, -80, 30, 'CENTER')
     options.up = CreateFrame('Button', nil, options, 'UIPanelButtonTemplate')
     options.up:SetSize(24, 20)
-    options.up:SetPoint('TOPLEFT', options, 'TOPLEFT', 168, -43)
+    options.up:SetPoint('TOPLEFT', options, 'TOPLEFT', 168, -75)
     options.up:SetText('+')
     options.up:SetScript('OnClick', function() step(1) end)
-    text(options, 'GameFontNormalSmall', 198, -48, 130):SetText(Style.Label('items for later'))
-    text(options, 'GameFontNormalSmall', 12, -80):SetText(Style.Label('Max buyout'))
+    text(options, 'GameFontNormalSmall', 198, -80, 130):SetText(Style.Label('items for later'))
+    text(options, 'GameFontNormalSmall', 12, -112):SetText(Style.Label('Max buyout'))
     options.price = CreateFrame('EditBox', nil, options, 'InputBoxTemplate')
     options.price:SetSize(56, 20)
-    options.price:SetPoint('TOPLEFT', options, 'TOPLEFT', 116, -75)
+    options.price:SetPoint('TOPLEFT', options, 'TOPLEFT', 116, -107)
     options.price:SetAutoFocus(false)
     options.price:SetNumeric(true)
     options.price:SetMaxLetters(6)
@@ -513,7 +629,16 @@ local function buildOptions()
         if (gold and gold > 0 and gold * 10000 or nil) ~= maxPrice() then savePrice(box) end
     end)
     options.price:SetScript('OnEscapePressed', function(box) box:ClearFocus(); syncOptions() end)
-    text(options, 'GameFontNormalSmall', 178, -80, 150):SetText(Style.Label('gold, empty for no limit'))
+    text(options, 'GameFontNormalSmall', 178, -112, 150):SetText(Style.Label('gold, empty for no limit'))
+    -- The rule that hides dearer items with less gain, on by default; the status line says what it hid.
+    options.dearer = CreateFrame('CheckButton', nil, options, 'UICheckButtonTemplate')
+    options.dearer:SetSize(22, 22)
+    options.dearer:SetPoint('TOPLEFT', options, 'TOPLEFT', 8, -136)
+    options.dearer:SetScript('OnClick', function(box)
+        setPref('keepDearer', not box:GetChecked() or nil)
+        optionChanged(false)
+    end)
+    text(options, 'GameFontNormalSmall', 34, -141, 290):SetText(Style.Label('Hide items that cost more and gain less'))
     options:Hide()
     panel.optionsButton = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate')
     panel.optionsButton:SetSize(70, 20)
@@ -575,6 +700,16 @@ local function build(auction)
     panel.find:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, -94)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -122, WIDTH - 32)
+    -- Hovering the status line explains what the list shows and what it hides, and where to change it.
+    panel.statusHover = CreateFrame('Frame', nil, panel)
+    panel.statusHover:SetPoint('TOPLEFT', panel, 'TOPLEFT', 16, -118)
+    panel.statusHover:SetSize(WIDTH - 32, 18)
+    panel.statusHover:EnableMouse(true)
+    panel.statusHover:SetScript('OnEnter', statusTooltip)
+    panel.statusHover:SetScript('OnLeave', function() GameTooltip:Hide() end)
+    -- Why nothing is an upgrade: shown in the empty list, one reason a line.
+    panel.why = text(panel, 'GameFontNormalSmall', 16, ROWS_TOP - 6, WIDTH - 32)
+    panel.why:SetWordWrap(true)
     local cells = { text(panel, 'GameFontNormalSmall', 16, TOP - 2, 150), text(panel, 'GameFontNormalSmall', 178, TOP - 2, 60),
         text(panel, 'GameFontNormalSmall', 252, TOP - 2, 72, 'RIGHT') }
     cells[1]:SetText(Style.Label('Item')); cells[2]:SetText(Style.Label('Gain')); cells[3]:SetText(Style.Label('Buyout'))

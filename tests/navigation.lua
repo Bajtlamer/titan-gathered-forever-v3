@@ -194,4 +194,117 @@ test('the tab windows share one saved position and take it over when they open',
     UIParent = nil
 end)
 
+-- Named strips: the Adventures window has its own tab strip, shared by the Instances and Groups modules.
+local function shownWindow()
+    local f = frame(); f.points = {}
+    function f:IsShown() return self.shown end
+    function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    return f
+end
+local function buttonsOnly() PanelTemplates_SetNumTabs, PanelTemplates_SetTab = nil, nil; CreateFrame = function(_, _, _, t) return frame(t) end end
+
+test('a second strip draws only its own tabs, also a single one', function()
+    buttonsOnly()
+    local ns = load()
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    local window = frame()
+    ns.Nav.Tabs(window, 'instances', 'adventures')
+    assert(window.tabButtons.instances, 'instances tab drawn')
+    eq(window.tabButtons.materials, nil)
+    local count = 0
+    for _ in pairs(window.tabButtons) do count = count + 1 end
+    eq(count, 1)
+    local main = frame(); ns.Nav.Tabs(main, 'materials')
+    eq(main.tabButtons.instances, nil); assert(main.tabButtons.materials, 'main strip unchanged')
+end)
+
+test('AddTab adds a tab once and before the named tab', function()
+    local ns = load()
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    ns.Nav.AddTab('adventures', { id = 'x', label = 'X' }, 'groups')
+    local ids = {}
+    for _, tab in ipairs(ns.Nav.strips.adventures) do ids[#ids + 1] = tab.id end
+    eq(table.concat(ids, ','), 'instances,x,groups')
+    eq(ns.Nav.StripOf('groups'), 'adventures'); eq(ns.Nav.StripOf('materials'), 'main'); eq(ns.Nav.StripOf('nothing'), 'main')
+    eq(ns.Nav.PositionKey('main'), 'nav'); eq(ns.Nav.PositionKey('adventures'), 'adventures')
+end)
+
+test('the main strip is still Nav.tabs', function()
+    local ns = load()
+    eq(ns.Nav.strips.main, ns.Nav.tabs)
+    table.insert(ns.Nav.tabs, { id = 'quests', label = 'Quests' })
+    eq(ns.Nav.strips.main[#ns.Nav.strips.main].id, 'quests')
+end)
+
+test('activating a tab hides only windows of its own strip', function()
+    UIParent = {}
+    local ns = load()
+    ns.db = {}
+    ns.RecipeBrowser, ns.Reports = nil, nil
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    local materials, instances, groups = shownWindow(), shownWindow(), shownWindow()
+    ns.Nav.views.materials = { window = materials }
+    ns.Nav.views.instances = { window = instances }
+    ns.Nav.views.groups = { window = groups }
+    ns.Nav.last = 'history'
+    ns.Nav.Activate('instances', instances)
+    eq(materials.shown, true); eq(groups.shown, false)
+    eq(ns.Nav.last, 'history'); eq(ns.Nav.lastIn.adventures, 'instances')
+    ns.Nav.Activate('materials', materials)
+    eq(instances.shown, true); eq(ns.Nav.last, 'materials')
+    UIParent = nil
+end)
+
+test('the Adventures window takes over the saved Instances position', function()
+    UIParent = {}
+    local ns = load()
+    ns.db = { windowPositions = { instances = { 'TOP', 'TOP', 10, -20 } } }
+    local window = shownWindow()
+    eq(ns.Nav.RestorePosition('adventures', window), true)
+    eq(window.points[1][4], 10); eq(window.points[1][5], -20)
+    eq(ns.db.windowPositions.adventures[3], 10); eq(ns.db.windowPositions.instances[3], 10)
+    window.stored = nil
+    function window:GetPoint() return 'CENTER', nil, 'CENTER', 5, 6 end
+    ns.Nav.Remember(window, 'adventures')
+    eq(ns.db.windowPositions.adventures[3], 5); eq(ns.db.windowPositions.nav, nil)
+    UIParent = nil
+end)
+
+test('OpenStrip returns false for an empty strip and opens the first or last used tab otherwise', function()
+    local ns = load()
+    eq(ns.Nav.OpenStrip('adventures'), false)
+    local opened
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    ns.Nav.AddTab('adventures', { id = 'groups', label = 'Groups' })
+    ns.Nav.views.instances = { Show = function() opened = 'instances' end }
+    ns.Nav.views.groups = { Show = function() opened = 'groups' end }
+    eq(ns.Nav.OpenStrip('adventures'), true); eq(opened, 'instances')
+    ns.Nav.lastIn.adventures = 'groups'
+    ns.Nav.OpenStrip('adventures'); eq(opened, 'groups')
+    ns.Nav.OpenStrip('adventures', 'instances'); eq(opened, 'instances')
+    ns.Nav.lastIn.adventures = 'gone'
+    ns.Nav.OpenStrip('adventures'); eq(opened, 'instances')
+end)
+
+test('dragging a strip window saves its own position, not the main window one', function()
+    UIParent = {}
+    buttonsOnly()
+    local ns = load()
+    ns.db = { windowPositions = { nav = { 'CENTER', 'CENTER', 1, 2 } } }
+    ns.Nav.AddTab('adventures', { id = 'instances', label = 'Instances' })
+    local window = shownWindow()
+    function window:StartMoving() end
+    function window:StopMovingOrSizing() end
+    function window:GetPoint() return 'LEFT', nil, 'LEFT', 300, 40 end
+    ns.Nav.Frame(window, 'instances')
+    window.scripts.OnDragStop(window)
+    eq(ns.db.windowPositions.adventures[3], 300)
+    eq(ns.db.windowPositions.nav[3], 1)
+    assert(window.tabButtons.instances, 'its own strip'); eq(window.tabButtons.materials, nil)
+    UIParent = nil
+end)
+
 print('PASS ' .. passed .. ' navigation checks')

@@ -449,6 +449,7 @@ function Live.Start(slot, stat, armorChoice, ahead, kinds)
     -- A named stat orders the item groups by a likely gain; the damage score has no single stat to order by.
     local token
     for _, definition in ipairs(Gear.stats) do if definition.value == stat then token = definition.token; break end end
+    if stat == 'spell' then token = 'ITEM_MOD_SPELL_POWER_SHORT' end
     if not token and stat ~= 'damage' then return end
     local character = Gear.Client.Character(equipped)
     if character.level <= 0 then Live.Cancel('Your character level is still loading. Try again shortly.'); return end

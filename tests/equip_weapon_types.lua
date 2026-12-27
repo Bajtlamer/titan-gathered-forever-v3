@@ -87,6 +87,15 @@ test('the chosen type decides which weapons are searched and compared', function
     local equipped = { [16] = dagger, [17] = item('INVTYPE_WEAPON', 1, '2:15') }
     local kinds = gear.WantedKinds(16, 'match', dagger, known, rogue)
     assert(kinds['2:15'] and not kinds['2:7'], 'like the worn one: daggers')
+    -- A tool (Miscellaneous: skinning knife, mining pick) or a fishing pole names no weapon type: like an empty hand.
+    for _, tool in ipairs({ item('INVTYPE_WEAPON', 0, '2:14'), item('INVTYPE_2HWEAPON', 0, '2:20') }) do
+        assert(gear.IsTool(tool), 'a tool')
+        local toolKinds = gear.WantedKinds(16, 'match', tool, known, rogue)
+        assert(toolKinds and toolKinds['2:15'] and toolKinds['2:7'] and not toolKinds['2:14'], 'like the worn tool: every learned type')
+        local toolRow = gear.Evaluate(item('INVTYPE_WEAPON', 3, '2:15'), { [16] = tool }, rogue, 'agility', 16, 100, nil, 'match', toolKinds)
+        assert(toolRow and toolRow.gain == 3, 'a dagger replaces the tool')
+    end
+    assert(not gear.IsTool(dagger) and not gear.IsTool(gear.Empty()))
     kinds = gear.WantedKinds(16, 'sword1', dagger, known, rogue)
     assert(kinds['2:7'] and not kinds['2:15'], 'swords')
     local sword = item('INVTYPE_WEAPON', 6, '2:7')

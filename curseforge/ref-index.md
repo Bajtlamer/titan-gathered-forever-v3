@@ -34,6 +34,7 @@ Packages and artwork: `package-bajt-fight-assist/`.
 - [Titan Gathered Forever: Fishing](ref-titan-gathered-forever-fishing.md)
 - [Titan Gathered Forever: Herbalism](ref-titan-gathered-forever-herbalism.md)
 - [Titan Gathered Forever: Instances](ref-titan-gathered-forever-instances.md)
+- [Titan Gathered Forever: Groups](ref-titan-gathered-forever-groups.md)
 - [Titan Gathered Forever: Leatherworking](ref-titan-gathered-forever-leatherworking.md)
 - [Titan Gathered Forever: Mining](ref-titan-gathered-forever-mining.md)
 - [Titan Gathered Forever: Quests](ref-titan-gathered-forever-quests.md)
