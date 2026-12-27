@@ -37,6 +37,8 @@ PROJECTS = {
     'TitanGatheredForever_EquipAssistant': (1848907, 'titan-gathered-forever-equip-assistant'),
     'TitanGatheredForever_FirstAid': (1811046, 'titan-gathered-forever-first-aid'),
     'TitanGatheredForever_Fishing': (1811051, 'titan-gathered-forever-fishing'),
+    # Created by the owner on 2026-12-27; the slug follows the other modules (not yet confirmed on the public page).
+    'TitanGatheredForever_Groups': (1909773, 'titan-gathered-forever-groups'),
     'TitanGatheredForever_Herbalism': (1811057, 'titan-gathered-forever-herbalism'),
     # Created 2026-12-13; the slug follows the other modules (the public page could not be read to confirm it).
     'TitanGatheredForever_Instances': (1873433, 'titan-gathered-forever-instances'),
@@ -49,7 +51,7 @@ PROJECTS = {
 
 # Modules packaged but without a CurseForge project yet: left out of plan and upload until their project ID is added to
 # PROJECTS (create the project on the author portal with the slug below, then move the entry).
-PENDING = {'TitanGatheredForever_Groups': 'titan-gathered-forever-groups'}
+PENDING = {}
 
 DISPLAY_NAMES = {'TitanGatheredForever_EquipAssistant': 'Titan Gathered Forever: Equip Assistant'}
 # Required projects besides the core.

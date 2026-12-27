@@ -46,4 +46,4 @@ Use **Summary** for the short project summary and **Description**, including its
 - [Original painted PNG](../artwork/v1/TitanGatheredForever_Groups/master.png)
 
 Suggested screenshots include the Groups list with a group's members shown, and the People view with ratings and familiarity.
-- CurseForge project: not created yet (owner decision 2026-12-27: the owner creates it on the author portal and uploads the first file by hand, as for Instances). Planned slug `titan-gathered-forever-groups`; the module is in `PENDING` of `tools/curseforge_upload.py`, so the tool skips it until its project ID moves to `PROJECTS`.
+- CurseForge project: created by the owner on 2026-12-27 as "Titan Gathered Forever: Groups", project ID 1909773 (author portal https://authors.curseforge.com/#/projects/1909773/files). The slug `titan-gathered-forever-groups` follows the other modules and is not yet confirmed on the public page. The project is in `PROJECTS` of `tools/curseforge_upload.py` and in `ref-curseforge-project-ids.md`; the upload tool sends it with the other modules, or alone with `--only TitanGatheredForever_Groups`.
