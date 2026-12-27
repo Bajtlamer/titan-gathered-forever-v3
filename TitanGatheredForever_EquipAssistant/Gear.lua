@@ -174,7 +174,6 @@ function Gear.FormatGain(stat, gain, row)
     return '+' .. tostring(math.floor(gain + 0.5)) .. ' ' .. Gear.StatLabel(stat)
 end
 
--- offDPS: the weapon DPS of an off-hand weapon paired with a main-hand one (Gear.Evaluate), half of it counts.
 function Gear.Damage(item, slot, character, focus)
     local s, kind = item.stats, Gear.DamageKind(character, slot, focus)
     if kind == 'spell' then return s.spell end
@@ -187,8 +186,7 @@ function Gear.Damage(item, slot, character, focus)
     if not rule or s.ap == nil or s.strength == nil or s.agility == nil then return end
     local hand = slot == 16 and 1 or slot == 17 and 0.5 or 0
     if hand > 0 and s.dps == nil then return end
-    return hand * (s.dps or 0) + (slot == 16 and (item.offDPS or 0) * 0.5 or 0)
-        + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
+    return hand * (s.dps or 0) + (s.ap + (rule.strength or 0) * s.strength + (rule.agility or 0) * s.agility) / 14
 end
 
 -- What an upgrade does to the character, by the class table of Titan Approx DPS (ref-item-stat-effects.md, from the
@@ -262,8 +260,7 @@ Gear.PERCENT_KEYS = PERCENT_KEYS
 
 function Gear.Effects(row, character, totals)
     totals = totals or {}
-    -- A weapon paired with an off-hand item counts as both together (row.combined).
-    local item, current, extra, slot = row.combined or row.item, row.current, row.extra, row.slot
+    local item, current, extra, slot = row.item, row.current, row.extra, row.slot
     local function d(key)
         local a, b, c = item.stats[key], current.stats[key], extra and extra.stats[key] or 0
         if a == nil or b == nil or c == nil then return end
@@ -399,37 +396,10 @@ end
 -- stat), 'stat' (not more of the compared stat). Gear.Evaluate returns it third when there is no upgrade.
 local REASON_RANK = { type = 1, dps = 2, power = 3, stat = 4 }
 
-local ONE_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
-local OFF_HAND = { INVTYPE_HOLDABLE = true, INVTYPE_SHIELD = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_WEAPON = true }
-
--- A one-hand weapon and an off-hand item as one candidate for the main hand: the stats added up, the weapon's own DPS
--- for the DPS check, the off-hand weapon's DPS apart (offDPS, half of it counts in the damage score). A stat one of them
--- cannot read stays unreadable.
-local function paired(weapon, offHand)
-    local stats = {}
-    for key, value in pairs(weapon.stats) do
-        local other = offHand.stats[key]
-        if key == 'dps' then stats.dps = value
-        elseif value ~= nil and other ~= nil then stats[key] = value + other end
-    end
-    local offDPS = WEAPONS[offHand.equip] and offHand.stats.dps or nil
-    return { equip = weapon.equip, kind = weapon.kind, armor = weapon.armor, usable = true, required = weapon.required,
-        stats = stats, offDPS = offDPS, bonus = weapon.bonus, other = weapon.other, pairOf = offHand }
-end
-
--- Whether an off-hand item may join a one-hand weapon: usable, not above the level, held in the off hand (a one-hand
--- weapon only for a character who can dual-wield).
-local function joins(offHand, character)
-    if not (offHand and offHand.usable and OFF_HAND[offHand.equip]) then return false end
-    if (offHand.required or 0) > character.level then return false end
-    return offHand.equip ~= 'INVTYPE_WEAPON' or character.dualWield == true
-end
-
 -- kinds (Gear.WantedKinds): the weapon types the main or off hand may take; without it a weapon slot keeps the worn type.
--- offHands: { { item, price } } for sale; a one-hand weapon that replaces a two-hand weapon frees the off hand and is also
--- compared together with each of them (the row then names the pair and the price of both). focus: Damage from in
--- Options ('auto', 'melee', 'spells'); with Spells a weapon has no DPS floor.
-function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds, offHands, focus)
+-- Only the item against what it replaces: no off-hand item is added to a one-hand weapon (owner, 2026-12-27). focus:
+-- Damage from in Options ('auto', 'melee', 'spells'); spell damage (Spells, or Auto for a caster) has no DPS floor.
+function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price, auctionRequired, armorChoice, kinds, focus)
     local slots = slotsByEquip[candidate.equip]
     local required = math.max(candidate.required, auctionRequired or 0)
     if not slots then return nil, nil, 'type' end
@@ -437,13 +407,10 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
     if required > character.level then return nil, nil, 'level' end
     local best, unknown, why
     local function note(reason) if not why or REASON_RANK[reason] > REASON_RANK[why] then why = reason end end
-    -- One candidate (an item, or a weapon with an off-hand item) against what it replaces in the slot.
-    local function judge(item, slot, current, extra, itemPrice, offHand)
-        -- A one-hand weapon with an off-hand item in place of a two-hand weapon needs no minimum weapon DPS (owner rule,
-        -- 2026-12-20): one-hand weapons have far less DPS than two-hand ones of the same level, and the pair is judged on
-        -- its stats and damage stat alone.
+    -- The candidate against what it replaces in the slot.
+    local function judge(item, slot, current, extra, itemPrice)
         -- Spell damage, chosen or Auto for a caster, needs no minimum weapon DPS (owner rule, 2026-12-20).
-        local floor = Gear.Focus(character, focus) == 'spells' or offHand ~= nil or reachesDPS(item, current, slot)
+        local floor = Gear.Focus(character, focus) == 'spells' or reachesDPS(item, current, slot)
         if floor == nil then unknown = true; return end
         if floor == false then note('dps'); return end
         local delta, gain, before, after = {}, nil, nil, nil
@@ -487,8 +454,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
         end
         local enough = gain and gain > (stat == 'damage' and 0.005 or 0)
         if keeps and enough and (not best or gain > best.gain) then
-            best = { slot = slot, item = candidate, current = current, extra = extra, pair = offHand,
-                combined = offHand and item or nil, focus = focus,
+            best = { slot = slot, item = candidate, current = current, extra = extra, focus = focus,
                 price = itemPrice, required = required, gain = gain, before = before, after = after, delta = delta,
                 spellGain = spellGain, intellectGain = intellectGain }
         elseif keeps == false then note('power')
@@ -513,15 +479,7 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
                 note('type')
             else
                 local extra = twoHand and offHand or nil
-                judge(candidate, slot, current, extra, price, nil)
-                -- The off hand a two-hand weapon leaves free: the weapon with each off-hand item for sale.
-                if slot == 16 and ONE_HAND[candidate.equip] and current.equip == 'INVTYPE_2HWEAPON' then
-                    for _, offer in ipairs(offHands or {}) do
-                        if joins(offer.item, character) then
-                            judge(paired(candidate, offer.item), slot, current, nil, price + (offer.price or 0), offer.item)
-                        end
-                    end
-                end
+                judge(candidate, slot, current, extra, price)
             end
         end
     end

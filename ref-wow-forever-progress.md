@@ -4,6 +4,8 @@ Updated 2026-11-20. Current continuation plan: [plans/plan-live-verification-and
 
 ## Current state
 
+Source 0.6.160 (2026-12-27, branch feature/weapon-dps-floor): off-hand pairs removed again (owner: too complicated for players); Find upgrades compares only the chosen weapon with the worn one. Live result before: 338 of 338 main-hand items had less spell power than the +18 staff, so the list stays empty for that character by the spell power rule.
+
 Source 0.6.159 (2026-12-20, branch feature/weapon-dps-floor): Auto ranks a spell caster by spell power, then Intellect, like Spells (owner); the wand slot keeps wand DPS.
 
 Source 0.6.158 (2026-12-20, branch feature/weapon-dps-floor): a one-hand weapon with an off-hand item needs no minimum weapon DPS (owner decision after the live result: 343 main-hand items checked, 309 below the 11.9 DPS of the staff, 34 with less spell power, so no pair could pass), and Auto for a spell caster (mage, priest, warlock) needs no minimum weapon DPS either (owner: "On Auto-spellpower we don't need to look for the DPS it self").

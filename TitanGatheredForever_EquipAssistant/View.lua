@@ -24,13 +24,10 @@ local function rejectedText()
     local parts = {}
     local function add(n, text) if (n or 0) > 0 then parts[#parts + 1] = Style.Value(n) .. Style.Label(' ' .. text) end end
     add(c.stat, 'without more ' .. (words.stat or 'of the stat'))
-    -- The most of the damage stat for sale (with an off-hand item too, when paired) against the worn amount.
+    -- The most of the damage stat for sale against the worn amount.
     local most = ''
     if words.most and words.worn then
         most = Style.Label(' (the most for sale: ') .. Style.Value(words.most)
-        if words.pairMost and words.pairMost > words.most then
-            most = most .. Style.Label(', with an off-hand item: ') .. Style.Value(words.pairMost)
-        end
         most = most .. Style.Label(', yours: ') .. Style.Value(words.worn) .. Style.Label(')')
     end
     if (c.power or 0) > 0 then parts[#parts + 1] = Style.Value(c.power) .. Style.Label(' with less ' .. (words.power or 'damage stat')) .. most end
@@ -178,11 +175,6 @@ local function criteria()
     -- No item may lower the class's damage stat (Gear.Evaluate).
     local power = Gear.POWER_LABELS[Gear.PowerStat(character, focus()) or ''] or nil
     local keep = power and Style.Label(' Nothing with less ' .. power .. '.') or ''
-    -- In place of a two-hand weapon, a one-hand weapon with an off-hand item needs no minimum DPS (Gear.Evaluate).
-    local held = slot == 16 and worn()[16]
-    if floor and type(held) == 'table' and held.equip == 'INVTYPE_2HWEAPON' then
-        keep = keep .. Style.Label(' A one-hand weapon with an off-hand item needs no minimum DPS.')
-    end
     if stat ~= 'damage' then
         local why = stat == preferred and ', your choice in Options.' or ', your primary stat.'
         if stat == 'spell' then
@@ -199,19 +191,8 @@ local function criteria()
 end
 
 -- The search of the selected slot, if it reached as many levels as the options now ask for.
--- A one-hand weapon in place of the worn two-hand weapon frees the off hand: Find upgrades then searches the main hand
--- and, when that is done, the off hand, and pairs them (Gear.Evaluate offHands). stage: 'main', 'off' or nil; main and
--- off: the two snapshots, kept apart from Live.snapshot, which holds only the last search.
-local pair = {}
-
-local function freesOffHand(slot)
-    local weapon = slot == 16 and worn()[16]
-    return type(weapon) == 'table' and weapon.equip == 'INVTYPE_2HWEAPON'
-end
-
 local function currentSnapshot()
     local snapshot = Live and Live.snapshot
-    if pair.main and pair.main.slot == selectedSlot() then snapshot = pair.main end
     if not snapshot or snapshot.slot ~= selectedSlot() then return end
     if snapshot.kindsKey ~= Gear.KindsKey(wantedKinds(snapshot.slot)) then return end
     local wanted = Client.Character(worn()).level + ahead()
@@ -336,7 +317,6 @@ local function showRows()
         line.row = row
         if row then
             local name = qualityName(row.item)
-            if row.pair then name = name .. Style.Label(' + ') .. qualityName(row.pair) end
             -- Levels ahead: an item you can wear only later says from which level.
             if row.required and row.character and row.required > row.character.level then
                 name = name .. Style.Label(' Lv ') .. Style.Value(row.required)
@@ -392,25 +372,6 @@ function Gear.Refresh()
     local reach = {}
     for key, value in pairs(character) do reach[key] = value end
     reach.level = character.level + levels
-    -- The off-hand items for sale, when the search found them for this main hand.
-    local offers = {}
-    local offSnapshot = slot == 16 and pair.main == snapshot and pair.off
-    for _, listing in ipairs(offSnapshot and offSnapshot.listings or {}) do
-        local item = itemCache[listing.variant]
-        if item == nil then item = Client.Item(listing.link); itemCache[listing.variant] = item end
-        if item then
-            item.usable = offSnapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
-            if (listing.required or 0) <= reach.level then offers[#offers + 1] = { item = item, price = listing.price } end
-        elseif item == nil then
-            requestItem(listing.itemID)
-        end
-    end
-    -- The most of the damage stat on an off-hand item the character can hold, for the empty-list note.
-    local offerMost
-    for _, offer in ipairs(offers) do
-        local amount = powerKey and offer.item.stats and offer.item.stats[powerKey]
-        if offer.item.usable ~= false and type(amount) == 'number' and (not offerMost or amount > offerMost) then offerMost = amount end
-    end
     local total, index, matches, unavailable, hidden = #snapshot.listings, 1, {}, snapshot.missingLinks or 0, 0
     local function step()
         if revision ~= generation or not panel:IsShown() then return end
@@ -427,13 +388,12 @@ function Gear.Refresh()
                 -- The live Buy search already asked for usable items; level and the replacement are checked below.
                 item.usable = snapshot.nativeUsable or Client.Usable(item.link or listing.link, levels > 0)
                 local row, unknown, reason = Gear.Evaluate(item, equipped, reach, stat, slot, listing.price, listing.required, 'match',
-                    kinds, offers, focus())
+                    kinds, focus())
                 checked = checked + 1
                 if reason then counts[reason] = (counts[reason] or 0) + 1 end
                 local own = powerKey and item.stats and item.stats[powerKey]
                 if reason == 'power' and type(own) == 'number' then
                     if not words.most or own > words.most then words.most = own end
-                    if offerMost and (not words.pairMost or own + offerMost > words.pairMost) then words.pairMost = own + offerMost end
                 end
                 if row then
                     row.character, row.stat = character, stat
@@ -460,20 +420,6 @@ end
 
 
 function Gear.LiveChanged(snapshot)
-    if snapshot and not Live.autoContinue then
-        if pair.stage == 'main' and snapshot.slot == 16 then
-            -- The main hand is done: the off-hand items next, every type the character can hold there.
-            pair.main, pair.stage = snapshot, 'off'
-            local kinds = Gear.WantedKinds(17, 'any', Gear.Empty(), Client.KnownWeapons(), Client.Character(worn()))
-            C_Timer.After(0.25, function()
-                if pair.stage == 'off' and not Live.active then Live.Start(17, pair.stat, 'match', ahead(), kinds) end
-            end)
-        elseif pair.stage == 'off' and snapshot.slot == 17 then
-            pair.off, pair.stage = snapshot, nil
-        end
-    elseif not snapshot and not Live.active and pair.stage == 'off' then
-        pair.stage = nil                         -- the off-hand search stopped: the main-hand results stay
-    end
     if snapshot then Gear.Refresh() else showRows() end
 end
 
@@ -489,9 +435,6 @@ local function tooltip(line)
     if row.current.empty then Style.Note(GameTooltip, Style.Label('Goes into an empty slot.'))
     else Style.Note(GameTooltip, Style.Label('Replaces ') .. (row.current.link or row.current.name or '')) end
     if row.extra then Style.Note(GameTooltip, Style.Label('Also removes ') .. (row.extra.link or row.extra.name or '')) end
-    if row.pair then
-        Style.Note(GameTooltip, Style.Label('With ') .. (row.pair.link or row.pair.name or '') .. Style.Label(' in the off hand, which the two-hand weapon kept empty. Gain and stats are for both items.'))
-    end
     Style.Note(GameTooltip, Style.Label('Gain: ') .. Style.Text(Style.green, formatGain(row)))
     -- Every other stat change, losses included: the score does not count them, the player may.
     local changes = {}
@@ -527,7 +470,7 @@ local function tooltip(line)
         end
     end
     if #now > 0 then Style.Note(GameTooltip, Style.Label('Now: ') .. table.concat(now, Style.Label(', '))) end
-    Style.Note(GameTooltip, Style.Label(row.pair and 'Lowest buyout of both: ' or 'Lowest buyout: ') .. ns.Economy.Coin(row.price))
+    Style.Note(GameTooltip, Style.Label('Lowest buyout: ') .. ns.Economy.Coin(row.price))
     Style.Note(GameTooltip, Style.Label('Click to open it in Buy.'))
     GameTooltip:Show()
 end
@@ -549,7 +492,6 @@ local function find()
     if scan and scan.scanning then Live.Cancel('Wait for the price scan to finish.'); return end
     local stat = searchStat(slot)
     if not stat then Live.Cancel('Your class is still loading; try again in a moment.'); return end
-    pair = freesOffHand(slot) and { stage = 'main', stat = stat } or {}
     Live.Start(slot, stat, 'match', ahead(), wantedKinds(slot))
 end
 

@@ -115,7 +115,7 @@ assert(not none and unknownScore, 'an unreadable damage stat is unknown, not zer
 -- A weapon is an upgrade only with at least the weapon DPS of the one worn; then its stats count (owner, 2026-12-20).
 local priest = { level = 18, class = 'PRIEST', dualWield = false }
 local stave = gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 11.9, spell = 18 })
-local function byStat(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, nil, focus) end
+local function byStat(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, focus) end
 -- The minimum weapon DPS holds for melee damage: Melee in Options, or Auto for a class that is not a spell caster.
 assert(not byStat(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1, spell = 18 }), { [16] = stave }, priest, 16, 'intellect', 'melee'),
     'a weapon below the worn weapon DPS is no upgrade, whatever its stats')
@@ -160,7 +160,7 @@ local noRow, spellUnknown = byStat(blind, { [11] = ring, [12] = ring }, priest, 
 assert(not noRow and spellUnknown, 'an unreadable spell power is unknown, not zero')
 -- Why an item is no upgrade, for the empty list: the check closest to passing.
 local function why(...) return select(3, gear.Evaluate(...)) end
-assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', nil, nil, 'melee') == 'dps')
+assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any', nil, 'melee') == 'dps')
 assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 7.3, intellect = 1 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power',
     'Auto for a priest: no DPS minimum, the lost spell power is the reason')
 assert(why(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3 }), { [16] = stave }, priest, 'intellect', 16, 100, nil, 'any') == 'power')
@@ -182,7 +182,7 @@ assert(gear.SearchStat(priest, 16) == 'spell' and gear.SearchStat(priest, 5) == 
 assert(gear.SearchStat(priest, 18) == 'damage', 'Auto for a caster: the wand slot is still ranked by wand DPS')
 assert(gear.SearchStat(rogue, 1) == 'agility', 'Auto for a melee class: the primary stat')
 assert(gear.PowerStat(priest, 'melee') == 'ap' and gear.PowerStat(rogue, 'spells') == 'spell' and gear.PowerStat(priest) == 'spell')
-local function focused(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, nil, focus) end
+local function focused(candidate, equipped, who, slot, stat, focus) return gear.Evaluate(candidate, equipped, who, stat, slot, 100, nil, 'any', nil, focus) end
 r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 22 }), { [16] = stave }, priest, 16, 'spell', 'spells')
 assert(r and near(r.gain, 4) and gear.FormatGain('spell', r.gain, r) == '+4 spell power', 'Spells: no DPS floor, more spell power wins')
 r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 18, intellect = 2 }), { [16] = stave }, priest, 16, 'spell', 'spells')
@@ -192,34 +192,18 @@ r = focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { 
 assert(r and near(r.gain, 2.1 + 3 / 14), 'Melee for a priest: weapon DPS plus 1 attack power per Strength')
 assert(not focused(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 14, strength = 3 }), { [16] = stave }, priest, 16, 'damage', 'spells') , 'the damage score is not offered with Spells')
 
--- A one-hand weapon replacing a two-hand weapon frees the off hand: it is compared with the best off-hand item for sale.
-local frill = { item = gearItem('INVTYPE_HOLDABLE', '4:0', { spell = 20, intellect = 2 }), price = 300 }
+-- Only the chosen weapon against the worn one: no off-hand item is added (owner, 2026-12-27).
 local smasher = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 14, strength = 3, stamina = 3 })
-r = gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, { frill })
-assert(r and r.pair == frill.item and r.price == 800 and r.gain == 2, 'the weapon and the off-hand item together beat the staff')
-assert(not gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, {}), 'without an off-hand item it does not')
-local weakFrill = { item = gearItem('INVTYPE_HOLDABLE', '4:0', { spell = 5, intellect = 4 }), price = 10 }
-r = gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, { weakFrill, frill })
-assert(r and r.pair == frill.item, 'the off-hand item that makes the pair eligible is chosen')
-local shieldOffer = { item = gearItem('INVTYPE_SHIELD', '4:6', { spell = 30, intellect = 5 }), price = 10 }; shieldOffer.item.usable = false
-assert(not gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, { shieldOffer }), 'an off-hand item the character cannot use is not paired')
-local oneHand = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 12, spell = 18 })
-r = gear.Evaluate(gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 13, spell = 18, intellect = 1 }), { [16] = oneHand, [17] = orb }, priest, 'intellect', 16, 500, nil, 'any', nil, { frill })
-assert(r and r.pair == nil and r.gain == 1, 'with a one-hand weapon worn the off hand stays as it is')
+local r1, _, smasherWhy = gear.Evaluate(smasher, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any')
+assert(not r1 and smasherWhy == 'power', 'a one-hand weapon against the staff alone')
 local slowMace = gearItem('INVTYPE_WEAPONMAINHAND', '2:4', { dps = 8, spell = 12 })
-local spellOrb = { item = gearItem('INVTYPE_HOLDABLE', '4:0', { spell = 9, intellect = 4 }), price = 40 }
-r = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, { spellOrb })
-assert(r and r.pair == spellOrb.item and r.gain == 4, 'a weapon with an off-hand item needs no minimum weapon DPS (owner rule)')
-local _, _, why = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, {}, 'melee')
-assert(why == 'dps', 'the weapon alone still needs the minimum DPS')
+local _, _, why = gear.Evaluate(slowMace, { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any', nil, 'melee')
+assert(why == 'dps', 'Melee: a weapon below the worn DPS')
 r = gear.Evaluate(gearItem('INVTYPE_2HWEAPON', '2:10', { dps = 6, spell = 18, intellect = 3 }), { [16] = stave }, priest, 'intellect', 16, 500, nil, 'any')
 assert(r and r.gain == 3, 'Auto for a spell caster: no minimum weapon DPS (owner rule)')
-local daggerOff = { item = gearItem('INVTYPE_WEAPON', '2:15', { dps = 8, agility = 2 }), price = 50 }
 local twoHander = gearItem('INVTYPE_2HWEAPON', '2:1', { dps = 15 })
 r = score(gearItem('INVTYPE_WEAPON', '2:15', { dps = 15 }), { [16] = twoHander }, rogue, 16)
 assert(not r, 'a rogue: the same DPS in one hand alone adds nothing')
-r = gear.Evaluate(gearItem('INVTYPE_WEAPON', '2:15', { dps = 15 }), { [16] = twoHander }, rogue, 'damage', 16, 100, nil, 'any', nil, { daggerOff })
-assert(r and near(r.gain, 4 + 2 / 14) and r.pair == daggerOff.item, 'a dual-wielder: half the off-hand weapon DPS counts')
 
 -- What the search compares, from the class and the slot: DPS only where the weapon's own DPS counts, the class's primary
 -- stat everywhere else (armor, neck, rings, trinkets, back, a weapon that counts only for its stats).
@@ -810,28 +794,22 @@ assert(started.stat == 'spell', 'the live search ranks by spell power')
 opts.focus.set('auto')
 assert(ns.settings.equipAssistantPrefs[ns.characterID].focus == nil)
 
--- A one-hand weapon in place of a two-hand weapon: the off hand is searched next and the two are offered together.
+-- In place of a two-hand weapon only the main hand is searched, and a one-hand weapon is offered on its own.
 local maul = item('INVTYPE_2HWEAPON', 0, 0); maul.kind, maul.subType, maul.name, maul.stats.dps = '2:1', 'Two-handed axe', 'Old maul', 15
 gear.Client.Equipped = function() return { [1] = helmet, [16] = maul }, {} end
 panel.slot.set(16); panel.weapon.set('any')
-assert(plain(panel.criteria:GetText()):find('A one-hand weapon with an off-hand item needs no minimum DPS.', 1, true), plain(panel.criteria:GetText()))
-local mainDagger = item('INVTYPE_WEAPON', 0, 0); mainDagger.kind, mainDagger.name, mainDagger.stats.dps = '2:15', 'Main dagger', 15
-local offDagger = item('INVTYPE_WEAPON', 2, 0); offDagger.kind, offDagger.name, offDagger.stats.dps = '2:15', 'Off dagger', 8
-items['item:40'], items['item:41'] = mainDagger, offDagger
+local mainDagger = item('INVTYPE_WEAPON', 0, 0); mainDagger.kind, mainDagger.name, mainDagger.stats.dps = '2:15', 'Main dagger', 18
+items['item:40'] = mainDagger
 panel.find:OnClick()
 assert(started.slot == 16)
 local mainHand = gear.NewSnapshot()
 mainHand.slot, mainHand.source, mainHand.at, mainHand.kindsKey = 16, 'live', now, gear.KindsKey(started.kinds)
 mainHand.listings = { { itemID = 40, link = 'item:40', variant = 'item:40', price = 100 } }
+started = nil
 gear.Live.snapshot = mainHand; gear.LiveChanged(mainHand); drain()
-assert(started.slot == 17, 'the off hand is searched after the main hand')
-assert(plain(panel.status:GetText()):find('No upgrades', 1, true), 'the dagger alone adds nothing yet')
-local offHand = gear.NewSnapshot()
-offHand.slot, offHand.source, offHand.at = 17, 'live', now
-offHand.listings = { { itemID = 41, link = 'item:41', variant = 'item:41', price = 50 } }
-gear.Live.snapshot = offHand; gear.LiveChanged(offHand); drain()
-assert(panel.rows[1]:IsShown() and plain(panel.rows[1].name:GetText()) == 'Main dagger + Off dagger', plain(panel.rows[1].name:GetText()))
-assert(plain(panel.rows[1].price:GetText()) == 'coin150', 'the price of both')
+assert(started == nil, 'no off-hand search follows')
+assert(panel.rows[1]:IsShown() and plain(panel.rows[1].name:GetText()) == 'Main dagger', plain(panel.rows[1].name:GetText()))
+assert(plain(panel.rows[1].price:GetText()) == 'coin100', 'the price of the weapon alone')
 gear.Client.Equipped = function() return { [1] = helmet }, {} end
 panel.weapon.set('match'); panel.slot.set(1)
 gear.Live.snapshot = snapshot

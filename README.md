@@ -160,7 +160,7 @@ Each summary links to its full rules in [the reference](ref-feature-details.md).
 - Scan prices and its status hide while the listings of one item are open, where the game shows the price and Buyout in the same strip.
 - Armour, neck, rings, trinkets and back are compared by your class's primary stat, or by the stat chosen in Options. A weapon must first have at least the weapon DPS of the one you wear; then it is compared by DPS including attack power (melee classes and hunters), or by the primary or chosen stat (casters, and a weapon that counts only for its stats). In every slot, an item that lowers your damage stat (spell power for casters, attack power for melee classes, ranged attack power for hunters) is never offered. When nothing qualifies, the list says how many items were checked and why they failed.
 - Damage from (Options): Auto by class, Melee (weapon DPS and attack power) or Spells (spell power, then Intellect; weapons need no minimum DPS). Auto for a spell caster (mage, priest, warlock) works like Spells: ranked by spell power, then Intellect, with no minimum weapon DPS; only the wand slot is still ranked by wand DPS. Intellect gives mana and spell crit in this game, not spell power.
-- A one-hand weapon that would replace your two-hand weapon frees the off hand: Find upgrades then also searches the off-hand items you can use and offers the weapon together with the best one (both names, the price of both). Such a pair needs no minimum weapon DPS: it is judged on its stats and damage stat.
+- A weapon is compared on its own with the worn one: no off-hand item is added to a one-hand weapon. When nothing qualifies because of the damage stat, the list shows the most of it for sale against yours.
 
 ### Quests (optional module)
 
