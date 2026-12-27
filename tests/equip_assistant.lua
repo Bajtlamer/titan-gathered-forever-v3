@@ -462,6 +462,13 @@ lines = {}
 assert(gear.Client.Usable('item:7415') == nil, 'no tooltip: unknown')
 C_TooltipInfo = nil
 assert(gear.Client.Usable('item:7415') == nil)
+-- An item that costs more than another upgrade and gains less is never the better buy (owner, 2026-12-27): hidden.
+local cheapSmall, dearBig, dearSmall, same = { gain = 0.6, price = 2443 }, { gain = 3.3, price = 42000 }, { gain = 2.4, price = 49500 }, { gain = 3.3, price = 42000 }
+local kept, dropped = gear.DropDearer({ dearSmall, cheapSmall, dearBig, same })
+assert(#kept == 3 and dropped == 1 and kept[1] == cheapSmall and kept[2] == dearBig and kept[3] == same,
+    'the dearer item with less gain goes; the same gain at the same price stays')
+kept, dropped = gear.DropDearer({})
+assert(#kept == 0 and dropped == 0)
 print('Equip Assistant: eligible replacements, client item data and level, armor and slot rules passed.')
 
 -- The small panel beside the Auction House: stat, slot, Find upgrades, and a short list of real upgrades.
@@ -488,6 +495,8 @@ local function frame()
     function self:GetFrameLevel() return 1 end
     function self:SetShown(shown) self.hidden = not shown end
     function self:Show() self.hidden = false end
+    function self:SetChecked(value) self.checked = value end
+    function self:GetChecked() return self.checked end
     function self:Hide() self.hidden = true end
     function self:IsShown() return not self.hidden end
     function self:IsVisible() return not self.hidden end
@@ -734,7 +743,9 @@ assert(plain(panel.status:GetText()):find('loading', 1, true), plain(panel.statu
 items['item:29'] = loading
 gear.frame:OnEvent('ITEM_DATA_LOAD_RESULT', 29)
 drain()
-assert(plain(panel.rows[1].name:GetText()) == 'Helmet +14' and plain(panel.status:GetText()):find('3 upgrades', 1, true))
+local loaded = plain(panel.status:GetText())
+assert(plain(panel.rows[1].name:GetText()) == 'Helmet +14' and loaded:find('1 upgrade,', 1, true) and loaded:find('2 hidden: dearer, less gain', 1, true),
+    'the cheapest and biggest gain hides the two dearer helmets: ' .. loaded)
 
 -- No upgrades in the slot is said plainly.
 snapshot.listings = { { itemID = 28, link = 'item:28', variant = 'item:28', price = 100 } }
@@ -804,6 +815,34 @@ drain()
 assert(panel.rows[2]:IsShown() and plain(panel.rows[2].name:GetText()):find('Lv 32', 1, true), plain(panel.rows[2].name:GetText()))
 assert(not plain(panel.rows[1].name:GetText()):find('Lv', 1, true))
 
+-- Items that cost more and gain less are hidden; the status line says how many and why, its tooltip explains the rule,
+-- and Options turns it off.
+local dearer = upgrade(9, 'item:33')
+items['item:33'] = dearer
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 },
+    { itemID = 33, link = 'item:33', variant = 'item:33', price = 900 }, { itemID = 30, link = 'item:30', variant = 'item:30', price = 40000 } }
+gear.LiveChanged(snapshot)
+drain()
+assert(plain(panel.status:GetText()):find('2 upgrades', 1, true) and plain(panel.status:GetText()):find('1 hidden: dearer, less gain', 1, true), plain(panel.status:GetText()))
+local hoverLines = {}
+GameTooltip.AddLine = function(_, line) hoverLines[#hoverLines + 1] = plain(line) end
+GameTooltip.SetText = function(_, line) hoverLines[#hoverLines + 1] = plain(line) end
+panel.statusHover.OnEnter(panel.statusHover)
+local hoverText = table.concat(hoverLines, ' | ')
+assert(hoverText:find('costs more than another upgrade and gains less', 1, true) and hoverText:find('Options', 1, true), hoverText)
+assert(opts.dearer:GetChecked() == true, 'the rule starts on')
+opts.dearer:SetChecked(false); opts.dearer.OnClick(opts.dearer)
+assert(ns.settings.equipAssistantPrefs['Player-1'].keepDearer == true)
+drain()
+assert(plain(panel.status:GetText()):find('3 upgrades', 1, true) and not plain(panel.status:GetText()):find('hidden', 1, true), plain(panel.status:GetText()))
+hoverLines = {}
+panel.statusHover.OnEnter(panel.statusHover)
+assert(table.concat(hoverLines, ' | '):find('shows every upgrade', 1, true), table.concat(hoverLines, ' | '))
+opts.dearer:SetChecked(true); opts.dearer.OnClick(opts.dearer)
+assert(ns.settings.equipAssistantPrefs['Player-1'].keepDearer == nil)
+snapshot.listings = { { itemID = 27, link = 'item:27', variant = 'item:27', price = 300 }, { itemID = 30, link = 'item:30', variant = 'item:30', price = 40000 } }
+gear.LiveChanged(snapshot)
+drain()
 -- The price limit hides dearer items and says how many.
 opts.price:SetText('2')
 opts.price:OnEnterPressed()

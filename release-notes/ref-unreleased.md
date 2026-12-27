@@ -2,6 +2,16 @@
 
 Updated 2026-12-19. Versions up to 0.6.152 are published (released 2026-12-19) in release-notes/ref-0.6.152.md, with module notes for Auction house (0.6.150 in release-notes/ref-0.6.150.md; 0.6.148 in release-notes/ref-0.6.148.md, with module notes for Quests, Instances and Auction house; 0.6.144 in release-notes/ref-0.6.144.md, 0.6.119 in release-notes/ref-0.6.119.md, 0.6.116 in release-notes/ref-0.6.116.md, 0.6.111 in release-notes/ref-0.6.111.md, 0.6.99 in release-notes/ref-0.6.99.md, 0.6.70 in release-notes/ref-0.6.70.md, 0.6.65 in release-notes/ref-0.6.65.md, 0.6.46 in release-notes/ref-0.6.46.md, 0.6.45 in release-notes/ref-0.6.45.md, 0.6.44 in release-notes/ref-0.6.44.md, 0.6.42 in release-notes/ref-0.6.42.md) (0.6.0 in release-notes/ref-0.6.0.md) (Discovery 0.1.8 in release-notes/ref-discovery-0.1.8.md); the sections below up to 0.6.0 are its history. These changes describe source candidates since the latest published versioned notes.
 
+## Source 0.6.167
+
+Owner decision: hide items that cost more and gain less, and always say what is applied and why.
+
+### Added
+
+- **Gear upgrades hides items that cost more and gain less.** When another upgrade costs less (or the same) and gains more (or the same), the dearer one is never the better buy and is left out; the same gain at the same price stays. The list stays cheapest first, so each step down costs more and gains more. Example from the owner's hunter: Ranger Bow (+2.4 DPS, 4g 95s) is hidden behind Double-barreled Shotgun (+3.3 DPS, 4g 20s).
+- **The status line says what was hidden and why** ("4 upgrades, cheapest first. 1 hidden: dearer, less gain."), and hovering it explains every rule applied to the list: the order, the items hidden as dearer with less gain (or that the rule is off), the Max buyout limit, and where to change each.
+- **Options: Hide items that cost more and gain less**, on by default, saved per character.
+
 ## Source 0.6.166
 
 ### Fixed

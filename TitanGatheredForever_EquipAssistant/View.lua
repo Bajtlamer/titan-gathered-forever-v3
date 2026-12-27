@@ -14,6 +14,8 @@ local ROWS_TOP = TOP - 20
 local panel
 local results, itemCache, requested = {}, {}, {}
 local generation, pending, comparing, offset, hiddenByPrice = 0, 0, false, 0, 0
+-- Upgrades hidden because another costs less and gains more (Gear.DropDearer), unless Options keeps them.
+local hiddenDearer = 0
 -- Why the compared items were no upgrades (Gear.Evaluate's reason), for the empty list: counts by reason, the items
 -- checked, and the words of the search (worn weapon DPS, damage stat, compared stat).
 local rejected = { counts = {}, checked = 0 }
@@ -245,12 +247,35 @@ local function status()
         text = Style.Value(#results) .. Style.Label(#results == 1 and ' upgrade' or ' upgrades')
             .. Style.Label(', ' .. orderWords() .. '.')
     end
+    if hiddenDearer > 0 then
+        text = text .. ' ' .. Style.Value(hiddenDearer) .. Style.Label(' hidden: dearer, less gain.')
+    end
     if hiddenByPrice > 0 and maxPrice() then
         text = text .. ' ' .. Style.Value(hiddenByPrice) .. Style.Label(' hidden above ') .. ns.Economy.Coin(maxPrice())
             .. Style.Label('.')
     end
     if pending > 0 then text = text .. Style.Label(' Some items are still loading.') end
     return text
+end
+
+-- What the list applies and why, for the status line tooltip: the order, the items hidden as dearer with less gain
+-- (or that the rule is off), the price limit, and that Options changes each.
+local function statusTooltip(owner)
+    GameTooltip:SetOwner(owner, 'ANCHOR_BOTTOMLEFT')
+    GameTooltip:SetText('Gear upgrades')
+    Style.Note(GameTooltip, Style.Label('Order: ') .. Style.Value(orderWords()) .. Style.Label('. Click a column title to sort by it.'))
+    if prefs().keepDearer then
+        Style.Note(GameTooltip, Style.Label('The list shows every upgrade, also one that costs more than another and gains less. Turn on Hide items that cost more and gain less in Options to drop those.'))
+    else
+        Style.Note(GameTooltip, Style.Label('Hidden: ') .. Style.Value(hiddenDearer)
+            .. Style.Label(hiddenDearer == 1 and ' item that' or ' items that')
+            .. Style.Label(' costs more than another upgrade and gains less, so it is never the better buy. Turn off Hide items that cost more and gain less in Options to see them.'))
+    end
+    if maxPrice() then
+        Style.Note(GameTooltip, Style.Label('Max buyout ') .. ns.Economy.Coin(maxPrice()) .. Style.Label(': ') .. Style.Value(hiddenByPrice)
+            .. Style.Label(' dearer hidden. Change it in Options.'))
+    end
+    GameTooltip:Show()
 end
 
 local function requestItem(itemID)
@@ -348,7 +373,7 @@ function Gear.Refresh()
         if panel.weapon.Sync then panel.weapon.Sync() end
     end
     local snapshot = currentSnapshot()
-    results, pending, comparing, offset, hiddenByPrice = {}, 0, false, 0, 0
+    results, pending, comparing, offset, hiddenByPrice, hiddenDearer = {}, 0, false, 0, 0, 0
     rejected = { counts = {}, checked = 0 }
     if not snapshot or #snapshot.listings == 0 then showRows(); return end
     comparing = true
@@ -414,7 +439,9 @@ function Gear.Refresh()
             if deadline and debugprofilestop() >= deadline then break end
         end
         if index <= total then C_Timer.After(0, step); return end
-        results, pending, comparing, hiddenByPrice = matches, unavailable, false, hidden
+        local dropped = 0
+        if not prefs().keepDearer then matches, dropped = Gear.DropDearer(matches) end
+        results, pending, comparing, hiddenByPrice, hiddenDearer = matches, unavailable, false, hidden, dropped
         rejected = { counts = counts, checked = checked, words = words }
         sortResults()
         showRows()
@@ -526,6 +553,7 @@ local function syncOptions()
     options.ahead:SetText(Style.Value('+' .. ahead()))
     if options.stat.Sync then options.stat.Sync() end
     if options.focus and options.focus.Sync then options.focus.Sync() end
+    if options.dearer then options.dearer:SetChecked(not prefs().keepDearer) end
     local limit = maxPrice()
     if not (options.price.HasFocus and options.price:HasFocus()) then
         options.price:SetText(limit and tostring(math.floor(limit / 10000)) or '')
@@ -543,7 +571,7 @@ local function buildOptions()
     panel.options = options
     options:SetPoint('TOPLEFT', panel, 'TOPLEFT', 10, -138)
     options:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -10, -138)
-    options:SetHeight(144)
+    options:SetHeight(170)
     options:SetFrameLevel(panel:GetFrameLevel() + 20)
     options:EnableMouse(true)
     options:SetBackdrop({
@@ -602,6 +630,15 @@ local function buildOptions()
     end)
     options.price:SetScript('OnEscapePressed', function(box) box:ClearFocus(); syncOptions() end)
     text(options, 'GameFontNormalSmall', 178, -112, 150):SetText(Style.Label('gold, empty for no limit'))
+    -- The rule that hides dearer items with less gain, on by default; the status line says what it hid.
+    options.dearer = CreateFrame('CheckButton', nil, options, 'UICheckButtonTemplate')
+    options.dearer:SetSize(22, 22)
+    options.dearer:SetPoint('TOPLEFT', options, 'TOPLEFT', 8, -136)
+    options.dearer:SetScript('OnClick', function(box)
+        setPref('keepDearer', not box:GetChecked() or nil)
+        optionChanged(false)
+    end)
+    text(options, 'GameFontNormalSmall', 34, -141, 290):SetText(Style.Label('Hide items that cost more and gain less'))
     options:Hide()
     panel.optionsButton = CreateFrame('Button', nil, panel, 'UIPanelButtonTemplate')
     panel.optionsButton:SetSize(70, 20)
@@ -663,6 +700,13 @@ local function build(auction)
     panel.find:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -14, -94)
     panel.find:SetScript('OnClick', find)
     panel.status = text(panel, 'GameFontNormalSmall', 16, -122, WIDTH - 32)
+    -- Hovering the status line explains what the list shows and what it hides, and where to change it.
+    panel.statusHover = CreateFrame('Frame', nil, panel)
+    panel.statusHover:SetPoint('TOPLEFT', panel, 'TOPLEFT', 16, -118)
+    panel.statusHover:SetSize(WIDTH - 32, 18)
+    panel.statusHover:EnableMouse(true)
+    panel.statusHover:SetScript('OnEnter', statusTooltip)
+    panel.statusHover:SetScript('OnLeave', function() GameTooltip:Hide() end)
     -- Why nothing is an upgrade: shown in the empty list, one reason a line.
     panel.why = text(panel, 'GameFontNormalSmall', 16, ROWS_TOP - 6, WIDTH - 32)
     panel.why:SetWordWrap(true)

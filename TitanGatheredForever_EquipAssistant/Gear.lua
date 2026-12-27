@@ -520,6 +520,22 @@ function Gear.Evaluate(candidate, equipped, character, stat, selectedSlot, price
     return best, unknown, not best and why or nil
 end
 
+-- Rows ({ gain, price }) without those that cost more than another row and gain less, or cost the same and gain less,
+-- or gain the same and cost more: such an item is never the better buy (owner, 2026-12-27). The same gain at the same
+-- price stays. Returns the kept rows in their order and how many went.
+function Gear.DropDearer(rows)
+    local kept, dropped = {}, 0
+    for _, row in ipairs(rows) do
+        local beaten = false
+        for _, other in ipairs(rows) do
+            if other ~= row and other.gain >= row.gain and other.price <= row.price
+                and (other.gain > row.gain or other.price < row.price) then beaten = true; break end
+        end
+        if beaten then dropped = dropped + 1 else kept[#kept + 1] = row end
+    end
+    return kept, dropped
+end
+
 -- A slot with nothing on it: every stat 0, so any item that adds something is an upgrade.
 function Gear.Empty()
     local stats = { dps = 0, ap = 0, rap = 0, spell = 0 }
