@@ -49,7 +49,7 @@ PROJECTS = {
 
 # Modules packaged but without a CurseForge project yet: left out of plan and upload until their project ID is added to
 # PROJECTS (create the project on the author portal with the slug below, then move the entry).
-PENDING = {}
+PENDING = {'TitanGatheredForever_Groups': 'titan-gathered-forever-groups'}
 
 DISPLAY_NAMES = {'TitanGatheredForever_EquipAssistant': 'Titan Gathered Forever: Equip Assistant'}
 # Required projects besides the core.

@@ -57,6 +57,11 @@ class UploadMetadataTests(unittest.TestCase):
         self.assertEqual(upload.relations('TitanGatheredForever_Instances'),
                          {'projects': [{'slug': 'titan-gathered-forever', 'type': 'requiredDependency'}]})
 
+    def test_groups_waits_for_its_project(self):
+        # The owner creates the project on the author portal (decided 2026-12-27); until then the tool skips it.
+        self.assertEqual(upload.PENDING.get('TitanGatheredForever_Groups'), 'titan-gathered-forever-groups')
+        self.assertNotIn('TitanGatheredForever_Groups', upload.PROJECTS)
+
     def test_discovery_has_its_project_and_requires_the_core(self):
         self.assertEqual(upload.PROJECTS['TitanGatheredForever_Discovery'], (1823303, 'titan-gathered-discovery'))
         self.assertEqual(upload.relations('TitanGatheredForever_Discovery'),
